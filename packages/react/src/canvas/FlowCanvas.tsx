@@ -18,6 +18,7 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
   useStore,
   useUpdateNodeInternals,
@@ -30,6 +31,7 @@ import {
   type CSSProperties,
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -42,6 +44,7 @@ import { computeDagreLayout } from './dagre-layout';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import { useIsMobile } from './hooks/useIsMobile';
 import { cleanCircuitLabels } from './label-utils';
+import { levelShifts, type PinRef } from './level-wires';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
 import type { SidePart } from './side-parts';
 import type { CircuitLayout, DrawnCircuit, Positions } from './types';
@@ -264,6 +267,7 @@ export const FlowCanvas = memo(function FlowCanvas({
       <ReactFlowProvider key={shown.generation}>
         <FlowCanvasInner
           {...view}
+          level={!layout}
           drawing={shown.drawing}
           change={shown.change}
           focusLabels={focusLabels}
@@ -283,6 +287,8 @@ interface FlowCanvasInnerProps
   change: Change;
   focusLabels: ReadonlySet<string> | null;
   empty: boolean;
+  /** Line parts up after each layout so single wires run level. Off for a caller's fixed `layout`. */
+  level: boolean;
 }
 
 function FlowCanvasInner({
@@ -290,6 +296,7 @@ function FlowCanvasInner({
   change,
   focusLabels,
   empty,
+  level,
   draggable = true,
   onNodeDoubleClick,
   height = '100%',
@@ -305,8 +312,53 @@ function FlowCanvasInner({
   // React Flow's own copy, which it moves nodes in as they're dragged.
   const [nodes, setNodes] = useState<Node[]>(drawing.nodes);
   const [edges, setEdges] = useState<Edge[]>(drawing.edges);
-  const { fitView } = useReactFlow();
+  const { fitView, getInternalNode } = useReactFlow();
   const updateNodeInternals = useUpdateNodeInternals();
+
+  // After a layout, once the parts have rendered and their pins are measured,
+  // nudge each part fed by a single wire level with the pin feeding it. Only
+  // after a layout: a part someone dragged stays where they put it.
+  const needsLevel = useRef(level);
+  const initialized = useNodesInitialized();
+  useEffect(() => {
+    if (!needsLevel.current || !initialized) return;
+    const frame = requestAnimationFrame(() => {
+      needsLevel.current = false;
+      const pinY = ({ node, handle }: PinRef, side: 'source' | 'target') => {
+        const internal = getInternalNode(node);
+        const bounds = internal?.internals.handleBounds?.[side]?.find((h) => h.id === handle);
+        if (!internal || !bounds) return undefined;
+        return internal.internals.positionAbsolute.y + bounds.y + bounds.height / 2;
+      };
+      const wires = edges.flatMap((e) =>
+        e.sourceHandle && e.targetHandle
+          ? [
+              {
+                source: { node: e.source, handle: e.sourceHandle },
+                target: { node: e.target, handle: e.targetHandle },
+              },
+            ]
+          : [],
+      );
+      const order = [...nodes].sort((a, b) => a.position.x - b.position.x).map((n) => n.id);
+      const sides = new Map<PinRef, 'source' | 'target'>();
+      for (const wire of wires) {
+        sides.set(wire.source, 'source');
+        sides.set(wire.target, 'target');
+      }
+      const shifts = levelShifts(wires, (pin) => pinY(pin, sides.get(pin) ?? 'target'), order);
+      if (shifts.size === 0) return;
+      setNodes((current) =>
+        current.map((n) => {
+          const dy = shifts.get(n.id);
+          return dy === undefined
+            ? n
+            : { ...n, position: { x: n.position.x, y: n.position.y + dy } };
+        }),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialized, nodes, edges, getInternalNode]);
 
   // A new drawing on the same React Flow: an edit, or the first circuit after none.
   const applied = useRef(drawing);
@@ -321,6 +373,7 @@ function FlowCanvasInner({
         : drawing.nodes,
     );
     setEdges(drawing.edges);
+    if (level && (change.kind !== 'edited' || change.relayout)) needsLevel.current = true;
     if (change.kind !== 'edited') return;
     // Pins added or removed: React Flow measures handles once, so measure again.
     if (change.handlesChanged.length > 0) {
@@ -331,7 +384,7 @@ function FlowCanvasInner({
     if (change.relayout && drawing.nodes.length > 0) {
       requestAnimationFrame(() => fitView({ padding: 0.3 }));
     }
-  }, [drawing, change, fitView, updateNodeInternals]);
+  }, [drawing, change, fitView, updateNodeInternals, level]);
 
   const onNodesChange: OnNodesChange = useCallback((changes) => {
     setNodes((nds) => applyNodeChanges(changes, nds));
