@@ -13,8 +13,15 @@ export interface PortConfig {
 
 /** Vertical room per pin, so a block with many pins grows instead of squeezing them together. */
 export const PIN_PITCH = 18;
+/**
+ * How far a pin's dot sits outside its part, so the dot reads as a connector
+ * on the edge rather than part of the outline. Shared with gates.
+ */
+export const PIN_OFFSET = 6;
+/** Pin labels' size, shared with gates so every pin name on the canvas reads alike. */
+export const PIN_LABEL_FONT_SIZE = 11;
 /** Roughly one character of an 11px monospace pin label. */
-const LABEL_CHAR_WIDTH = 7;
+export const LABEL_CHAR_WIDTH = 7;
 
 /** Height a node needs for the busier of its two pin columns. */
 export function pinColumnHeight(pinCount: number): number {
@@ -37,6 +44,39 @@ const PIN_LABEL_CLASS =
  * and must follow its own zoom, not the zoom of the canvas around it.
  */
 const PIN_LABEL_DISPLAY = 'var(--simten-pin-labels, block)';
+
+// Transition colour and scale only. `transition-all` also animated `top`, and
+// handles are positioned as a percentage of node height, so adding a port set
+// every handle moving. React Flow measures handle bounds once, right after the
+// DOM updates, and was catching them mid-flight: edges then routed to
+// coordinates the handles had already left, and nothing re-measured.
+const HANDLE_BASE =
+  'h-3 w-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-200';
+
+/** An input pin's handle, blue once something drives it. */
+export function inputHandleClass(port: PortConfig): string {
+  return cn(
+    HANDLE_BASE,
+    port.connected
+      ? 'bg-blue-500 border-blue-600'
+      : 'bg-[var(--embed-bg-tertiary)] border-[var(--embed-border-node)]',
+    'hover:bg-blue-300 hover:border-blue-500',
+  );
+}
+
+/** An output pin's handle, green while it carries anything but 0. */
+export function outputHandleClass(port: PortConfig): string {
+  return cn(
+    HANDLE_BASE,
+    port.connected
+      ? 'bg-green-500 border-green-600'
+      : 'bg-[var(--embed-bg-tertiary)] border-[var(--embed-border-node)]',
+    // Values are numeric (0/1 for bits, full value for buses).
+    port.value !== undefined && port.value !== 0 && 'bg-green-500 border-green-600',
+    port.value === 0 && 'bg-gray-300 border-gray-400',
+    'hover:bg-green-300 hover:border-green-500',
+  );
+}
 
 interface BaseNodeProps {
   children: React.ReactNode;
@@ -73,20 +113,8 @@ export function BaseNode({
               type="target"
               position={Position.Left}
               id={`in-${port.name}`}
-              className={cn(
-                // Transition colour and scale only. `transition-all` also animated
-                // `top`, and handles are positioned as a percentage of node
-                // height — so adding a port set every handle moving. React Flow
-                // measures handle bounds once, right after the DOM updates, and
-                // was catching them mid-flight: edges then routed to coordinates
-                // the handles had already left, and nothing re-measured.
-                'h-3 w-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-200',
-                port.connected
-                  ? 'bg-blue-500 border-blue-600'
-                  : 'bg-[var(--embed-bg-tertiary)] border-[var(--embed-border-node)]',
-                'hover:bg-blue-300 hover:border-blue-500',
-              )}
-              style={{ top: topPct, left: '-6px' }}
+              className={inputHandleClass(port)}
+              style={{ top: topPct, left: -PIN_OFFSET }}
             />
             {showPortLabels && (
               <div
@@ -133,25 +161,8 @@ export function BaseNode({
               type="source"
               position={Position.Right}
               id={`out-${port.name}`}
-              className={cn(
-                // Transition colour and scale only. `transition-all` also animated
-                // `top`, and handles are positioned as a percentage of node
-                // height — so adding a port set every handle moving. React Flow
-                // measures handle bounds once, right after the DOM updates, and
-                // was catching them mid-flight: edges then routed to coordinates
-                // the handles had already left, and nothing re-measured.
-                'h-3 w-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-200',
-                port.connected
-                  ? 'bg-green-500 border-green-600'
-                  : 'bg-[var(--embed-bg-tertiary)] border-[var(--embed-border-node)]',
-                // Values are numeric (0/1 for bits, full value for buses).
-                // These were `=== true` / `=== false` against a `boolean`-typed
-                // field that has always carried numbers at runtime.
-                port.value !== undefined && port.value !== 0 && 'bg-green-500 border-green-600',
-                port.value === 0 && 'bg-gray-300 border-gray-400',
-                'hover:bg-green-300 hover:border-green-500',
-              )}
-              style={{ top: topPct, right: '-6px' }}
+              className={outputHandleClass(port)}
+              style={{ top: topPct, right: -PIN_OFFSET }}
             />
             {showPortLabels && (
               <div

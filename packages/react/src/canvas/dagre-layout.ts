@@ -9,6 +9,7 @@
 
 import dagre from '@dagrejs/dagre';
 import { pinColumnHeight, pinLabelGutter } from '../nodes/BaseNode';
+import { GATE_LABEL_HEIGHT, GATE_WIDTH, gateHeight, isShapedGate } from '../nodes/gate-shapes';
 import type { DrawnCircuit, DrawnNode, Positions } from './types';
 
 /** Node size constants by component type. Used to feed dagre. */
@@ -53,6 +54,11 @@ const DRILL_CAPTION_WIDTH = 100;
  * were 80px tall and then drawn on top of its neighbour.
  */
 function nodeDimensions(node: DrawnNode, opens: boolean) {
+  // A gate drawn as its shape is a fixed size: its name sits above it and its
+  // pin names inside it, so neither widens it.
+  if (isShapedGate(node.componentRef) && node.port === undefined) {
+    return { width: GATE_WIDTH, height: GATE_LABEL_HEIGHT + gateHeight(node.inputs.length) };
+  }
   const base = getDimensions(node.componentRef);
   const pins = Math.max(node.inputs.length, node.outputs.length);
   const height = Math.max(base.height, pinColumnHeight(pins));

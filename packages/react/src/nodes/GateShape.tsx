@@ -1,0 +1,150 @@
+import { Handle, Position } from '@xyflow/react';
+import {
+  inputHandleClass,
+  outputHandleClass,
+  PIN_LABEL_FONT_SIZE,
+  PIN_OFFSET,
+  type PortConfig,
+} from './BaseNode';
+import { CompositeBadge } from './CompositeBadge';
+import {
+  GATE_LABEL_HEIGHT,
+  GATE_WIDTH,
+  gateGeometry,
+  gateHeight,
+  pinNameInset,
+} from './gate-shapes';
+
+interface GateShapeProps {
+  componentRef: string;
+  /** The part's name in the circuit, shown above the shape when it says more than the gate. */
+  label?: string;
+  /** The gate's width or input count, from its options, shown after its name. */
+  size?: number;
+  inputPorts: PortConfig[];
+  outputPorts: PortConfig[];
+  selected?: boolean;
+  showPortLabels?: boolean;
+  opens?: boolean;
+}
+
+const STROKE = 'var(--embed-text-secondary)';
+const SELECTED_STROKE = '#3b82f6';
+
+/**
+ * A logic gate drawn as its schematic shape, with the gate's name inside it so
+ * someone who doesn't know the symbols can still read it.
+ */
+export function GateShape({
+  componentRef,
+  label,
+  size,
+  inputPorts,
+  outputPorts,
+  selected,
+  showPortLabels,
+  opens,
+}: GateShapeProps) {
+  const height = gateHeight(inputPorts.length);
+  // One input needs no name, and a triangle has no room for one beside its own.
+  const namesPins = showPortLabels === true && inputPorts.length > 1;
+  const inset = namesPins ? pinNameInset(inputPorts.map((p) => p.name)) : 0;
+  const shape = gateGeometry(componentRef, inputPorts.length, height, inset);
+  const stroke = selected ? SELECTED_STROKE : STROKE;
+  const name = componentRef.toUpperCase();
+  const output = outputPorts[0];
+
+  return (
+    <div className="relative" style={{ width: GATE_WIDTH, height: GATE_LABEL_HEIGHT + height }}>
+      <div
+        className="absolute inset-x-0 top-0 truncate text-center text-xs font-medium text-[var(--embed-text-secondary)]"
+        style={{ height: GATE_LABEL_HEIGHT, lineHeight: `${GATE_LABEL_HEIGHT}px` }}
+      >
+        {/* A gate named after itself (`xor: Xor`) says so once, inside. */}
+        {label !== undefined && label.toLowerCase() !== componentRef.toLowerCase() ? label : ''}
+      </div>
+
+      <svg
+        className="absolute left-0 overflow-visible"
+        style={{ top: GATE_LABEL_HEIGHT }}
+        width={GATE_WIDTH}
+        height={height}
+        viewBox={`0 0 ${GATE_WIDTH} ${height}`}
+        aria-label={`${componentRef} gate`}
+        role="img"
+      >
+        <path
+          d={shape.body}
+          fill="var(--embed-bg-secondary)"
+          stroke={stroke}
+          strokeWidth={selected ? 2.5 : 2}
+          strokeLinejoin="round"
+        />
+        {shape.extra && (
+          <path d={shape.extra} fill="none" stroke={stroke} strokeWidth={selected ? 2.5 : 2} />
+        )}
+        <text
+          x={shape.textX}
+          y={shape.textY}
+          textAnchor="middle"
+          dominantBaseline="central"
+          className="select-none fill-[var(--embed-text-primary)] font-semibold"
+          style={{ fontSize: PIN_LABEL_FONT_SIZE, letterSpacing: '0.04em' }}
+        >
+          {name}
+          {size !== undefined && (
+            <tspan className="fill-[var(--embed-text-muted)] font-normal">{` ${size}`}</tspan>
+          )}
+        </text>
+        {namesPins &&
+          shape.inputPins.map((pin, index) => (
+            <text
+              key={inputPorts[index]?.name}
+              x={pin.bodyX + 5}
+              y={pin.y}
+              dominantBaseline="central"
+              className="pointer-events-none select-none fill-[var(--embed-text-secondary)] font-mono"
+              style={{ fontSize: PIN_LABEL_FONT_SIZE, display: 'var(--simten-pin-labels, block)' }}
+            >
+              {inputPorts[index]?.name}
+            </text>
+          ))}
+      </svg>
+
+      {/* Pins follow BaseNode's rule exactly: the same dot, centred PIN_OFFSET outside the shape's edge. */}
+      {inputPorts.map((port) => (
+        <Handle
+          key={`in-${port.name}`}
+          type="target"
+          position={Position.Left}
+          id={`in-${port.name}`}
+          title={port.name}
+          className={inputHandleClass(port)}
+          style={{
+            top: GATE_LABEL_HEIGHT + (shape.inputPins[port.index]?.y ?? height / 2),
+            left: (shape.inputPins[port.index]?.x ?? 0) - PIN_OFFSET,
+          }}
+        />
+      ))}
+      {output && (
+        <Handle
+          type="source"
+          position={Position.Right}
+          id={`out-${output.name}`}
+          title={output.name}
+          className={outputHandleClass(output)}
+          style={{
+            top: GATE_LABEL_HEIGHT + shape.outputPin.y,
+            right: GATE_WIDTH - shape.outputPin.x - PIN_OFFSET,
+          }}
+        />
+      )}
+
+      {opens && (
+        <div className="absolute right-1" style={{ top: GATE_LABEL_HEIGHT - 4 }}>
+          <CompositeBadge />
+        </div>
+      )}
+    </div>
+  );
+}

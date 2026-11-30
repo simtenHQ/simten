@@ -1,8 +1,8 @@
 import { BaseNode, type PortConfig } from './BaseNode';
 import { CompositeBadge } from './CompositeBadge';
+import { GateShape } from './GateShape';
+import { isShapedGate } from './gate-shapes';
 import type { NodeData } from './NodeData';
-
-const SIMPLE_GATES = new Set(['And', 'Or', 'Not', 'Nand', 'Nor', 'Xor', 'Xnor', 'Buffer']);
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
@@ -60,25 +60,25 @@ export function LogicGateNode({ data, selected }: LogicGateNodeProps) {
     value: 0,
   }));
 
+  if (isShapedGate(data.componentRef)) {
+    const size = num(data.arguments?.width) ?? num(data.arguments?.input_count);
+    return (
+      <GateShape
+        componentRef={data.componentRef}
+        label={data.label}
+        size={size}
+        inputPorts={inputPorts}
+        outputPorts={outputPorts}
+        selected={selected}
+        showPortLabels={data.showPortLabels}
+        opens={data.isComposite || data.hasReference}
+      />
+    );
+  }
+
   const renderGateSymbol = () => {
     const getSymbol = () => {
       switch (data.componentRef) {
-        case 'And':
-          return '&';
-        case 'Or':
-          return '≥1';
-        case 'Not':
-          return '¬';
-        case 'Nand':
-          return '⊼';
-        case 'Nor':
-          return '⊽';
-        case 'Xor':
-          return '⊕';
-        case 'Xnor':
-          return '⊙';
-        case 'Buffer':
-          return '▷';
         case 'DFlipFlop':
           return 'D';
         case 'Register':
@@ -90,18 +90,9 @@ export function LogicGateNode({ data, selected }: LogicGateNodeProps) {
       }
     };
 
-    const symbol = getSymbol();
-    const isSimple = SIMPLE_GATES.has(data.componentRef);
-
     return (
-      <div
-        className={`flex items-center justify-center rounded-md bg-[var(--embed-bg-tertiary)] text-[var(--embed-text-primary)] ${
-          isSimple
-            ? 'h-12 w-12 text-2xl font-bold'
-            : 'h-auto w-auto px-3 py-2 text-xs font-semibold'
-        }`}
-      >
-        {symbol}
+      <div className="flex h-auto w-auto items-center justify-center rounded-md bg-[var(--embed-bg-tertiary)] px-3 py-2 text-xs font-semibold text-[var(--embed-text-primary)]">
+        {getSymbol()}
       </div>
     );
   };
