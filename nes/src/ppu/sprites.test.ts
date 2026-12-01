@@ -7,7 +7,8 @@
  */
 
 import { nodesOf } from '@simten/core/internal';
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
+import { itSlow } from '../slow.js';
 import { cartridge, differences, frame, randomChr, type TestRom } from './test-frame.js';
 
 const PALETTE = [
@@ -146,7 +147,7 @@ describe('PPU sprites', () => {
     { name: '8x16', ctrl: 0x20, mask: 0x1e, seed: 11 },
   ];
   for (const { name, ctrl, mask, seed } of cases) {
-    it(`draws 64 sprites over the background, pixel for pixel: ${name}`, () => {
+    itSlow(`draws 64 sprites over the background, pixel for pixel: ${name}`, () => {
       const oam = randomOam(seed);
       // Sprite 0 sits where the background is busy, so it hits.
       oam.splice(0, 4, 60, 0x31, 0x00, 4);

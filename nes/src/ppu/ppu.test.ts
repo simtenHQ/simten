@@ -1,6 +1,7 @@
 import { simulate } from '@simten/core';
 import { checkSynthesizable } from '@simten/core/verilog';
 import { describe, expect, it } from 'vitest';
+import { itSlow } from '../slow.js';
 import { Ppu } from './ppu.js';
 
 const FRAME = 341 * 262;
@@ -37,14 +38,14 @@ function ppu() {
 }
 
 describe('PPU timing', () => {
-  it('runs 341 dots × 262 lines with rendering off', () => {
+  itSlow('runs 341 dots × 262 lines with rendering off', () => {
     const p = ppu();
     p.runTo(0, 0);
     p.sim.tick();
     expect(p.runTo(0, 0)).toBe(FRAME - 1);
   });
 
-  it('skips the last pre-render dot on odd frames with rendering on', () => {
+  itSlow('skips the last pre-render dot on odd frames with rendering on', () => {
     const p = ppu();
     p.write(1, 0x08);
     p.runTo(0, 0); // start of frame 1, the odd one
@@ -58,7 +59,7 @@ describe('PPU timing', () => {
 });
 
 describe('PPU vblank and NMI', () => {
-  it('raises vblank at (241, 1) and clears it at (261, 1)', () => {
+  itSlow('raises vblank at (241, 1) and clears it at (261, 1)', () => {
     const p = ppu();
     p.write(0, 0x80);
     p.runTo(241, 0);
@@ -71,7 +72,7 @@ describe('PPU vblank and NMI', () => {
     expect(p.sim.get('nmi')).toBe(0);
   });
 
-  it('reads vblank from $2002 once: the read clears it', () => {
+  itSlow('reads vblank from $2002 once: the read clears it', () => {
     const p = ppu();
     p.write(0, 0x80);
     p.runTo(245, 0);
@@ -80,7 +81,7 @@ describe('PPU vblank and NMI', () => {
     expect(p.read(2) & 0x80).toBe(0);
   });
 
-  it('suppresses the flag for the frame when $2002 is read on (241, 0)', () => {
+  itSlow('suppresses the flag for the frame when $2002 is read on (241, 0)', () => {
     const p = ppu();
     p.write(0, 0x80);
     p.runTo(241, 0);
@@ -93,7 +94,7 @@ describe('PPU vblank and NMI', () => {
     expect(raised).toBe(false);
   });
 
-  it('raises NMI at once when PPUCTRL bit 7 is set during vblank', () => {
+  itSlow('raises NMI at once when PPUCTRL bit 7 is set during vblank', () => {
     const p = ppu();
     p.runTo(250, 0);
     expect(p.sim.get('nmi')).toBe(0);

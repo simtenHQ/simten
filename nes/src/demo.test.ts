@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { NES_SOURCE_FILE, renderNesSource } from '../scripts/gen-example.js';
 import { createNes } from './board.js';
 import { demoChr, demoPrg, logoBitmap, NesDemo } from './demo.js';
+import { itSlow } from './slow.js';
 
 describe('demo cartridge', () => {
-  it('draws the logo in the middle of the second frame', () => {
+  itSlow('draws the logo in the middle of the second frame', () => {
     const sim = createNes({
       prg: new Uint8Array(demoPrg()),
       chr: new Uint8Array(demoChr()),

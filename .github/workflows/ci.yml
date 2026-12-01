@@ -148,6 +148,8 @@ jobs:
         # Every workspace package with a `test` script, including the RV32I
         # ISA suite in hardware/ulx3s. The root `pnpm test` also runs the two
         # drift checks, which have their own steps above.
+        # The NES tests that run whole frames are skipped here (no SLOW=1);
+        # nes-slow.yml runs them when nes/ or core changes, and nightly.
         run: pnpm -r test
 
       - name: Hardware Snake checks

@@ -1,0 +1,56 @@
+name: NES slow tests
+
+# The NES tests that run whole frames or long stretches of PPU dots through
+# the board: about 450 s between them on a laptop and several times that on a
+# runner, against seconds for the rest of the NES suite. CI's main test job
+# skips them, so they run here instead: on changes to the code they exercise
+# (nes/ and all of core, since the board is built from it), nightly to catch
+# anything else, and on demand.
+
+on:
+  pull_request:
+    paths:
+      - 'nes/**'
+      - 'packages/core/src/**'
+      - '.github/workflows/nes-slow.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'nes/**'
+      - 'packages/core/src/**'
+      - '.github/workflows/nes-slow.yml'
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: nes-slow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  slow:
+    name: NES frame tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        # Sequential, as in ci.yml: pnpm doesn't order `run` scripts by dependency.
+        run: pnpm --filter "./packages/*" --workspace-concurrency=1 build
+
+      - name: Run the NES tests, slow ones included
+        run: pnpm --filter @simten/nes test:slow
