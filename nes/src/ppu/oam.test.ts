@@ -6,6 +6,7 @@
 import { simulate } from '@simten/core';
 import { nodesOf } from '@simten/core/internal';
 import { describe, expect, it } from 'vitest';
+import { itSlow } from '../slow.js';
 import { Ppu } from './ppu.js';
 
 function ppu() {
@@ -67,21 +68,21 @@ function overflow(sprites: Record<number, number[]>) {
 describe('sprite overflow', () => {
   const eight = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i, [50, 0, 0, i * 8]]));
 
-  it('stays down with 8 sprites on a line', () => {
+  itSlow('stays down with 8 sprites on a line', () => {
     expect(overflow(eight)).toBe(0);
   });
 
-  it('goes up with a 9th', () => {
+  itSlow('goes up with a 9th', () => {
     expect(overflow({ ...eight, 8: [52, 0, 0, 100] })).toBe(1);
   });
 
   // After 8, a sprite out of range also moves the check one byte along: the
   // 10th sprite's tile number is read as a Y.
-  it('goes up falsely when a tile number looks like a Y in range', () => {
+  itSlow('goes up falsely when a tile number looks like a Y in range', () => {
     expect(overflow({ ...eight, 8: [0xf0, 0, 0, 0], 9: [0xf0, 52, 0, 0] })).toBe(1);
   });
 
-  it('misses a real 9th sprite when the check has slid off its Y', () => {
+  itSlow('misses a real 9th sprite when the check has slid off its Y', () => {
     expect(overflow({ ...eight, 8: [0xf0, 0, 0, 0], 9: [52, 0xf0, 0, 0] })).toBe(0);
   });
 });

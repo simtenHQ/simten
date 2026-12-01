@@ -7,7 +7,7 @@
  * The modules go in import order, the demo last (its NesDemo is the circuit
  * the editor runs), each under a line naming its file. Imports and `export`
  * keywords come out, as the editor provides simten's names itself. board.ts
- * stops at `// editor-example:end`: below it is test tooling. Tests, the APU's
+ * stops at `// editor-example:end`: below it is test tooling. Tests, the slow-test switch, the APU's
  * reference model and the iNES parser are left out. demo.test.ts fails when
  * the written file is out of date.
  *
@@ -22,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const NES_SRC = resolve(here, '../src');
 export const NES_SOURCE_FILE = resolve(here, '../../packages/core/src/examples/nes-source.gen.ts');
 
-const LEFT_OUT = /(\.test\.ts|test-frame\.ts|reference\.ts|ines\.ts)$/;
+const LEFT_OUT = /(\.test\.ts|test-frame\.ts|slow\.ts|reference\.ts|ines\.ts)$/;
 const END = '// editor-example:end';
 
 function modules(dir: string): string[] {

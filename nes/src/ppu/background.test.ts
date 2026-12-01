@@ -6,7 +6,8 @@
  * frames per case, so ~8 s each.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
+import { itSlow } from '../slow.js';
 import { cartridge as build, differences, frame, randomChr, type TestRom } from './test-frame.js';
 
 const PALETTE = [
@@ -63,12 +64,12 @@ function reference(rom: TestRom, mask: number): number[] {
 }
 
 describe('PPU background', () => {
-  it('draws a scrolled screen across two nametables, pixel for pixel', () => {
+  itSlow('draws a scrolled screen across two nametables, pixel for pixel', () => {
     const rom = cartridge(0x0a);
     expect(differences(frame(rom).pixels, reference(rom, 0x0a))).toEqual([]);
   });
 
-  it('shows the backdrop in the left 8 pixels with PPUMASK bit 1 clear', () => {
+  itSlow('shows the backdrop in the left 8 pixels with PPUMASK bit 1 clear', () => {
     const rom = cartridge(0x08);
     expect(differences(frame(rom).pixels, reference(rom, 0x08))).toEqual([]);
   });
