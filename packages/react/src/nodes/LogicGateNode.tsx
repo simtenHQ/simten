@@ -1,10 +1,13 @@
 import { BaseNode, type PortConfig } from './BaseNode';
-import { CompositeBadge } from './CompositeBadge';
 import { GateShape } from './GateShape';
 import { isShapedGate } from './gate-shapes';
 import type { NodeData } from './NodeData';
+import { opening } from './OpenButton';
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
+
+/** Parts with a short face of their own. */
+const SYMBOLS: Record<string, string> = { DFlipFlop: 'D', Register: 'REG', RAM: 'RAM' };
 
 /**
  * What a component says on its face.
@@ -55,10 +58,12 @@ export function LogicGateNode({ data, selected }: LogicGateNodeProps) {
   const outputPorts: PortConfig[] = data.outputNames.map((name, index) => ({
     name,
     index,
+    // No value: a gate's pins don't show it (the wires out of it do), and a
+    // pin stuck at 0 would read grey while the gate outputs 1.
     type: 'output',
-    // A gate's pins don't show its value; the wires out of it do.
-    value: 0,
   }));
+
+  const opens = opening(data);
 
   if (isShapedGate(data.componentRef)) {
     const size = num(data.arguments?.width) ?? num(data.arguments?.input_count);
@@ -71,31 +76,15 @@ export function LogicGateNode({ data, selected }: LogicGateNodeProps) {
         outputPorts={outputPorts}
         selected={selected}
         showPortLabels={data.showPortLabels}
-        opens={data.isComposite || data.hasReference}
+        opens={opens}
       />
     );
   }
 
-  const renderGateSymbol = () => {
-    const getSymbol = () => {
-      switch (data.componentRef) {
-        case 'DFlipFlop':
-          return 'D';
-        case 'Register':
-          return 'REG';
-        case 'RAM':
-          return 'RAM';
-        default:
-          return formatComponentLabel(data.componentRef, data.arguments);
-      }
-    };
-
-    return (
-      <div className="flex h-auto w-auto items-center justify-center rounded-md bg-[var(--embed-bg-tertiary)] px-3 py-2 text-xs font-semibold text-[var(--embed-text-primary)]">
-        {getSymbol()}
-      </div>
-    );
-  };
+  const symbol =
+    SYMBOLS[data.componentRef] ?? formatComponentLabel(data.componentRef, data.arguments);
+  // A node named after its component, like a circuit drawn with its ports, says it once.
+  const name = data.label !== data.componentRef ? data.label : undefined;
 
   return (
     <BaseNode
@@ -104,22 +93,24 @@ export function LogicGateNode({ data, selected }: LogicGateNodeProps) {
       selected={selected}
       className="min-w-[60px]"
       showPortLabels={data.showPortLabels}
+      opens={opens}
     >
-      <div className="relative flex flex-col items-center gap-1">
-        {(data.isComposite || data.hasReference) && <CompositeBadge />}
-        {/* A node named after its component, like a circuit drawn with its ports, says it once. */}
-        {data.label !== data.componentRef && (
-          <div className="text-xs font-medium text-[var(--embed-text-secondary)]">
-            {data.label || data.componentRef}
+      {opens ? (
+        // A part that opens is titled by what it is, with its name in the circuit under it.
+        <div className="flex flex-col items-center">
+          <div className="text-xs font-semibold text-[var(--embed-text-primary)]">{symbol}</div>
+          {name && <div className="text-[10px] text-[var(--embed-text-secondary)]">{name}</div>}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-1">
+          {name && (
+            <div className="text-xs font-medium text-[var(--embed-text-secondary)]">{name}</div>
+          )}
+          <div className="rounded-md bg-[var(--embed-bg-tertiary)] px-3 py-2 text-xs font-semibold text-[var(--embed-text-primary)]">
+            {symbol}
           </div>
-        )}
-        <div className="flex items-center justify-center">{renderGateSymbol()}</div>
-        {(data.isComposite || data.hasReference) && (
-          <div className="text-[9px] text-[var(--embed-text-muted)] italic">
-            double-click to inspect
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </BaseNode>
   );
 }

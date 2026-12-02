@@ -14,9 +14,9 @@ import type { DrawnCircuit, DrawnNode, Positions } from './types';
 
 /** Node size constants by component type. Used to feed dagre. */
 const NODE_DIMENSIONS: Record<string, { width: number; height: number }> = {
-  Switch: { width: 140, height: 110 },
+  Switch: { width: 140, height: 88 },
   Input: { width: 140, height: 80 },
-  Led: { width: 100, height: 110 },
+  Led: { width: 100, height: 92 },
   Output: { width: 100, height: 80 },
   HexDisplay: { width: 100, height: 80 },
   SevenSegment: { width: 100, height: 80 },
@@ -44,16 +44,13 @@ export function nodeWidth(componentRef: string): number {
 /** Roughly one character of the node's name and component text. */
 const TITLE_CHAR_WIDTH = 7;
 
-/** The "double-click to inspect" line under a box that opens. */
-const DRILL_CAPTION_WIDTH = 100;
-
 /**
  * The size a node will render at, for spacing. A block's height follows its
  * busier pin column and its width makes room for both columns of pin labels,
  * the same sums `BaseNode` uses, so a 9-output block isn't laid out as if it
  * were 80px tall and then drawn on top of its neighbour.
  */
-function nodeDimensions(node: DrawnNode, opens: boolean) {
+function nodeDimensions(node: DrawnNode) {
   // A gate drawn as its shape is a fixed size: its name sits above it and its
   // pin names inside it, so neither widens it.
   if (isShapedGate(node.componentRef) && node.port === undefined) {
@@ -65,26 +62,21 @@ function nodeDimensions(node: DrawnNode, opens: boolean) {
   // A port's switch or lamp shows no pin labels.
   if (node.port !== undefined) return { width: base.width, height };
   const title = Math.max((node.label ?? node.id).length, node.componentRef.length);
-  const middle = Math.max(title * TITLE_CHAR_WIDTH, opens ? DRILL_CAPTION_WIDTH : 0);
   const labelled =
     pinLabelGutter(node.inputs.map((p) => p.name)) +
     pinLabelGutter(node.outputs.map((p) => p.name)) +
-    middle;
+    title * TITLE_CHAR_WIDTH;
   return { width: Math.max(base.width, labelled), height };
 }
 
 /**
  * Compute dagre layout for a circuit, left to right. Returns node positions by
- * id, in top-left coordinates. `opens` says which components draw as a box
- * that can be opened, which is wider for its caption.
+ * id, in top-left coordinates.
  *
  * Synchronous — dagre.layout() does no I/O. Callers can use the result
  * immediately on first render.
  */
-export function computeDagreLayout(
-  circuit: DrawnCircuit,
-  opens: (componentRef: string) => boolean = () => false,
-): Positions {
+export function computeDagreLayout(circuit: DrawnCircuit): Positions {
   const g = new dagre.graphlib.Graph();
   g.setGraph({
     rankdir: 'LR',
@@ -98,7 +90,7 @@ export function computeDagreLayout(
   // Add nodes with their dimensions.
   const nodeIds = new Set<string>();
   for (const node of circuit.nodes) {
-    const dims = nodeDimensions(node, opens(node.componentRef));
+    const dims = nodeDimensions(node);
     g.setNode(node.id, { width: dims.width, height: dims.height });
     nodeIds.add(node.id);
   }

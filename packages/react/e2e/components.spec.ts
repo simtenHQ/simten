@@ -22,17 +22,13 @@ test.describe('CircuitCanvas and ClockControls', () => {
     const toggle = page.locator('#test-isolation');
     const sw = toggle.getByRole('switch');
     await expect(sw).toBeVisible({ timeout: 10_000 });
-    const led = toggle
-      .locator('.react-flow__node')
-      // Inner locators are matched inside each node, so they start from the page.
-      .filter({ hasNot: page.getByRole('switch') })
-      .filter({ has: page.getByText(/^(ON|OFF)$/) });
+    const led = toggle.getByRole('img', { name: /: (on|off)$/ });
     // sw = 0, so the NOT gate lights the lamp.
     await expect(sw).toHaveAttribute('aria-checked', 'false');
-    await expect(led.getByText('ON', { exact: true })).toBeVisible();
+    await expect(led).toHaveAccessibleName(/: on$/);
     await sw.click();
     await expect(sw).toHaveAttribute('aria-checked', 'true');
-    await expect(led.getByText('OFF', { exact: true })).toBeVisible();
+    await expect(led).toHaveAccessibleName(/: off$/);
   });
 
   test('clock controls tick a sequential circuit and stay away from a combinational one', async ({

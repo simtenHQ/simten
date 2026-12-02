@@ -19,16 +19,13 @@ test('a page on another origin embeds a shared circuit that runs', async ({ page
 
   const sw = frame.getByRole('switch');
   await expect(sw).toBeVisible({ timeout: 20_000 });
-  const led = frame
-    .locator('.react-flow__node')
-    .filter({ hasNot: frame.getByRole('switch') })
-    .filter({ has: frame.getByText(/^(ON|OFF)$/) });
+  const led = frame.getByRole('img', { name: /: (on|off)$/ });
   // sw = 0, so the NOT gate lights the LED; flipping the switch turns it off.
   await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await expect(led.getByText('ON', { exact: true })).toBeVisible();
+  await expect(led).toHaveAccessibleName(/: on$/);
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await expect(led.getByText('OFF', { exact: true })).toBeVisible();
+  await expect(led).toHaveAccessibleName(/: off$/);
 
   // The wires are drawn: the embed's scoped Preflight once capped every svg,
   // React Flow's edge layer included, at a zero-width parent's width.

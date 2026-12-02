@@ -1,6 +1,8 @@
 import { Handle, Position } from '@xyflow/react';
 import React from 'react';
 import { cn } from '../lib/utils';
+import type { NodeData } from './NodeData';
+import { OpenButton } from './OpenButton';
 
 export interface PortConfig {
   name: string;
@@ -45,37 +47,21 @@ const PIN_LABEL_CLASS =
  */
 const PIN_LABEL_DISPLAY = 'var(--simten-pin-labels, block)';
 
-// Transition colour and scale only. `transition-all` also animated `top`, and
-// handles are positioned as a percentage of node height, so adding a port set
-// every handle moving. React Flow measures handle bounds once, right after the
-// DOM updates, and was catching them mid-flight: edges then routed to
-// coordinates the handles had already left, and nothing re-measured.
-const HANDLE_BASE =
-  'h-3 w-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-200';
+// A pin is React Flow's own dot (6px, 1px ring) and these classes only colour
+// it. Its size is left alone so it reads the same on boxes and gate shapes,
+// and React Flow centres it on PIN_OFFSET whatever its size.
+const ON = 'bg-green-500 border-green-600';
 
 /** An input pin's handle, blue once something drives it. */
-export function inputHandleClass(port: PortConfig): string {
-  return cn(
-    HANDLE_BASE,
-    port.connected
-      ? 'bg-blue-500 border-blue-600'
-      : 'bg-[var(--embed-bg-tertiary)] border-[var(--embed-border-node)]',
-    'hover:bg-blue-300 hover:border-blue-500',
-  );
+export function inputHandleClass(port: PortConfig): string | undefined {
+  return port.connected ? 'bg-blue-500 border-blue-600' : undefined;
 }
 
-/** An output pin's handle, green while it carries anything but 0. */
-export function outputHandleClass(port: PortConfig): string {
-  return cn(
-    HANDLE_BASE,
-    port.connected
-      ? 'bg-green-500 border-green-600'
-      : 'bg-[var(--embed-bg-tertiary)] border-[var(--embed-border-node)]',
-    // Values are numeric (0/1 for bits, full value for buses).
-    port.value !== undefined && port.value !== 0 && 'bg-green-500 border-green-600',
-    port.value === 0 && 'bg-gray-300 border-gray-400',
-    'hover:bg-green-300 hover:border-green-500',
-  );
+/** An output pin's handle: green while it carries anything but 0, grey at 0. */
+export function outputHandleClass(port: PortConfig): string | undefined {
+  // Values are numeric (0/1 for bits, full value for buses).
+  if (port.value === undefined) return port.connected ? ON : undefined;
+  return port.value === 0 ? 'bg-gray-300 border-gray-400' : ON;
 }
 
 interface BaseNodeProps {
@@ -85,6 +71,8 @@ interface BaseNodeProps {
   selected?: boolean;
   className?: string;
   showPortLabels?: boolean;
+  /** The part, when it opens (`opening`): it gets a button that opens it. */
+  opens?: NodeData;
 }
 
 export function BaseNode({
@@ -94,16 +82,18 @@ export function BaseNode({
   selected,
   className,
   showPortLabels,
+  opens,
 }: BaseNodeProps) {
   return (
     <div
       className={cn(
-        'relative flex flex-col justify-center rounded-lg border-2 bg-[var(--embed-bg-secondary)] shadow-md transition-all',
+        'group/node relative flex flex-col justify-center rounded-lg border-2 bg-[var(--embed-bg-secondary)] shadow-md transition-all',
         selected ? 'border-blue-500 shadow-lg' : 'border-[var(--embed-border-node)]',
         className,
       )}
       style={{ minHeight: pinColumnHeight(Math.max(inputPorts.length, outputPorts.length)) }}
     >
+      {opens && <OpenButton node={opens} selected={selected} />}
       {/* Input Ports (Left Side) */}
       {inputPorts.map((port) => {
         const topPct = `${((port.index + 1) * 100) / (inputPorts.length + 1)}%`;

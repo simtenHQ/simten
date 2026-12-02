@@ -11,7 +11,9 @@
  * Import it after Tailwind, and point Tailwind at the packages whose classes
  * the components use, since Tailwind v4 does not scan workspace packages:
  *
+ *   @layer theme, base, xyflow, components, utilities;
  *   @import "tailwindcss";
+ *   @import "@xyflow/react/dist/style.css" layer(xyflow);
  *   @import "@simten/shared/theme.css";
  *   @source "../../../packages/react/src/**\/*.tsx";
  *   @source "../../../packages/shared/src/**\/*.tsx";

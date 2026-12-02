@@ -6,7 +6,6 @@ import {
   PIN_OFFSET,
   type PortConfig,
 } from './BaseNode';
-import { CompositeBadge } from './CompositeBadge';
 import {
   GATE_LABEL_HEIGHT,
   GATE_WIDTH,
@@ -14,6 +13,8 @@ import {
   gateHeight,
   pinNameInset,
 } from './gate-shapes';
+import type { NodeData } from './NodeData';
+import { OpenButton } from './OpenButton';
 
 interface GateShapeProps {
   componentRef: string;
@@ -25,7 +26,8 @@ interface GateShapeProps {
   outputPorts: PortConfig[];
   selected?: boolean;
   showPortLabels?: boolean;
-  opens?: boolean;
+  /** The part, when it opens (`opening`): it gets a button that opens it. */
+  opens?: NodeData;
 }
 
 const STROKE = 'var(--embed-text-secondary)';
@@ -55,7 +57,10 @@ export function GateShape({
   const output = outputPorts[0];
 
   return (
-    <div className="relative" style={{ width: GATE_WIDTH, height: GATE_LABEL_HEIGHT + height }}>
+    <div
+      className="group/node relative"
+      style={{ width: GATE_WIDTH, height: GATE_LABEL_HEIGHT + height }}
+    >
       <div
         className="absolute inset-x-0 top-0 truncate text-center text-xs font-medium text-[var(--embed-text-secondary)]"
         style={{ height: GATE_LABEL_HEIGHT, lineHeight: `${GATE_LABEL_HEIGHT}px` }}
@@ -141,8 +146,11 @@ export function GateShape({
       )}
 
       {opens && (
-        <div className="absolute right-1" style={{ top: GATE_LABEL_HEIGHT - 4 }}>
-          <CompositeBadge />
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0"
+          style={{ top: GATE_LABEL_HEIGHT }}
+        >
+          <OpenButton node={opens} selected={selected} />
         </div>
       )}
     </div>

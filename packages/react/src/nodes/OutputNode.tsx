@@ -1,8 +1,8 @@
 import { useNodeValue } from '../canvas/values';
 import { cn } from '../lib/utils';
 import { BaseNode, type PortConfig } from './BaseNode';
-import { CompositeBadge } from './CompositeBadge';
 import type { NodeData } from './NodeData';
+import { opening } from './OpenButton';
 
 interface OutputNodeProps {
   data: NodeData;
@@ -59,6 +59,8 @@ export function OutputNode({ data, selected }: OutputNodeProps) {
             {data.label || data.componentRef}
           </div>
           <div
+            role="img"
+            aria-label={`${data.label || data.componentRef}: ${value ? 'on' : 'off'}`}
             className={cn(
               'h-10 w-10 rounded-full border-2 transition-all',
               value
@@ -69,14 +71,6 @@ export function OutputNode({ data, selected }: OutputNodeProps) {
             {value && (
               <div className="h-full w-full rounded-full bg-gradient-to-br from-green-300 to-green-500" />
             )}
-          </div>
-          <div
-            className={cn(
-              'text-xs font-semibold',
-              value ? 'text-green-400' : 'text-[var(--embed-text-secondary)]',
-            )}
-          >
-            {value ? 'ON' : 'OFF'}
           </div>
         </div>
       );
@@ -89,11 +83,9 @@ export function OutputNode({ data, selected }: OutputNodeProps) {
       selected={selected}
       className="min-w-[80px]"
       showPortLabels={data.showPortLabels}
+      opens={opening(data)}
     >
-      <div className="relative">
-        {(data.isComposite || data.hasReference) && <CompositeBadge />}
-        {renderDisplay()}
-      </div>
+      {renderDisplay()}
     </BaseNode>
   );
 }
