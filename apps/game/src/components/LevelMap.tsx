@@ -28,7 +28,6 @@ import {
   useReactFlow,
 } from '@xyflow/react';
 import { Crosshair } from 'lucide-react';
-import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { firstUnsolved, LEVELS } from '../game/levels';
 import { buildMapGraph, type LevelNodeData, NODE_HEIGHT, NODE_WIDTH } from '../game/map';

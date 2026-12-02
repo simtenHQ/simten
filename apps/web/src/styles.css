@@ -1,4 +1,8 @@
+/* React Flow's rules sit below the utilities, so classes on handles and nodes
+   beat its defaults. The layer order has to come before the imports. */
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
+@import "@xyflow/react/dist/style.css" layer(xyflow);
 @import "@simten/shared/theme.css";
 @import "tw-animate-css";
 @import "fumadocs-ui/css/neutral.css";

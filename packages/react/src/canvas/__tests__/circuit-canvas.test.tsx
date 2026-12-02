@@ -114,6 +114,15 @@ describe('CircuitCanvas on a circuit with ports', () => {
     await waitFor(() => expect(litPixels()).toBe(3));
   });
 
+  it('opens the box from its open button, as a double-click does', async () => {
+    function Demo() {
+      return <CircuitCanvas simulation={useSimulation(Display)} height={300} />;
+    }
+    inSandbox(<Demo />);
+    fireEvent.click(await screen.findByLabelText('Open Display'));
+    await screen.findByText('8×8 pixels');
+  });
+
   it('loads a program onto a memory inside the box', async () => {
     const onLoadMemory = vi.fn();
     function Demo() {

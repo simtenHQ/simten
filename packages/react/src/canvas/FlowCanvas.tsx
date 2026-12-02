@@ -8,6 +8,7 @@
  * whose value changed (`values.ts`).
  */
 
+import type { CircuitDefinitions } from '@simten/core/internal';
 import {
   applyNodeChanges,
   Background,
@@ -23,9 +24,6 @@ import {
   useStore,
   useUpdateNodeInternals,
 } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-
-import type { CircuitDefinitions } from '@simten/core/internal';
 import type React from 'react';
 import {
   type CSSProperties,
@@ -38,7 +36,7 @@ import {
   useState,
 } from 'react';
 import type { NodeData } from '../nodes';
-import { opensIn, type Projection, projectCircuit } from './circuit-to-flow';
+import { type Projection, projectCircuit } from './circuit-to-flow';
 import { type Change, classifyChange, type Shape } from './classify-change';
 import { computeDagreLayout } from './dagre-layout';
 import { useDetectTheme } from './hooks/useDetectTheme';
@@ -79,7 +77,7 @@ function CanvasControls() {
         </svg>
       </button>
       <button
-        onClick={() => fitView({ padding: 0.3 })}
+        onClick={() => fitView({ padding: FIT_PADDING })}
         className={btn}
         title="Fit view"
         aria-label="Fit view"
@@ -158,6 +156,8 @@ export const CANVAS_WIDTH = { width: '100%', minWidth: 280 } as const;
 
 /** Below this zoom an 11px pin label is too small to read, so the canvas drops them. */
 const PIN_LABEL_MIN_ZOOM = 0.35;
+/** Room around the circuit when it's framed, as a fraction of its size. */
+const FIT_PADDING = 0.15;
 const NO_ACTIONS: CanvasActions = {};
 const NO_SIDE_PARTS: readonly SidePart[] = [];
 /** How far `focus` fades the nodes outside it. */
@@ -240,9 +240,7 @@ export const FlowCanvas = memo(function FlowCanvas({
   const drawing = useMemo((): Drawing => {
     if (!circuit || !definitions) return NOTHING;
     const cleaned = cleanCircuitLabels(circuit);
-    const positions = layout
-      ? positionsFromLayout(cleaned, layout)
-      : computeDagreLayout(cleaned, opensIn(definitions));
+    const positions = layout ? positionsFromLayout(cleaned, layout) : computeDagreLayout(cleaned);
     const projected = projectCircuit(cleaned, positions, definitions, path, sideParts);
     const drawn = focusLabels ? dimOutOfFocus(projected, focusLabels) : projected;
     return { ...drawn, shape: shapeOf(cleaned.name, drawn.nodes) };
@@ -261,7 +259,11 @@ export const FlowCanvas = memo(function FlowCanvas({
     setShown({ drawing, change, generation });
   }
 
-  const context = useMemo(() => ({ values, actions }), [values, actions]);
+  const open = view.onNodeDoubleClick;
+  const context = useMemo(
+    () => ({ values, actions: { ...actions, open } }),
+    [values, actions, open],
+  );
   return (
     <CanvasContext.Provider value={context}>
       <ReactFlowProvider key={shown.generation}>
@@ -382,7 +384,7 @@ function FlowCanvasInner({
     // Laid out again: the diagram's extent changed, so the old viewport no
     // longer frames it (adding an input grew the switch column off the bottom).
     if (change.relayout && drawing.nodes.length > 0) {
-      requestAnimationFrame(() => fitView({ padding: 0.3 }));
+      requestAnimationFrame(() => fitView({ padding: FIT_PADDING }));
     }
   }, [drawing, change, fitView, updateNodeInternals, level]);
 
@@ -419,7 +421,7 @@ function FlowCanvasInner({
         minZoom={0.1}
         maxZoom={3}
         fitViewOptions={{
-          padding: 0.3,
+          padding: FIT_PADDING,
           ...(focusLabels && {
             nodes: nodes.filter((n) => focusLabels.has((n.data as NodeData).label ?? n.id)),
           }),

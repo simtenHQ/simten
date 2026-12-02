@@ -43,7 +43,7 @@ describe('embed.css source', () => {
 
   it('scopes every reset selector to the embed root', () => {
     // Any bare element selector here is a rule applied to somebody else's page.
-    const resets = css.matchAll(/^([a-z][\w\s,>:*[\]="'-]*)\{/gim);
+    const resets = css.matchAll(/^\s*([a-z][\w\s,>:*[\]="'-]*)\{/gim);
     const unscoped = [...resets]
       .map((m) => m[1].trim())
       .filter((sel) => !sel.includes('[data-embed-theme]') && !sel.startsWith('@'));
@@ -67,5 +67,17 @@ describe('built stylesheet', () => {
   it.runIf(built)('still ships the scoped resets', () => {
     expect(built).toMatch(/\[data-embed-theme\] h1/);
     expect(built).toMatch(/box-sizing:border-box/);
+  });
+
+  // Unlayered rules beat every layer. React Flow's stylesheet imported from JS
+  // was unlayered, so no utility on a handle ever applied; the resets were
+  // too, so they stripped every `border-2` and would strip React Flow's rings.
+  it.runIf(built)('layers the resets, then React Flow, under the utilities', () => {
+    const at = (s: string) => built?.indexOf(s) ?? -1;
+    const reset = at('box-sizing:border-box');
+    expect(at('@layer base{')).toBeLessThan(reset);
+    expect(reset).toBeLessThan(at('@layer xyflow{'));
+    expect(at('@layer xyflow{')).toBeLessThan(at('.react-flow__handle{'));
+    expect(at('.react-flow__handle{')).toBeLessThan(at('@layer utilities{'));
   });
 });

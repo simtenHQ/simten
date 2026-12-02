@@ -1,6 +1,6 @@
 import { BaseNode, type PortConfig } from './BaseNode';
-import { CompositeBadge } from './CompositeBadge';
 import type { NodeData } from './NodeData';
+import { opening } from './OpenButton';
 
 interface RegisterNodeProps {
   data: NodeData;
@@ -29,9 +29,9 @@ export function RegisterNode({ data, selected }: RegisterNodeProps) {
       selected={selected}
       className="min-w-[100px]"
       showPortLabels={data.showPortLabels}
+      opens={opening(data)}
     >
       <div className="relative flex flex-col items-center gap-2">
-        {(data.isComposite || data.hasReference) && <CompositeBadge />}
         <div className="px-2 py-1 text-xs font-medium text-[var(--embed-text-primary)]">
           {data.label || 'Register'}
         </div>

@@ -10,8 +10,11 @@
  * so isolation has to come from the CSS. The theme and utility layers are
  * imported directly and Preflight's resets are re-applied below, scoped to
  * [data-embed-theme]: the root element the canvas renders. */
-@layer theme, base, components, utilities;
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+/* React Flow's own rules in a layer below the utilities, so a class on a
+   handle or node beats React Flow's default for it. */
+@import "@xyflow/react/dist/style.css" layer(xyflow);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 @source "../**/*.tsx";
@@ -87,97 +90,101 @@
 
 /* ── Scoped Preflight ─────────────────────────────────────────────────
    Everything Tailwind's utilities assume has been reset, confined to the
-   embed's own subtree. Unlayered so it beats @layer utilities defaults.
+   embed's own subtree. In the base layer, as Tailwind's own Preflight is:
+   unlayered, these beat every layered rule whatever its specificity, so
+   `border-width: 0` stripped every `border-2` and React Flow's handle rings.
    Widen carefully: any selector here that escapes [data-embed-theme] is a
    rule applied to somebody else's page. */
-[data-embed-theme],
-[data-embed-theme] *,
-[data-embed-theme] *::before,
-[data-embed-theme] *::after {
-  box-sizing: border-box;
-  /* Tailwind's `border-*` utilities set width only, so the base must supply
-     style and colour or every border silently disappears. */
-  border-width: 0;
-  border-style: solid;
-  border-color: var(--color-border, rgba(55, 55, 65, 0.5));
-}
+@layer base {
+  [data-embed-theme],
+  [data-embed-theme] *,
+  [data-embed-theme] *::before,
+  [data-embed-theme] *::after {
+    box-sizing: border-box;
+    /* Tailwind's `border-*` utilities set width only, so the base must supply
+       style and colour or every border silently disappears. */
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--color-border, rgba(55, 55, 65, 0.5));
+  }
 
-[data-embed-theme] {
-  line-height: 1.5;
-  -webkit-text-size-adjust: 100%;
-  -webkit-font-smoothing: antialiased;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-}
+  [data-embed-theme] {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+  }
 
-[data-embed-theme] h1,
-[data-embed-theme] h2,
-[data-embed-theme] h3,
-[data-embed-theme] h4,
-[data-embed-theme] h5,
-[data-embed-theme] h6,
-[data-embed-theme] p,
-[data-embed-theme] figure,
-[data-embed-theme] blockquote,
-[data-embed-theme] dl,
-[data-embed-theme] dd,
-[data-embed-theme] pre {
-  margin: 0;
-  font-size: inherit;
-  font-weight: inherit;
-}
+  [data-embed-theme] h1,
+  [data-embed-theme] h2,
+  [data-embed-theme] h3,
+  [data-embed-theme] h4,
+  [data-embed-theme] h5,
+  [data-embed-theme] h6,
+  [data-embed-theme] p,
+  [data-embed-theme] figure,
+  [data-embed-theme] blockquote,
+  [data-embed-theme] dl,
+  [data-embed-theme] dd,
+  [data-embed-theme] pre {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
 
-[data-embed-theme] ol,
-[data-embed-theme] ul,
-[data-embed-theme] menu {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  [data-embed-theme] ol,
+  [data-embed-theme] ul,
+  [data-embed-theme] menu {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-[data-embed-theme] a {
-  color: inherit;
-  text-decoration: inherit;
-}
+  [data-embed-theme] a {
+    color: inherit;
+    text-decoration: inherit;
+  }
 
-[data-embed-theme] button,
-[data-embed-theme] input,
-[data-embed-theme] optgroup,
-[data-embed-theme] select,
-[data-embed-theme] textarea {
-  font: inherit;
-  color: inherit;
-  margin: 0;
-  padding: 0;
-  background-color: transparent;
-  letter-spacing: inherit;
-}
+  [data-embed-theme] button,
+  [data-embed-theme] input,
+  [data-embed-theme] optgroup,
+  [data-embed-theme] select,
+  [data-embed-theme] textarea {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+    background-color: transparent;
+    letter-spacing: inherit;
+  }
 
-[data-embed-theme] button {
-  cursor: pointer;
-  -webkit-appearance: button;
-  appearance: button;
-}
+  [data-embed-theme] button {
+    cursor: pointer;
+    -webkit-appearance: button;
+    appearance: button;
+  }
 
-[data-embed-theme] img,
-[data-embed-theme] svg,
-[data-embed-theme] video,
-[data-embed-theme] canvas {
-  display: block;
-  vertical-align: middle;
-}
+  [data-embed-theme] img,
+  [data-embed-theme] svg,
+  [data-embed-theme] video,
+  [data-embed-theme] canvas {
+    display: block;
+    vertical-align: middle;
+  }
 
-/* Images and video only, as in Tailwind's own Preflight. On every svg it
-   capped React Flow's edge layer, an svg inside a zero-width box, at zero
-   width, and Chrome then drew none of the wires. */
-[data-embed-theme] img,
-[data-embed-theme] video {
-  max-width: 100%;
-  height: auto;
-}
+  /* Images and video only, as in Tailwind's own Preflight. On every svg it
+     capped React Flow's edge layer, an svg inside a zero-width box, at zero
+     width, and Chrome then drew none of the wires. */
+  [data-embed-theme] img,
+  [data-embed-theme] video {
+    max-width: 100%;
+    height: auto;
+  }
 
-[data-embed-theme] table {
-  border-collapse: collapse;
-  text-indent: 0;
+  [data-embed-theme] table {
+    border-collapse: collapse;
+    text-indent: 0;
+  }
 }
 
 /* Bespoke embed tokens — see comment on the dark block above. */

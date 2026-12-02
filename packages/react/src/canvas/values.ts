@@ -37,6 +37,8 @@ export interface CanvasActions {
   set?: (path: string, value: number) => void;
   /** Load a program onto a memory, or clear it with an empty map. */
   loadMemory?: (path: string, contents: Map<number, number>) => void;
+  /** Open a part that opens, as double-clicking it does. `FlowCanvas` sets it from `onNodeDoubleClick`. */
+  open?: (node: NodeData) => void;
 }
 
 const NO_PERIPHERALS: ReadonlyMap<string, PeripheralValue> = new Map();
