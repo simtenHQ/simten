@@ -7,6 +7,7 @@ import { CircuitCanvas, ClockControls, useSandboxClient, useSimulation } from '@
 import {
   buildGlobalsFor,
   CodeEditor,
+  type CodeEditorHandle,
   preloadMonaco,
   registerSimtenThemes,
   SIMTEN_DARK,
@@ -227,6 +228,25 @@ function PlayLevel({ level }: { level: Level }) {
     return () => window.clearTimeout(timer);
   }, []);
   const stopWatchingColour = useRef<() => void>(() => {});
+
+  // Clicking a part on the canvas selects its declaration. The last one in the
+  // file, since given parts come before the circuit being built.
+  const editor = useRef<CodeEditorHandle>(null);
+  const revealPart = useCallback((label: string) => {
+    const ed = editor.current?.getEditor();
+    const lines = ed?.getModel()?.getLinesContent() ?? [];
+    let line = lines.length - 1;
+    while (line >= 0 && !lines[line].trimStart().startsWith(`${label}:`)) line--;
+    if (!ed || line < 0) return;
+    const column = lines[line].indexOf(label) + 1;
+    ed.setSelection({
+      startLineNumber: line + 1,
+      startColumn: column,
+      endLineNumber: line + 1,
+      endColumn: column + label.length,
+    });
+    ed.revealLineInCenterIfOutsideViewport(line + 1);
+  }, []);
   useEffect(() => () => stopWatchingColour.current(), []);
   useEffect(() => {
     if (window.location.hash !== '#tour') return;
@@ -470,6 +490,7 @@ function PlayLevel({ level }: { level: Level }) {
               <ResizablePanel defaultSize={45} minSize={20} className="flex flex-col" style={CLIP}>
                 <div data-tour="editor" className={`min-h-0 flex-1 ${fadeIn(editorShown)}`}>
                   <CodeEditor
+                    ref={editor}
                     value={source}
                     onChange={(v) => {
                       const next = v ?? '';
@@ -528,6 +549,7 @@ function PlayLevel({ level }: { level: Level }) {
                       autoLayout
                       placements={placements}
                       onPlacementsChange={place}
+                      onPartClick={revealPart}
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">

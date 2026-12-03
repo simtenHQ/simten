@@ -9,8 +9,9 @@
  * each output, around the circuit as one box (`ports-view.ts`). Clicking a
  * switch, or typing into a number input, calls the simulation's actions.
  * Double-clicking a composite opens its insides as a live view of the same
- * simulation, with breadcrumbs (`CompositeInspectorDialog`). Everything else
- * here is how it looks.
+ * simulation, with breadcrumbs (`CompositeInspectorDialog`). Clicking a part
+ * lights what feeds it, and hovering a wire lights its net (`trace.tsx`).
+ * Everything else here is how it looks.
  */
 
 import type { CircuitDefinitions, CircuitIR, PeripheralValue } from '@simten/core/internal';
@@ -70,6 +71,12 @@ export interface CircuitCanvasProps {
    * contents in `useSimulation`'s `memory`.
    */
   onLoadMemory?: (path: string, contents: Map<number, number>) => void;
+  /**
+   * Called with a part's label when someone clicks it on the canvas, or in the
+   * circuit's own level of the drill-down, so a page can show where the part
+   * is declared. The canvas lights what feeds the part either way.
+   */
+  onPartClick?: (label: string) => void;
 }
 
 /**
@@ -98,6 +105,7 @@ export function CircuitCanvas({
   draggable,
   autoLayout,
   onLoadMemory,
+  onPartClick,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
   const { circuit, definitions } = state;
@@ -144,6 +152,10 @@ export function CircuitCanvas({
     [drawnDefinitions],
   );
   const push = useCallback((frame: InspectorFrame) => setStack((s) => [...s, frame]), []);
+  const partClicked = useCallback(
+    (node: NodeData) => onPartClick?.(node.label ?? node.nodeId),
+    [onPartClick],
+  );
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const close = useCallback(() => setStack([]), []);
   const navigate = useCallback((index: number) => setStack((s) => s.slice(0, index + 1)), []);
@@ -184,6 +196,7 @@ export function CircuitCanvas({
         actions={canvasActions}
         sideParts={side}
         onNodeDoubleClick={open}
+        onNodeClick={partClicked}
         height={height}
         theme={theme}
         layout={stableLayout}
@@ -207,6 +220,7 @@ export function CircuitCanvas({
             onPopLevel={pop}
             onPushLevel={push}
             onNavigate={navigate}
+            onPartClick={partClicked}
           />
         </div>
       )}

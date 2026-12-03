@@ -18,7 +18,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SandboxProvider } from '../../sandbox/SandboxProvider';
 import { type UseSimulationResult, useSimulation } from '../../sandbox/useSimulation';
 import { CircuitCanvas } from '../CircuitCanvas';
-import { NODE_TYPES } from '../node-types';
+import { PARTS } from '../node-types';
 
 /** Two ANDs in a row, drawn as a box with switches `a`, `b` and lamp `y`. */
 const Chain = circuit('Chain', {
@@ -190,11 +190,11 @@ describe('CircuitCanvas on an update', () => {
   it('re-renders only the nodes whose value changed', async () => {
     // Count each node's renders by wrapping the components the canvas draws nodes with.
     const renders = new Map<string, number>();
-    const originals = { ...NODE_TYPES };
+    const originals = { ...PARTS };
     for (const [type, Component] of Object.entries(originals)) {
       // Called, not rendered, so the node's own hooks run in the counted component.
       const draw = Component as (props: NodeProps) => ReactNode;
-      NODE_TYPES[type] = (props: NodeProps) => {
+      PARTS[type] = (props: NodeProps) => {
         renders.set(props.id, (renders.get(props.id) ?? 0) + 1);
         return draw(props);
       };
@@ -219,7 +219,7 @@ describe('CircuitCanvas on an update', () => {
       expect(seen.sim?.state.portValues?.get('a')).toBe(1);
       expect([...renders.keys()]).toEqual(['a']);
     } finally {
-      Object.assign(NODE_TYPES, originals);
+      Object.assign(PARTS, originals);
     }
   });
 });
@@ -254,5 +254,38 @@ describe('CircuitCanvas with placements', () => {
       </SandboxProvider>,
     );
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset layout' })).toBeNull());
+  });
+});
+
+describe('CircuitCanvas tracing', () => {
+  /** A drawn part, and whether a trace has faded it. */
+  const part = (id: string) =>
+    waitFor(() => {
+      const node = document.querySelector(`.react-flow__node[data-id="${id}"]`);
+      const wrapper = node?.firstElementChild;
+      if (!node || !(wrapper instanceof HTMLElement)) throw new Error(`no ${id} yet`);
+      return { node, faded: () => wrapper.style.opacity !== '1' };
+    });
+
+  it('lights what feeds a clicked part, reports it, and clears on the pane', async () => {
+    const onPartClick = vi.fn();
+    function Demo() {
+      return (
+        <CircuitCanvas simulation={useSimulation(Chain)} onPartClick={onPartClick} height={300} />
+      );
+    }
+    inSandbox(<Demo />);
+    fireEvent.doubleClick(await nodeShowing('Chain'));
+    const [g1, g2] = [await part('g1'), await part('g2')];
+
+    fireEvent.click(g1.node);
+    expect(onPartClick).toHaveBeenCalledWith('g1');
+    await waitFor(() => expect(g2.faded()).toBe(true));
+    expect(g1.faded()).toBe(false);
+
+    const pane = g1.node.closest('.react-flow')?.querySelector('.react-flow__pane');
+    if (!pane) throw new Error('no pane');
+    fireEvent.click(pane);
+    await waitFor(() => expect(g2.faded()).toBe(false));
   });
 });

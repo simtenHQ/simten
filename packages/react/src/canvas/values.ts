@@ -14,6 +14,7 @@
 import type { PeripheralValue } from '@simten/core/internal';
 import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { NodeData } from '../nodes';
+import type { TraceStore } from './trace';
 
 /** A session's values, keyed as the session keys them. */
 export interface SessionValues {
@@ -78,7 +79,12 @@ export function useValueStore(
 
 const EMPTY_STORE: ValueStore = { get: () => NO_VALUES, subscribe: () => () => {} };
 
-export const CanvasContext = createContext<{ values: ValueStore; actions: CanvasActions }>({
+export const CanvasContext = createContext<{
+  values: ValueStore;
+  actions: CanvasActions;
+  /** What's traced: a hovered wire's net, a clicked part's inputs (`trace.tsx`). */
+  trace?: TraceStore;
+}>({
   values: EMPTY_STORE,
   actions: {},
 });

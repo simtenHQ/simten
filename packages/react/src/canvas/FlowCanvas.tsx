@@ -46,6 +46,7 @@ import { levelShifts, type PinRef } from './level-wires';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
 import { type Placements, positionsFromLayout, updatePlacements } from './placements';
 import type { SidePart } from './side-parts';
+import { useTrace, useTraceStore } from './trace';
 import type { CircuitLayout, DrawnCircuit } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
 
@@ -166,6 +167,8 @@ interface FlowCanvasProps {
   /** Called with every placement when a drag ends, and with none to reset the layout. */
   onPlacementsChange?: (next: Placements) => void;
   onNodeDoubleClick?: (nodeData: NodeData) => void;
+  /** A part was clicked. The canvas also lights what feeds it. */
+  onNodeClick?: (nodeData: NodeData) => void;
   height?: number | string;
   focus?: string | readonly string[];
   /** Theme for the canvas. Defaults to the page theme (`html.dark`). */
@@ -330,9 +333,10 @@ export const FlowCanvas = memo(function FlowCanvas({
   const resetLayout = useCallback(() => onPlacementsChange?.({}), [onPlacementsChange]);
 
   const open = view.onNodeDoubleClick;
+  const trace = useTraceStore();
   const context = useMemo(
-    () => ({ values, actions: { ...actions, open } }),
-    [values, actions, open],
+    () => ({ values, actions: { ...actions, open }, trace }),
+    [values, actions, open, trace],
   );
   return (
     <CanvasContext.Provider value={context}>
@@ -355,7 +359,7 @@ export const FlowCanvas = memo(function FlowCanvas({
 interface FlowCanvasInnerProps
   extends Pick<
     FlowCanvasProps,
-    'draggable' | 'onNodeDoubleClick' | 'height' | 'theme' | 'panOnMobile'
+    'draggable' | 'onNodeDoubleClick' | 'onNodeClick' | 'height' | 'theme' | 'panOnMobile'
   > {
   drawing: Drawing;
   change: Change;
@@ -379,6 +383,7 @@ function FlowCanvasInner({
   onResetLayout,
   draggable = true,
   onNodeDoubleClick,
+  onNodeClick,
   height = '100%',
   theme: themeProp,
   panOnMobile = false,
@@ -478,6 +483,10 @@ function FlowCanvasInner({
     (_event: React.MouseEvent, node: Node) => onNodeDoubleClick?.(node.data as NodeData),
     [onNodeDoubleClick],
   );
+  const traceHandlers = useTrace(
+    edges,
+    useCallback((node: Node) => onNodeClick?.(node.data as NodeData), [onNodeClick]),
+  );
 
   return (
     <div
@@ -493,6 +502,7 @@ function FlowCanvasInner({
       aria-label="Circuit diagram"
     >
       <ReactFlow
+        {...traceHandlers}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
