@@ -10,7 +10,9 @@
  * It returns `{ state, actions }`. `state` is what the simulation is doing now;
  * `actions` is what you can tell it to do, with one identity for the life of
  * the hook. The options say how the simulation starts: a change to
- * `initialInputs`, `memory` or `history` opens a new session at cycle 0.
+ * `initialInputs`, `memory` or `history` opens a new session at cycle 0. So
+ * does a recompile, but its inputs stay where they were left, as long as the
+ * new circuit still has them at the same width.
  *
  * Inputs are named as a person at the board sees them: input ports by name,
  * Switch and Input nodes by path. The session runs the circuit itself; the
@@ -25,11 +27,13 @@
  */
 
 import type { Circuit, InputKey, PortMap } from '@simten/core';
-import type {
-  CircuitDefinitions,
-  CircuitIR,
-  MemoryContents,
-  PeripheralValue,
+import {
+  type CircuitDefinitions,
+  type CircuitIR,
+  isControlType,
+  type MemoryContents,
+  type PeripheralValue,
+  type PortType,
 } from '@simten/core/internal';
 import type { ExportResult, VerilogExportOptions } from '@simten/core/verilog';
 import {
@@ -215,6 +219,48 @@ function zeroOutputs(circuit: Circuit | null): Record<string, number> {
   return Object.fromEntries(Object.keys(circuit.outputs).map((name) => [name, 0]));
 }
 
+/**
+ * A circuit's inputs, each with what its width depends on: input ports by
+ * name and width, and Switch and Input nodes by path, with their type and an
+ * Input's `width`.
+ */
+function inputShapes(circuit: CircuitIR, definitions: CircuitDefinitions): Map<string, string> {
+  const width = (type: PortType) => (type.kind === 'bus' ? type.width : 1);
+  const shapes = new Map(circuit.inputs.map((p) => [p.name, `port ${width(p.portType)}`]));
+  const walk = (ir: CircuitIR, prefix: string) => {
+    for (const node of ir.nodes) {
+      const path = prefix + node.id;
+      const inner = definitions.resolveCircuit(node.componentRef);
+      if (inner?.implementation.kind === 'composite') walk(inner, `${path}.`);
+      else if (isControlType(node.componentRef, definitions)) {
+        shapes.set(path, `${node.componentRef} ${node.arguments.width ?? ''}`);
+      }
+    }
+  };
+  walk(circuit, '');
+  return shapes;
+}
+
+/**
+ * Where `session` left the inputs that `next` still has at the same width,
+ * so an edit to the source doesn't flip every switch back to where it started.
+ */
+function carriedInputs(
+  session: SimulationClient,
+  next: CircuitIR,
+  definitions: CircuitDefinitions,
+): Record<string, number> {
+  const before = inputShapes(session.circuit, session.definitions);
+  const { ports } = session.getState();
+  const carried: Record<string, number> = {};
+  for (const [key, shape] of inputShapes(next, definitions)) {
+    // A port's value is under its name, a Switch's or Input's under its output.
+    const value = ports.get(key) ?? ports.get(`${key}.out`);
+    if (value !== undefined && before.get(key) === shape) carried[key] = value;
+  }
+  return carried;
+}
+
 /** The session and what it was opened from. */
 interface Live {
   session: SimulationClient;
@@ -348,7 +394,14 @@ export function useSimulation(
       return;
     }
     const name = target.name;
-    const start = initialInputs as Record<string, number> | undefined;
+    // A recompile keeps the inputs where they were; new options start over at `initialInputs`.
+    const previous = liveRef.current;
+    const start = {
+      ...(initialInputs as Record<string, number> | undefined),
+      ...(previous &&
+        previous.compiled !== compiled &&
+        carriedInputs(previous.session, target, compiled.definitions)),
+    };
     const opening = client.open(
       { compiled, circuit: name },
       { initialInputs: start, history, memory },
@@ -360,14 +413,14 @@ export function useSimulation(
           session.close().catch(ignore);
           return;
         }
-        const previous = liveRef.current;
+        const replaced = liveRef.current;
         const next = { session, compiled, name };
         liveRef.current = next;
         setLive(next);
         setActionError(null);
         setOpenError(null);
         // Closing also stops the old session's auto-run.
-        previous?.session.close().catch(ignore);
+        replaced?.session.close().catch(ignore);
         releaseExcept(compiled);
         if (pendingRun.current !== null) {
           session.run(pendingRun.current).catch((e: unknown) => {

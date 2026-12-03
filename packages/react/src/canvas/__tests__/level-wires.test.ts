@@ -70,4 +70,20 @@ describe('levelShifts', () => {
     ]);
     expect(shifts.size).toBe(0);
   });
+
+  it('leaves a part out of `order` where it is, and levels the next part with it', () => {
+    // The NOT was placed by hand: it stays 4 off, and the LED lines up with it there.
+    const shifts = levelShifts(
+      [wire('nand', 'not'), wire('not', 'led')],
+      heights({
+        'nand:out-out': 100,
+        'not:in-in': 104,
+        'not:out-out': 104,
+        'led:in-in': 109,
+      }),
+      ['nand', 'led'],
+    );
+    expect(shifts.has('not')).toBe(false);
+    expect(shifts.get('led')).toBe(-5);
+  });
 });

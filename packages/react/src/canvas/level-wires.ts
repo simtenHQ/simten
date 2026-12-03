@@ -29,9 +29,10 @@ export const MAX_LEVEL_SHIFT = 24;
  * How far to move each part, by id, so the single wire into it runs level.
  *
  * `pinY` gives a pin's measured height on the canvas, or undefined if it
- * hasn't rendered. `order` is every part, left to right, so a part's source
- * has already moved by the time the part itself is levelled. Parts with more
- * than one wire in stay put: they can't be level with all of them.
+ * hasn't rendered. `order` is every part that may move, left to right, so a
+ * part's source has already moved by the time the part itself is levelled; a
+ * part left out of it stays put. Parts with more than one wire in stay put
+ * too: they can't be level with all of them.
  */
 export function levelShifts(
   wires: readonly WireEnds[],

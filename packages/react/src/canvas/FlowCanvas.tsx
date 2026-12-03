@@ -44,11 +44,12 @@ import { useIsMobile } from './hooks/useIsMobile';
 import { cleanCircuitLabels } from './label-utils';
 import { levelShifts, type PinRef } from './level-wires';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
+import { type Placements, positionsFromLayout, updatePlacements } from './placements';
 import type { SidePart } from './side-parts';
-import type { CircuitLayout, DrawnCircuit, Positions } from './types';
+import type { CircuitLayout, DrawnCircuit } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
 
-function CanvasControls() {
+function CanvasControls({ onReset }: { onReset?: () => void }) {
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const btn =
     'bg-[var(--embed-bg-tertiary)] hover:opacity-80 text-[var(--embed-text-secondary)] p-1.5 rounded border border-[var(--embed-border)] transition-colors';
@@ -96,6 +97,30 @@ function CanvasControls() {
           />
         </svg>
       </button>
+      {onReset && (
+        <button
+          type="button"
+          onClick={onReset}
+          className={btn}
+          title="Reset layout"
+          aria-label="Reset layout"
+        >
+          <svg
+            aria-hidden="true"
+            className="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            strokeWidth={1.5}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"
+            />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }
@@ -132,6 +157,14 @@ interface FlowCanvasProps {
    * When provided, the layout engine is skipped entirely.
    */
   layout?: CircuitLayout;
+  /**
+   * Where people dragged nodes to, by label (or id). These win over the
+   * layout, even one laid out again on a change, so only the nodes nobody
+   * moved are laid out afresh.
+   */
+  placements?: Placements;
+  /** Called with every placement when a drag ends, and with none to reset the layout. */
+  onPlacementsChange?: (next: Placements) => void;
   onNodeDoubleClick?: (nodeData: NodeData) => void;
   height?: number | string;
   focus?: string | readonly string[];
@@ -166,19 +199,19 @@ const FOCUS_DIM = 0.15;
 /** The nodes and wires to draw, and the shape that decides what kind of change they are. */
 interface Drawing extends Projection {
   shape: Shape;
+  /** The ids of the nodes drawn where they were placed. */
+  placed: ReadonlySet<string>;
+  /** Each node's placement key, its label or id, by id. */
+  keys: ReadonlyMap<string, string>;
 }
 
-const NOTHING: Drawing = { nodes: [], edges: [], shape: { name: null, pins: new Map() } };
-
-/** Positions from a `layout` prop: by label, then by id. A node missing from it isn't drawn. */
-function positionsFromLayout(circuit: DrawnCircuit, layout: CircuitLayout): Positions {
-  const positions: Positions = {};
-  for (const node of circuit.nodes) {
-    const position = layout[node.label || node.id] ?? layout[node.id];
-    if (position) positions[node.id] = position;
-  }
-  return positions;
-}
+const NOTHING: Drawing = {
+  nodes: [],
+  edges: [],
+  shape: { name: null, pins: new Map() },
+  placed: new Set(),
+  keys: new Map(),
+};
 
 /** Dims every node but those labelled in `focus`, and every wire touching none of them. */
 function dimOutOfFocus(projection: Projection, focus: ReadonlySet<string>): Projection {
@@ -229,6 +262,8 @@ export const FlowCanvas = memo(function FlowCanvas({
   actions = NO_ACTIONS,
   sideParts = NO_SIDE_PARTS,
   layout,
+  placements,
+  onPlacementsChange,
   focus,
   autoLayout = false,
   ...view
@@ -240,24 +275,59 @@ export const FlowCanvas = memo(function FlowCanvas({
   const drawing = useMemo((): Drawing => {
     if (!circuit || !definitions) return NOTHING;
     const cleaned = cleanCircuitLabels(circuit);
-    const positions = layout ? positionsFromLayout(cleaned, layout) : computeDagreLayout(cleaned);
+    const placed = placements ? positionsFromLayout(cleaned, placements) : {};
+    const positions = {
+      ...(layout ? positionsFromLayout(cleaned, layout) : computeDagreLayout(cleaned)),
+      ...placed,
+    };
     const projected = projectCircuit(cleaned, positions, definitions, path, sideParts);
     const drawn = focusLabels ? dimOutOfFocus(projected, focusLabels) : projected;
-    return { ...drawn, shape: shapeOf(cleaned.name, drawn.nodes) };
-  }, [circuit, definitions, path, sideParts, layout, focusLabels]);
+    return {
+      ...drawn,
+      shape: shapeOf(cleaned.name, drawn.nodes),
+      placed: new Set(Object.keys(placed)),
+      keys: new Map(cleaned.nodes.map((n) => [n.id, n.label || n.id])),
+    };
+  }, [circuit, definitions, path, sideParts, layout, placements, focusLabels]);
 
   // A different circuit starts React Flow over: keyed at the provider, so its
   // store (handle registry, cached edge routes) goes too. Keying <ReactFlow>
   // alone kept stale handle ids from the previous circuit, which bent the
   // wires when a paste-over shared input/output names with it.
-  const [shown, setShown] = useState<{ drawing: Drawing; change: Change; generation: number }>(
-    () => ({ drawing, change: { kind: 'first' }, generation: 0 }),
-  );
+  const [shown, setShown] = useState<{
+    drawing: Drawing;
+    change: Change;
+    generation: number;
+    placements?: Placements;
+  }>(() => ({ drawing, change: { kind: 'first' }, generation: 0, placements }));
+  /** The placements this canvas last reported, which are already where React Flow drew them. */
+  const reported = useRef(placements);
   if (shown.drawing !== drawing) {
-    const change = classifyChange(shown.drawing.shape, drawing.shape, autoLayout);
+    // A drag's own placements change nothing on screen; any others (a reset) lay it out again.
+    const relayout = placements === shown.placements ? autoLayout : placements !== reported.current;
+    const change = classifyChange(shown.drawing.shape, drawing.shape, relayout);
     const generation = shown.generation + (change.kind === 'replaced' ? 1 : 0);
-    setShown({ drawing, change, generation });
+    setShown({ drawing, change, generation, placements });
   }
+
+  const place = useCallback(
+    (moved: Node[]) => {
+      const { keys } = shown.drawing;
+      const at = moved.flatMap((n) => {
+        const key = keys.get(n.id);
+        return key ? [[key, n.position] as const] : [];
+      });
+      const next = updatePlacements(
+        placements ?? {},
+        new Set(keys.values()),
+        Object.fromEntries(at),
+      );
+      reported.current = next;
+      onPlacementsChange?.(next);
+    },
+    [shown.drawing, placements, onPlacementsChange],
+  );
+  const resetLayout = useCallback(() => onPlacementsChange?.({}), [onPlacementsChange]);
 
   const open = view.onNodeDoubleClick;
   const context = useMemo(
@@ -274,6 +344,8 @@ export const FlowCanvas = memo(function FlowCanvas({
           change={shown.change}
           focusLabels={focusLabels}
           empty={!circuit}
+          onPlace={onPlacementsChange && place}
+          onResetLayout={shown.drawing.placed.size > 0 ? resetLayout : undefined}
         />
       </ReactFlowProvider>
     </CanvasContext.Provider>
@@ -291,6 +363,10 @@ interface FlowCanvasInnerProps
   empty: boolean;
   /** Line parts up after each layout so single wires run level. Off for a caller's fixed `layout`. */
   level: boolean;
+  /** Called with the nodes moved when a drag ends. */
+  onPlace?: (moved: Node[]) => void;
+  /** Shown as a button while any node is placed. */
+  onResetLayout?: () => void;
 }
 
 function FlowCanvasInner({
@@ -299,6 +375,8 @@ function FlowCanvasInner({
   focusLabels,
   empty,
   level,
+  onPlace,
+  onResetLayout,
   draggable = true,
   onNodeDoubleClick,
   height = '100%',
@@ -319,7 +397,8 @@ function FlowCanvasInner({
 
   // After a layout, once the parts have rendered and their pins are measured,
   // nudge each part fed by a single wire level with the pin feeding it. Only
-  // after a layout: a part someone dragged stays where they put it.
+  // after a layout, and never a placed part: a part someone dragged stays
+  // where they put it.
   const needsLevel = useRef(level);
   const initialized = useNodesInitialized();
   useEffect(() => {
@@ -342,7 +421,10 @@ function FlowCanvasInner({
             ]
           : [],
       );
-      const order = [...nodes].sort((a, b) => a.position.x - b.position.x).map((n) => n.id);
+      const order = nodes
+        .filter((n) => !drawing.placed.has(n.id))
+        .sort((a, b) => a.position.x - b.position.x)
+        .map((n) => n.id);
       const sides = new Map<PinRef, 'source' | 'target'>();
       for (const wire of wires) {
         sides.set(wire.source, 'source');
@@ -360,7 +442,7 @@ function FlowCanvasInner({
       );
     });
     return () => cancelAnimationFrame(frame);
-  }, [initialized, nodes, edges, getInternalNode]);
+  }, [initialized, nodes, edges, getInternalNode, drawing.placed]);
 
   // A new drawing on the same React Flow: an edit, or the first circuit after none.
   const applied = useRef(drawing);
@@ -417,6 +499,7 @@ function FlowCanvasInner({
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
         onNodeDoubleClick={handleNodeDoubleClick}
+        onNodeDragStop={(_event, _node, moved) => onPlace?.(moved)}
         fitView
         minZoom={0.1}
         maxZoom={3}
@@ -446,7 +529,7 @@ function FlowCanvasInner({
           color="var(--embed-dot-color)"
         />
         <Panel position="bottom-left">
-          <CanvasControls />
+          <CanvasControls onReset={onResetLayout} />
         </Panel>
       </ReactFlow>
       {empty && (
