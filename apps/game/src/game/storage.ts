@@ -138,6 +138,34 @@ export function clearDraft(levelId: string): void {
   writeStored<Drafts>(DRAFTS_KEY, drafts);
 }
 
+/** Where the player dragged parts on each level's canvas. */
+export const LAYOUTS_KEY = 'simten:game:layouts';
+
+/** A level's placements: part positions by label, as `CircuitCanvas` takes them. */
+export type Layout = Record<string, { x: number; y: number }>;
+
+/** Every level's placements, one record like the drafts. */
+export function readLayouts(): Record<string, Layout> {
+  return readStored<Record<string, Layout>>(LAYOUTS_KEY, {});
+}
+
+/** One level's placements, or none. */
+export function readLayout(levelId: string): Layout {
+  return readLayouts()[levelId] ?? {};
+}
+
+/** Store one level's placements, leaving every other level alone. */
+export function writeLayout(levelId: string, layout: Layout): void {
+  writeStored(LAYOUTS_KEY, { ...readLayouts(), [levelId]: layout });
+}
+
+/** Forget one level's placements, so its parts are laid out afresh. */
+export function clearLayout(levelId: string): void {
+  const layouts = readLayouts();
+  delete layouts[levelId];
+  writeStored(LAYOUTS_KEY, layouts);
+}
+
 /** Level ids whose explainer has already been shown. */
 export function readSeenIntros(): string[] {
   const seen = readStored<string[]>(LEVEL_INTROS_KEY, []);

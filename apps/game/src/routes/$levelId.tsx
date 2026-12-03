@@ -36,11 +36,15 @@ import { LEVELS_BY_ID, nextLevel } from '../game/levels';
 import { isSkeleton } from '../game/parts';
 import {
   clearDraft,
+  clearLayout,
   isOnboarded,
+  type Layout,
   markIntroSeen,
   readDrafts,
+  readLayout,
   readSeenIntros,
   writeDraft,
+  writeLayout,
   writeProgress,
 } from '../game/storage';
 import type { GradeResult, Level } from '../game/types';
@@ -187,6 +191,14 @@ function PlayLevel({ level }: { level: Level }) {
 
   // Safe to read storage during render: Monaco never server-renders `source`.
   const [source, setSource] = useState(() => readDrafts()[level.id] ?? level.stub);
+  const [placements, setPlacements] = useState(() => readLayout(level.id));
+  const place = useCallback(
+    (next: Layout) => {
+      setPlacements(next);
+      writeLayout(level.id, next);
+    },
+    [level.id],
+  );
   const [result, setResult] = useState<GradeResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [specOpen, setSpecOpen] = useState(true);
@@ -357,7 +369,9 @@ function PlayLevel({ level }: { level: Level }) {
     }
     pendingDraft.current = null;
     clearDraft(level.id);
+    clearLayout(level.id);
     setSource(level.stub);
+    setPlacements({});
     setResult(null);
     victory.reset();
   }, [level.id, level.stub, victory]);
@@ -512,6 +526,8 @@ function PlayLevel({ level }: { level: Level }) {
                       simulation={canvasSimulation}
                       // The default only re-lays out when nodes change, not wires.
                       autoLayout
+                      placements={placements}
+                      onPlacementsChange={place}
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">

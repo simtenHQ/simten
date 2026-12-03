@@ -10,12 +10,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   clearDraft,
+  clearLayout,
   DRAFTS_KEY,
+  LAYOUTS_KEY,
   PROGRESS_KEY,
   readDrafts,
+  readLayout,
+  readLayouts,
   readProgress,
   readStored,
   writeDraft,
+  writeLayout,
   writeProgress,
   writeStored,
 } from '../storage';
@@ -95,6 +100,21 @@ describe('drafts', () => {
     writeDraft('first-wire', 'one');
     expect(store.has(DRAFTS_KEY)).toBe(true);
     expect(DRAFTS_KEY).toBe('simten:game:drafts');
+  });
+});
+
+describe('layouts', () => {
+  it('stores placements per level under their own key, and clears one level', () => {
+    const store = installStorage();
+    writeLayout('and', { g1: { x: 10, y: 20 } });
+    writeLayout('not', { n: { x: 0, y: 5 } });
+    expect(readLayouts()).toEqual({ and: { g1: { x: 10, y: 20 } }, not: { n: { x: 0, y: 5 } } });
+    expect(LAYOUTS_KEY).toBe('simten:game:layouts');
+    expect(store.has(LAYOUTS_KEY)).toBe(true);
+
+    clearLayout('and');
+    expect(readLayouts()).toEqual({ not: { n: { x: 0, y: 5 } } });
+    expect(readLayout('and')).toEqual({});
   });
 });
 

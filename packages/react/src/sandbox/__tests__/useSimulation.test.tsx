@@ -421,6 +421,34 @@ describe('inputs by name', () => {
     expect(hook.result.current.state.outputs).toEqual({ y: 0 });
   });
 
+  it('keeps inputs where they were across an edit, and drops ones removed or resized', async () => {
+    const gated = (inputs: string) => `
+      const G = circuit('G', {
+        inputs: { ${inputs} },
+        outputs: { y: bit },
+        nodes: { sw: Switch, g: And },
+        connect: ({ inputs, outputs, nodes: { sw, g } }) => [
+          inputs.a.to(g.a),
+          sw.out.to(g.b),
+          g.out.to(outputs.y),
+        ],
+      })`;
+    const { hook } = render({ source: gated('a: bit, b: bit, w: bus(4)') });
+    await waitFor(() => expect(hook.result.current.state.ready).toBe(true));
+    await act(async () => {
+      await hook.result.current.actions.set({ a: 1, b: 1, sw: 1, w: 9 });
+    });
+
+    hook.rerender({ source: { source: gated('a: bit, w: bus(8)') }, options: undefined });
+    await waitFor(() => expect(hook.result.current.state.portValues?.has('b')).toBe(false));
+    const { state } = hook.result.current;
+    expect(state.compileError).toBeNull();
+    expect(state.error).toBeNull();
+    expect(state.outputs).toEqual({ y: 1 });
+    expect(state.portValues?.get('sw.out')).toBe(1);
+    expect(state.portValues?.get('w')).toBe(0);
+  });
+
   it('reports a port and a Switch with the same name as a compile error', async () => {
     const { hook } = render({ source: CLASH });
     await waitFor(() =>

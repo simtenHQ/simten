@@ -223,3 +223,36 @@ describe('CircuitCanvas on an update', () => {
     }
   });
 });
+
+describe('CircuitCanvas with placements', () => {
+  it('draws a placed node where it was put, even under autoLayout, and offers a reset', async () => {
+    const onPlacementsChange = vi.fn();
+    function Demo({ placements }: { placements: Record<string, { x: number; y: number }> }) {
+      const simulation = useSimulation(Chain);
+      return (
+        <CircuitCanvas
+          simulation={simulation}
+          height={300}
+          autoLayout
+          placements={placements}
+          onPlacementsChange={onPlacementsChange}
+        />
+      );
+    }
+    const { rerender } = inSandbox(<Demo placements={{ a: { x: 1234, y: 567 } }} />);
+    await nodeShowing('Chain');
+    const switchA = document.querySelector<HTMLElement>('.react-flow__node[data-id="a"]');
+    expect(switchA?.style.transform).toBe('translate(1234px,567px)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
+    expect(onPlacementsChange).toHaveBeenCalledWith({});
+
+    // Placements only for nodes that aren't drawn: nothing to reset.
+    rerender(
+      <SandboxProvider client={clients[0]}>
+        <Demo placements={{ gone: { x: 0, y: 0 } }} />
+      </SandboxProvider>,
+    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset layout' })).toBeNull());
+  });
+});

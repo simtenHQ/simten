@@ -41,6 +41,18 @@ export interface CircuitCanvasProps {
    * around the circuit as one box, placed by the key `circuit`.
    */
   layout?: Record<string, { x: number; y: number }>;
+  /**
+   * Where people dragged nodes to, by label (or id), keyed like `layout`.
+   * They win over the layout engine, even under `autoLayout`, so only the
+   * nodes nobody moved are laid out again. Keep them with `onPlacementsChange`
+   * to let drags survive an edit or a reload.
+   */
+  placements?: Record<string, { x: number; y: number }>;
+  /**
+   * Called with every placement when a drag ends, without those for nodes no
+   * longer drawn, and with `{}` from the canvas's "Reset layout" button.
+   */
+  onPlacementsChange?: (next: Record<string, { x: number; y: number }>) => void;
   /** Dim every node but these, by label. */
   focus?: string | string[];
   /** Let people drag nodes. @default true */
@@ -80,6 +92,8 @@ export function CircuitCanvas({
   height = '100%',
   theme: themeProp,
   layout,
+  placements,
+  onPlacementsChange,
   focus,
   draggable,
   autoLayout,
@@ -134,8 +148,9 @@ export function CircuitCanvas({
   const close = useCallback(() => setStack([]), []);
   const navigate = useCallback((index: number) => setStack((s) => s.slice(0, index + 1)), []);
 
-  // Inline layouts and focus lists are new objects on every render; compare them by value.
+  // Inline layouts, placements and focus lists are new objects on every render; compare them by value.
   const stableLayout = useByValue(layout);
+  const stablePlacements = useByValue(placements);
   const stableFocus = useByValue(focus);
 
   // A compile error only matters while there's nothing to show: once a
@@ -172,6 +187,8 @@ export function CircuitCanvas({
         height={height}
         theme={theme}
         layout={stableLayout}
+        placements={stablePlacements}
+        onPlacementsChange={onPlacementsChange}
         focus={stableFocus}
         draggable={draggable}
         autoLayout={autoLayout}
