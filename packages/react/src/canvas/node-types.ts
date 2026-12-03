@@ -17,12 +17,13 @@ import {
   ScreenNode,
   UartTxNode,
 } from '../nodes';
+import { withTrace } from './trace';
 import { WireEdge } from './WireEdge';
 
 /**
  * Default node type map — all rich components, no fallbacks.
  */
-export const NODE_TYPES: NodeTypes = {
+export const PARTS: NodeTypes = {
   inputNode: InputNode,
   numericInputNode: NumericInputNode,
   outputNode: OutputNode,
@@ -39,6 +40,9 @@ export const NODE_TYPES: NodeTypes = {
   rasterDisplayNode: RasterDisplayNode,
   paletteDisplayNode: PaletteDisplayNode,
 };
+
+/** The parts as the canvas draws them: each fades when a trace leaves it out (`trace.tsx`). */
+export const NODE_TYPES: NodeTypes = withTrace(PARTS);
 
 /** Wires, coloured by their value. */
 export const EDGE_TYPES: EdgeTypes = {

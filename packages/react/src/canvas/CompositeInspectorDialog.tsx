@@ -38,6 +38,7 @@ interface InspectorCanvasProps {
   values: ValueStore;
   actions: CanvasActions;
   onPushLevel: (frame: InspectorFrame) => void;
+  onNodeClick?: (nodeData: NodeData) => void;
   theme?: 'light' | 'dark';
 }
 
@@ -47,6 +48,7 @@ function InspectorCanvas({
   values,
   actions,
   onPushLevel,
+  onNodeClick,
   theme = 'dark',
 }: InspectorCanvasProps) {
   // A reference build brings its own circuits; the page's definitions have
@@ -75,6 +77,7 @@ function InspectorCanvas({
       values={values}
       actions={actions}
       onNodeDoubleClick={handleNodeDoubleClick}
+      onNodeClick={onNodeClick}
       theme={theme}
       height="100%"
       panOnMobile
@@ -146,6 +149,8 @@ interface CompositeInspectorDialogProps {
   onPopLevel: () => void;
   onPushLevel: (frame: InspectorFrame) => void;
   onNavigate: (index: number) => void;
+  /** A part of the simulated circuit itself was clicked, not one inside a part of it. */
+  onPartClick?: (nodeData: NodeData) => void;
 }
 
 export function CompositeInspectorDialog({
@@ -159,6 +164,7 @@ export function CompositeInspectorDialog({
   onPopLevel,
   onPushLevel,
   onNavigate,
+  onPartClick,
 }: CompositeInspectorDialogProps) {
   const isOpen = stack.length > 0;
 
@@ -272,6 +278,9 @@ export function CompositeInspectorDialog({
                 values={referenceFrame ? referenceValues : values}
                 actions={referenceFrame ? noActions : mainActions}
                 onPushLevel={onPushLevel}
+                // Only the circuit's own level: deeper ones show the insides of
+                // its parts, whose labels belong to other circuits.
+                onNodeClick={topFrame.path === '' && !referenceFrame ? onPartClick : undefined}
                 theme={theme}
               />
             </div>

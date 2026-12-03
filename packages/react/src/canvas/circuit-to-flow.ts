@@ -28,6 +28,8 @@ export interface WireData extends Record<string, unknown> {
    * `assignLanes`.
    */
   lane?: number;
+  /** A bus's width, for its hover label. Undefined for a single bit. */
+  width?: number;
 }
 
 /** A wire as `assignLanes` sees it: where it starts and ends, and the part it goes into. */
@@ -436,12 +438,15 @@ export function projectCircuit(
       data: {
         keys: [keys.of(connection.source), keys.of(connection.target)],
         lane: lanes.get(connection.id) ?? 0,
+        width: connection.portType.kind === 'bus' ? connection.portType.width : undefined,
       },
       style: {
         strokeWidth: connection.portType.kind === 'bus' ? WIRE_STROKE.BUS : WIRE_STROKE.BIT,
       },
       animated: false,
-      selectable: false,
+      // Left selectable: React Flow ignores the pointer on a wire that can't be
+      // selected or clicked, and hovering a wire shows its net. Nothing is
+      // kept on selecting one, since the canvas takes no edge changes.
       deletable: false,
     }),
   );
