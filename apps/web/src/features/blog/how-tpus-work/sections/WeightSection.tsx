@@ -34,7 +34,6 @@ export function WeightSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={TPU_CIRCUITS.weightRegister.circuit}
-          layout={TPU_CIRCUITS.weightRegister.layout}
           showControls
           title="Weight Register"
           description="Toggle valid to store the weight. It stays fixed while data streams through."

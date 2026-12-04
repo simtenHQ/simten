@@ -29,7 +29,6 @@ export function AddressSection() {
         <CircuitCard
           circuit={entry.circuit}
           showControls={false}
-          layout={entry.layout}
           title={entry.name}
           description={entry.description}
         />

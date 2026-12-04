@@ -40,7 +40,6 @@ export function WeightFlowSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={TPU_CIRCUITS.twoPEColumn.circuit}
-          layout={TPU_CIRCUITS.twoPEColumn.layout}
           showControls
           title="Two-PE Column"
           description="Partial sums flow down through registers, one PE per clock cycle, matching real TPU hardware."

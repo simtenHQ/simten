@@ -53,7 +53,6 @@ export function PESection() {
       <div className="mt-8">
         <CircuitCard
           circuit={TPU_CIRCUITS.processingElement.circuit}
-          layout={TPU_CIRCUITS.processingElement.layout}
           showControls
           title="Processing Element (PE_Systolic)"
           description="Load a weight (set valid, tick), then tick again to see registered partial-sum output."

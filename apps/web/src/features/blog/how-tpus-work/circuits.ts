@@ -755,18 +755,6 @@ export const TPU_CIRCUITS: Record<string, BlogCircuit> = {
     description:
       'Multiply two numbers and add to a partial sum. The fundamental operation inside every PE.',
     circuit: MultiplyAdd,
-    layout: {
-      // Inputs (left)
-      data: { x: 0, y: 0 },
-      weight: { x: 0, y: 120 },
-      partialSumIn: { x: 0, y: 240 },
-      // Processing (center)
-      mult: { x: 250, y: 40 },
-      zero: { x: 250, y: 240 },
-      adder: { x: 470, y: 100 },
-      // Output (right)
-      result: { x: 680, y: 100 },
-    },
   },
 
   weightRegister: {
@@ -774,19 +762,6 @@ export const TPU_CIRCUITS: Record<string, BlogCircuit> = {
     description:
       'A register that stores a weight only when the valid signal is high. The weight stays fixed while data streams through.',
     circuit: WeightRegister,
-    layout: {
-      // Inputs (left)
-      weightIn: { x: 0, y: 0 },
-      weightValid: { x: 0, y: 140 },
-      dataIn: { x: 0, y: 280 },
-      // Register (center)
-      weightReg: { x: 260, y: 40 },
-      // Multiplier (center-right)
-      mult: { x: 260, y: 220 },
-      // Outputs (right)
-      storedWeight: { x: 500, y: 40 },
-      product: { x: 500, y: 220 },
-    },
   },
 
   processingElement: {
@@ -794,18 +769,6 @@ export const TPU_CIRCUITS: Record<string, BlogCircuit> = {
     description:
       'A full PE with weight register, multiplier, registered partial-sum adder, and data pipeline. The building block of the systolic array.',
     circuit: TestPE,
-    layout: {
-      // Inputs (left)
-      dataIn: { x: 0, y: 0 },
-      weightIn: { x: 0, y: 120 },
-      weightValid: { x: 0, y: 240 },
-      partialSumIn: { x: 0, y: 350 },
-      // PE (center)
-      pe: { x: 280, y: 100 },
-      // Outputs (right)
-      partialSumOut: { x: 540, y: 40 },
-      dataOut: { x: 540, y: 220 },
-    },
   },
 
   twoPERow: {
@@ -813,20 +776,6 @@ export const TPU_CIRCUITS: Record<string, BlogCircuit> = {
     description:
       'Two PEs connected horizontally. Data flows left to right with a one-cycle delay between elements.',
     circuit: TwoPERow,
-    layout: {
-      // Inputs (left)
-      data0: { x: 0, y: 0 },
-      weight0: { x: 0, y: 120 },
-      weight1: { x: 0, y: 240 },
-      weightValid: { x: 0, y: 360 },
-      zero16: { x: 200, y: 360 },
-      // PEs (center)
-      pe0: { x: 280, y: 60 },
-      pe1: { x: 520, y: 60 },
-      // Outputs (right)
-      result0: { x: 760, y: 0 },
-      result1: { x: 760, y: 160 },
-    },
   },
 
   twoPEColumn: {
@@ -834,20 +783,6 @@ export const TPU_CIRCUITS: Record<string, BlogCircuit> = {
     description:
       'Two PEs stacked vertically. Partial sums flow down through registers, one PE per clock cycle, just like real hardware.',
     circuit: TwoPEColumn,
-    layout: {
-      // Inputs (left)
-      dataIn: { x: 0, y: 120 },
-      weight0: { x: 0, y: 0 },
-      weight1: { x: 0, y: 280 },
-      weightValid: { x: 0, y: 400 },
-      zero16: { x: 200, y: 400 },
-      // PEs (center, stacked vertically)
-      pe0: { x: 300, y: 20 },
-      pe1: { x: 300, y: 260 },
-      // Outputs (right)
-      topResult: { x: 560, y: 20 },
-      bottomResult: { x: 560, y: 260 },
-    },
   },
 
   wavefrontController: {
@@ -855,31 +790,5 @@ export const TPU_CIRCUITS: Record<string, BlogCircuit> = {
     description:
       'A phase register drives multi-step computation. Each phase has its own enable counter. LEDs show the active phase.',
     circuit: WavefrontController,
-    layout: {
-      // Control (left)
-      enable: { x: 0, y: 100 },
-      // Phase register + increment (center-left)
-      phase: { x: 200, y: 100 },
-      inc: { x: 200, y: 0 },
-      phaseMux: { x: 200, y: 230 },
-      one: { x: 60, y: 230 },
-      // Constants (center)
-      zero: { x: 420, y: 0 },
-      const1: { x: 420, y: 80 },
-      const2: { x: 420, y: 160 },
-      const3: { x: 420, y: 240 },
-      // Comparators (center-right)
-      isPhase0: { x: 580, y: 0 },
-      isPhase1: { x: 580, y: 80 },
-      isPhase2: { x: 580, y: 160 },
-      isPhase3: { x: 580, y: 240 },
-      // LEDs (right)
-      led0: { x: 760, y: 0 },
-      led1: { x: 760, y: 80 },
-      led2: { x: 760, y: 160 },
-      led3: { x: 760, y: 240 },
-      // Display (bottom-right)
-      display: { x: 760, y: 340 },
-    },
   },
 };

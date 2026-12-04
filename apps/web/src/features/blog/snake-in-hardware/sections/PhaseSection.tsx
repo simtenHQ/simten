@@ -29,7 +29,6 @@ export function PhaseSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={SNAKE_CIRCUITS.phaseDemo.circuit}
-          layout={SNAKE_CIRCUITS.phaseDemo.layout}
           showControls
           title="4-Phase Counter"
           description="Toggle enable and tick to see the phase cycle through 0-1-2-3"

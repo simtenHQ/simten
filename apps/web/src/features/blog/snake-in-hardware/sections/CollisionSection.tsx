@@ -27,7 +27,6 @@ export function CollisionSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={SNAKE_CIRCUITS.collisionDetector.circuit}
-          layout={SNAKE_CIRCUITS.collisionDetector.layout}
           showControls
           title="Collision Detector"
           description="Change head/food coordinates to match and see the collision LED light up"

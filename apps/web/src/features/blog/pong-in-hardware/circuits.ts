@@ -222,19 +222,6 @@ export const PONG_CIRCUITS: Record<string, BlogCircuit> = {
     name: 'Ball Position',
     description:
       "Two registers store the ball's X and Y coordinates. An adder moves the ball by adding a velocity delta each tick.",
-    layout: {
-      dx: { x: 0, y: 50 },
-      dy: { x: 0, y: 200 },
-      enable: { x: 0, y: 370 },
-      nextX: { x: 200, y: 50 },
-      nextY: { x: 200, y: 200 },
-      wrapX: { x: 370, y: 50 },
-      wrapY: { x: 370, y: 200 },
-      ballX: { x: 540, y: 50 },
-      ballY: { x: 540, y: 200 },
-      displayX: { x: 710, y: 50 },
-      displayY: { x: 710, y: 200 },
-    },
     circuit: BallPosition,
   },
 
@@ -242,19 +229,6 @@ export const PONG_CIRCUITS: Record<string, BlogCircuit> = {
     name: 'Bounce Detection',
     description:
       'Comparators check if the ball is at a screen edge (0 or 15), signaling when it needs to reverse direction.',
-    layout: {
-      ballY: { x: 0, y: 120 },
-      zero: { x: 0, y: 0 },
-      fifteen: { x: 0, y: 240 },
-      atTop: { x: 200, y: 30 },
-      atBottom: { x: 200, y: 200 },
-      shouldBounce: { x: 380, y: 120 },
-      bounceLed: { x: 560, y: 120 },
-      one: { x: 200, y: 350 },
-      minus1: { x: 200, y: 450 },
-      newDY: { x: 380, y: 400 },
-      display: { x: 560, y: 400 },
-    },
     circuit: BounceDetection,
   },
 
@@ -262,24 +236,6 @@ export const PONG_CIRCUITS: Record<string, BlogCircuit> = {
     name: 'Paddle Movement',
     description:
       'Keyboard scan codes are compared to detect W/S key presses. A mux tree converts the result into a delta that moves the paddle register.',
-    layout: {
-      keyboard: { x: 0, y: 100 },
-      keyW: { x: 0, y: 200 },
-      keyS: { x: 0, y: 300 },
-      zero: { x: 0, y: 400 },
-      minus1: { x: 0, y: 0 },
-      one: { x: 0, y: 500 },
-      isW: { x: 200, y: 100 },
-      isS: { x: 200, y: 300 },
-      upDelta: { x: 370, y: 100 },
-      delta: { x: 370, y: 300 },
-      paddleY: { x: 540, y: 200 },
-      newY: { x: 540, y: 370 },
-      wrapY: { x: 540, y: 500 },
-      enable: { x: 370, y: 500 },
-      display: { x: 720, y: 150 },
-      deltaDisplay: { x: 720, y: 330 },
-    },
     circuit: PaddleMovement,
   },
 
@@ -287,20 +243,6 @@ export const PONG_CIRCUITS: Record<string, BlogCircuit> = {
     name: '14-Phase Rendering Pipeline',
     description:
       'A counter cycles 0-13, orchestrating: clear old ball, clear old left paddle, clear old right paddle, draw new ball, draw new left paddle, draw new right paddle.',
-    layout: {
-      enable: { x: 0, y: 100 },
-      one: { x: 0, y: 250 },
-      zero: { x: 200, y: 350 },
-      fourteen: { x: 200, y: 250 },
-      phase: { x: 200, y: 100 },
-      phaseInc: { x: 370, y: 100 },
-      atFourteen: { x: 370, y: 250 },
-      nextPhase: { x: 530, y: 180 },
-      display: { x: 700, y: 100 },
-      drawThreshold: { x: 370, y: 400 },
-      isDrawPhase: { x: 530, y: 400 },
-      drawLed: { x: 700, y: 400 },
-    },
     circuit: PhaseCounter14,
   },
 
@@ -308,14 +250,6 @@ export const PONG_CIRCUITS: Record<string, BlogCircuit> = {
     name: 'Pixel Address Calculation',
     description:
       'Converts (X, Y) coordinates to a linear framebuffer address using (Y << 4) + X. In real hardware a left shift by 4 is just wiring (each bit of Y connects to a position 4 places higher), so the only real gate is the final adder.',
-    layout: {
-      x: { x: 0, y: 120 },
-      y: { x: 0, y: 0 },
-      four: { x: 0, y: 240 },
-      y16: { x: 220, y: 60 },
-      addr: { x: 420, y: 90 },
-      result: { x: 600, y: 90 },
-    },
     circuit: PixelAddress,
   },
 };

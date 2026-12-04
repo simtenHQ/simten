@@ -33,7 +33,6 @@ export function MACSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={TPU_CIRCUITS.multiplyAdd.circuit}
-          layout={TPU_CIRCUITS.multiplyAdd.layout}
           showControls
           title="Multiply-Add Unit"
           description="partialSumIn + (data × weight) = result. Purely combinational, with no clock needed."
