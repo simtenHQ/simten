@@ -61,6 +61,7 @@
     "@typescript/ata": "^0.9.8",
     "@xyflow/react": "^12.10.0",
     "clsx": "^2.1.1",
+    "elkjs": "^0.12.2",
     "lucide-react": "^0.562.0",
     "radix-ui": "^1.4.3",
     "tailwind-merge": "^3.4.0"

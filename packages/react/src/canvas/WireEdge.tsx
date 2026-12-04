@@ -6,6 +6,7 @@ import {
   getSmoothStepPath,
 } from '@xyflow/react';
 import type { WireData } from './circuit-to-flow';
+import type { XY } from './elk-layout';
 import { formatValue, traceFade, useWireTrace } from './trace';
 import { usePortValue } from './values';
 
@@ -22,15 +23,37 @@ const WIRE_COLORS = {
  */
 export const STRAIGHT_WIRE_TOLERANCE = 6;
 
-/** How far apart, in pixels, neighbouring wires into one part make their turn. */
-export const LANE_SPACING = 8;
+/** How round a routed wire's corners are, as on React Flow's stepped wires. */
+const CORNER_RADIUS = 5;
+
+/** Whether `p` is within half a pixel of (x, y). */
+const at = (p: XY | undefined, x: number, y: number) =>
+  p !== undefined && Math.abs(p.x - x) < 0.5 && Math.abs(p.y - y) < 0.5;
 
 /**
- * Where a stepped wire turns: halfway across, moved by its lane (see
- * `WireData.lane`), so every wire into one part turns at its own point.
+ * A path through `points` with rounded corners, and the middle of its middle
+ * leg for a label.
  */
-export function turnX(sourceX: number, targetX: number, lane: number): number {
-  return (sourceX + targetX) / 2 + lane * LANE_SPACING;
+export function routedPath(points: readonly XY[]): [string, number, number] {
+  const [first, ...rest] = points as [XY, ...XY[]];
+  let d = `M ${first.x} ${first.y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [a, b, c] = [points[i - 1], points[i], points[i + 1]] as [XY, XY, XY];
+    const r = Math.min(
+      CORNER_RADIUS,
+      Math.hypot(b.x - a.x, b.y - a.y) / 2,
+      Math.hypot(c.x - b.x, c.y - b.y) / 2,
+    );
+    const toward = (p: XY) => {
+      const len = Math.hypot(p.x - b.x, p.y - b.y) || 1;
+      return `${b.x + ((p.x - b.x) / len) * r} ${b.y + ((p.y - b.y) / len) * r}`;
+    };
+    d += ` L ${toward(a)} Q ${b.x} ${b.y} ${toward(c)}`;
+  }
+  const last = rest.at(-1) ?? first;
+  const mid = Math.floor((points.length - 1) / 2);
+  const [p, q] = [points[mid] ?? first, points[mid + 1] ?? last];
+  return [`${d} L ${last.x} ${last.y}`, (p.x + q.x) / 2, (p.y + q.y) / 2];
 }
 
 /** Whether a wire between these ends draws level rather than stepped. */
@@ -66,21 +89,27 @@ export function WireEdge(props: EdgeProps<Edge<WireData>>) {
         : WIRE_COLORS.FALSE;
   const style = { ...props.style, stroke, ...traceFade(trace !== 'dim') };
   const { sourceX, sourceY, targetX, targetY } = props;
+  const route = props.data?.route;
+  // The layout's route, while neither end has moved since. A part dragged
+  // away takes its wires back to a plain stepped path.
+  const routed =
+    route && at(route[0], sourceX, sourceY) && at(route.at(-1), targetX, targetY) ? route : null;
   // Level with the pin it arrives at, where the eye follows it to. It leaves
   // the source pin under the tolerance off centre, which is inside that pin's
   // dot, and the dot is drawn over the wire, so it reads as attached at both
   // ends. Halfway between missed both pins by a visible couple of pixels.
-  const [path, labelX, labelY] = drawsStraight(sourceX, sourceY, targetX, targetY)
-    ? [`M ${sourceX} ${targetY} H ${targetX}`, (sourceX + targetX) / 2, targetY]
-    : getSmoothStepPath({
-        sourceX,
-        sourceY,
-        sourcePosition: props.sourcePosition,
-        targetX,
-        targetY,
-        targetPosition: props.targetPosition,
-        centerX: turnX(sourceX, targetX, props.data?.lane ?? 0),
-      });
+  const [path, labelX, labelY] = routed
+    ? routedPath(routed)
+    : drawsStraight(sourceX, sourceY, targetX, targetY)
+      ? [`M ${sourceX} ${targetY} H ${targetX}`, (sourceX + targetX) / 2, targetY]
+      : getSmoothStepPath({
+          sourceX,
+          sourceY,
+          sourcePosition: props.sourcePosition,
+          targetX,
+          targetY,
+          targetPosition: props.targetPosition,
+        });
   return (
     <>
       <BaseEdge
