@@ -25,7 +25,6 @@ export function PaddleSection() {
         <CircuitCard
           circuit={entry.circuit}
           showControls={true}
-          layout={entry.layout}
           title={entry.name}
           description={entry.description}
         />

@@ -28,7 +28,6 @@ export function AddressingSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={SNAKE_CIRCUITS.coordToPixel.circuit}
-          layout={SNAKE_CIRCUITS.coordToPixel.layout}
           showControls
           title="Coordinate to Pixel Address"
           description="(Y << 3) + X. The shift is just wiring; only the final add is a real gate"

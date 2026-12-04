@@ -31,7 +31,6 @@ export function DirectionSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={SNAKE_CIRCUITS.directionDecoder.circuit}
-          layout={SNAKE_CIRCUITS.directionDecoder.layout}
           showControls
           title="Direction Decoder"
           description="Key code to deltaX/deltaY. Try 72 (Up), 75 (Left), 77 (Right), 80 (Down)"

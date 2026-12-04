@@ -37,7 +37,6 @@ export function DataFlowSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={TPU_CIRCUITS.twoPERow.circuit}
-          layout={TPU_CIRCUITS.twoPERow.layout}
           showControls
           title="Two-PE Row"
           description="Data flows left to right with a one-cycle delay. Each PE multiplies by its own weight."

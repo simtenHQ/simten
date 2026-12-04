@@ -30,7 +30,6 @@ export function PixelsSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={SNAKE_CIRCUITS.simpleFramebuffer.circuit}
-          layout={SNAKE_CIRCUITS.simpleFramebuffer.layout}
           showControls
           title="Simple Framebuffer"
           description="DualPortRAM + Screen: toggle write-enable, set address and data, then tick to write a pixel"

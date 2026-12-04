@@ -34,7 +34,6 @@ export function PhaseSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={TPU_CIRCUITS.wavefrontController.circuit}
-          layout={TPU_CIRCUITS.wavefrontController.layout}
           showControls
           title="Wavefront Controller"
           description="Toggle enable and tick to advance through phases. LEDs show active phase."

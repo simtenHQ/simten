@@ -689,18 +689,7 @@ function DemoGallery() {
 
               {/* Right: live circuit */}
               <div style={{ height: 320 }}>
-                <CircuitCard
-                  circuit={DrilldownFullAdder}
-                  height={320}
-                  layout={{
-                    a: { x: 10, y: 10 },
-                    b: { x: 10, y: 110 },
-                    cin: { x: 10, y: 210 },
-                    circuit: { x: 200, y: 100 },
-                    sum: { x: 400, y: 40 },
-                    cout: { x: 400, y: 200 },
-                  }}
-                />
+                <CircuitCard circuit={DrilldownFullAdder} height={320} />
               </div>
             </div>
           </div>
@@ -711,19 +700,7 @@ function DemoGallery() {
           <div className="rounded-lg border border-border overflow-hidden bg-card">
             <div className="grid grid-cols-1 sm:grid-cols-[1.5fr_1fr]">
               {/* Left: live circuit with full clock controls + time-travel */}
-              <CircuitCard
-                circuit={ShiftRegister4}
-                height={340}
-                initialInputs={{ din: 1 }}
-                layout={{
-                  din: { x: 10, y: 140 },
-                  circuit: { x: 160, y: 120 },
-                  q0: { x: 310, y: 20 },
-                  q1: { x: 310, y: 100 },
-                  q2: { x: 310, y: 180 },
-                  q3: { x: 310, y: 260 },
-                }}
-              />
+              <CircuitCard circuit={ShiftRegister4} height={340} initialInputs={{ din: 1 }} />
 
               {/* Right: explanation */}
               <div className="flex flex-col justify-center px-6 py-8 sm:px-8 sm:border-l border-border">

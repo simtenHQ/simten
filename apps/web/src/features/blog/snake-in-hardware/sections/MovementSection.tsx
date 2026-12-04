@@ -32,7 +32,6 @@ export function MovementSection() {
       <div className="mt-8">
         <CircuitCard
           circuit={SNAKE_CIRCUITS.pixelMover.circuit}
-          layout={SNAKE_CIRCUITS.pixelMover.layout}
           showControls
           title="Pixel Mover"
           description="Toggle enable, set a direction (72/75/77/80), and tick to move the pixel"
