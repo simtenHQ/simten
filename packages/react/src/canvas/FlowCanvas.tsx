@@ -19,7 +19,6 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
-  useNodesInitialized,
   useReactFlow,
   useStore,
   useUpdateNodeInternals,
@@ -36,22 +35,47 @@ import {
   useState,
 } from 'react';
 import type { NodeData } from '../nodes';
-import { type Projection, projectCircuit } from './circuit-to-flow';
+import {
+  type Projection,
+  projectCircuit,
+  SIDE_PART_PREFIX,
+  type WireData,
+} from './circuit-to-flow';
 import { type Change, classifyChange, type Shape } from './classify-change';
 import { computeDagreLayout } from './dagre-layout';
+import { elkLayout, loadElk, type MeasuredPart } from './elk-layout';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import { useIsMobile } from './hooks/useIsMobile';
 import { cleanCircuitLabels } from './label-utils';
-import { levelShifts, type PinRef } from './level-wires';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
 import { type Placements, positionsFromLayout, updatePlacements } from './placements';
 import type { SidePart } from './side-parts';
 import { useTrace, useTraceStore } from './trace';
-import type { CircuitLayout, DrawnCircuit } from './types';
+import type { CircuitLayout, DrawnCircuit, DrawnNode, Positions } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
 
+/**
+ * Frames the circuit: its parts and its wires' corners, since a wire looping
+ * back runs below or above every part and React Flow's own fit leaves it out.
+ */
+function useFrame() {
+  const { fitBounds, getNodes, getEdges, getNodesBounds } = useReactFlow();
+  return useCallback(() => {
+    const parts = getNodesBounds(getNodes());
+    const corners = getEdges().flatMap((e) => (e.data as WireData | undefined)?.route ?? []);
+    const xs = [parts.x, parts.x + parts.width, ...corners.map((p) => p.x)];
+    const ys = [parts.y, parts.y + parts.height, ...corners.map((p) => p.y)];
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    fitBounds(
+      { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y },
+      { padding: FIT_PADDING },
+    );
+  }, [fitBounds, getNodes, getEdges, getNodesBounds]);
+}
+
 function CanvasControls({ onReset }: { onReset?: () => void }) {
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const { zoomIn, zoomOut } = useReactFlow();
+  const frame = useFrame();
   const btn =
     'bg-[var(--embed-bg-tertiary)] hover:opacity-80 text-[var(--embed-text-secondary)] p-1.5 rounded border border-[var(--embed-border)] transition-colors';
   return (
@@ -78,12 +102,7 @@ function CanvasControls({ onReset }: { onReset?: () => void }) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
         </svg>
       </button>
-      <button
-        onClick={() => fitView({ padding: FIT_PADDING })}
-        className={btn}
-        title="Fit view"
-        aria-label="Fit view"
-      >
+      <button onClick={frame} className={btn} title="Fit view" aria-label="Fit view">
         <svg
           className="w-4 h-4"
           fill="none"
@@ -198,6 +217,14 @@ const NO_ACTIONS: CanvasActions = {};
 const NO_SIDE_PARTS: readonly SidePart[] = [];
 /** How far `focus` fades the nodes outside it. */
 const FOCUS_DIM = 0.15;
+/**
+ * How long a first drawing waits for ELK before it shows the quick layout
+ * instead, as it would on a slow connection's first visit. ELK moves it once
+ * it arrives.
+ */
+const LAYOUT_WAIT_MS = 2000;
+/** Room between the circuit and the consoles and displays drawn beside it. */
+const SIDE_GAP = 60;
 
 /** The nodes and wires to draw, and the shape that decides what kind of change they are. */
 interface Drawing extends Projection {
@@ -206,6 +233,8 @@ interface Drawing extends Projection {
   placed: ReadonlySet<string>;
   /** Each node's placement key, its label or id, by id. */
   keys: ReadonlyMap<string, string>;
+  /** The circuit's inputs and outputs, which the layout puts down its sides. */
+  rails: ReadonlyMap<string, 'first' | 'last'>;
 }
 
 const NOTHING: Drawing = {
@@ -214,6 +243,7 @@ const NOTHING: Drawing = {
   shape: { name: null, pins: new Map() },
   placed: new Set(),
   keys: new Map(),
+  rails: new Map(),
 };
 
 /** Dims every node but those labelled in `focus`, and every wire touching none of them. */
@@ -232,6 +262,16 @@ function dimOutOfFocus(projection: Projection, focus: ReadonlySet<string>): Proj
       style: { ...e.style, ...fade(focused.has(e.source) || focused.has(e.target)) },
     })),
   };
+}
+
+/**
+ * What only drives, like a switch, goes down the left; what only reads, like a
+ * lamp, down the right. A constant is no input, and sits by what it feeds.
+ */
+function railOf(node: DrawnNode): 'first' | 'last' | undefined {
+  if (node.inputs.length === 0) return node.componentRef === 'Constant' ? undefined : 'first';
+  if (node.outputs.length === 0) return 'last';
+  return undefined;
 }
 
 function shapeOf(name: string, nodes: Projection['nodes']): Shape {
@@ -255,6 +295,66 @@ function keepPositions(current: Node[], next: Node[], relayout: boolean): Node[]
     if (!prev) return node;
     return { ...prev, ...node, position: relayout ? node.position : prev.position };
   });
+}
+
+/** A wire redrawn in place keeps the route it had. */
+function keepRoutes(current: Edge[], next: Edge[]): Edge[] {
+  const routes = new Map(current.map((e) => [e.id, e.data?.route]));
+  return next.map((e) => {
+    const route = routes.get(e.id);
+    return route ? { ...e, data: { ...e.data, route } } : e;
+  });
+}
+
+/** A console, UART or display drawn beside the circuit (`sideNodes`), not laid out with it. */
+const isSidePart = (node: Node) => node.id.startsWith(SIDE_PART_PREFIX);
+
+type GetInternalNode = ReturnType<typeof useReactFlow>['getInternalNode'];
+
+/** A part as React Flow measured it, with each pin where React Flow ends its wires. */
+function measure(node: Node, getInternalNode: GetInternalNode): Omit<MeasuredPart, 'rail'> | null {
+  const internal = getInternalNode(node.id);
+  const { width, height } = internal?.measured ?? {};
+  const bounds = internal?.internals.handleBounds;
+  if (!internal || !width || !height || !bounds) return null;
+  const pins = [
+    ...(bounds.target ?? []).map((h) => ({
+      handle: h.id ?? '',
+      side: 'in' as const,
+      at: { x: h.x, y: h.y + h.height / 2 },
+    })),
+    ...(bounds.source ?? []).map((h) => ({
+      handle: h.id ?? '',
+      side: 'out' as const,
+      at: { x: h.x + h.width, y: h.y + h.height / 2 },
+    })),
+  ];
+  return { id: node.id, width, height, pins };
+}
+
+/**
+ * Nodes moved to their laid-out positions, except placed ones, with the side
+ * parts moved to stay clear of the circuit's new right edge.
+ */
+function placeAll(
+  nodes: Node[],
+  positions: Positions,
+  placed: ReadonlySet<string>,
+  getInternalNode: GetInternalNode,
+): Node[] {
+  const moved = nodes.map((n) => {
+    const position = positions[n.id];
+    return position && !placed.has(n.id) ? { ...n, position } : n;
+  });
+  const right = Math.max(
+    0,
+    ...moved
+      .filter((n) => !isSidePart(n))
+      .map((n) => n.position.x + (getInternalNode(n.id)?.measured.width ?? 0)),
+  );
+  return moved.map((n) =>
+    isSidePart(n) ? { ...n, position: { x: right + SIDE_GAP, y: n.position.y } } : n,
+  );
 }
 
 export const FlowCanvas = memo(function FlowCanvas({
@@ -290,6 +390,12 @@ export const FlowCanvas = memo(function FlowCanvas({
       shape: shapeOf(cleaned.name, drawn.nodes),
       placed: new Set(Object.keys(placed)),
       keys: new Map(cleaned.nodes.map((n) => [n.id, n.label || n.id])),
+      rails: new Map(
+        cleaned.nodes.flatMap((n) => {
+          const rail = railOf(n);
+          return rail ? [[n.id, rail] as const] : [];
+        }),
+      ),
     };
   }, [circuit, definitions, path, sideParts, layout, placements, focusLabels]);
 
@@ -332,6 +438,11 @@ export const FlowCanvas = memo(function FlowCanvas({
   );
   const resetLayout = useCallback(() => onPlacementsChange?.({}), [onPlacementsChange]);
 
+  // Start fetching ELK while the sandbox compiles, so it's ready for the first drawing.
+  useEffect(() => {
+    if (!layout) loadElk().catch(() => {});
+  }, [layout]);
+
   const open = view.onNodeDoubleClick;
   const trace = useTraceStore();
   const context = useMemo(
@@ -343,7 +454,7 @@ export const FlowCanvas = memo(function FlowCanvas({
       <ReactFlowProvider key={shown.generation}>
         <FlowCanvasInner
           {...view}
-          level={!layout}
+          laysOut={!layout}
           drawing={shown.drawing}
           change={shown.change}
           focusLabels={focusLabels}
@@ -365,8 +476,8 @@ interface FlowCanvasInnerProps
   change: Change;
   focusLabels: ReadonlySet<string> | null;
   empty: boolean;
-  /** Line parts up after each layout so single wires run level. Off for a caller's fixed `layout`. */
-  level: boolean;
+  /** Lay the parts out with ELK once they're measured. Off for a caller's fixed `layout`. */
+  laysOut: boolean;
   /** Called with the nodes moved when a drag ends. */
   onPlace?: (moved: Node[]) => void;
   /** Shown as a button while any node is placed. */
@@ -378,7 +489,7 @@ function FlowCanvasInner({
   change,
   focusLabels,
   empty,
-  level,
+  laysOut,
   onPlace,
   onResetLayout,
   draggable = true,
@@ -398,56 +509,66 @@ function FlowCanvasInner({
   const [nodes, setNodes] = useState<Node[]>(drawing.nodes);
   const [edges, setEdges] = useState<Edge[]>(drawing.edges);
   const { fitView, getInternalNode } = useReactFlow();
+  const frame = useFrame();
   const updateNodeInternals = useUpdateNodeInternals();
 
-  // After a layout, once the parts have rendered and their pins are measured,
-  // nudge each part fed by a single wire level with the pin feeding it. Only
-  // after a layout, and never a placed part: a part someone dragged stays
-  // where they put it.
-  const needsLevel = useRef(level);
-  const initialized = useNodesInitialized();
+  // Once the parts have rendered and their pins are measured, ELK lays them
+  // out. A first drawing stays hidden until then, so it appears once, where
+  // it belongs. A placed part stays where someone put it.
+  //
+  // `pending` is the wires the layout is for. Until React Flow's own copy is
+  // those, it still holds the drawing before, which is no use to lay out.
+  const pending = useRef<Edge[] | null>(laysOut ? edges : null);
+  const pass = useRef(0);
+  /** The pass whose positions were just set, to frame and show once React Flow has them. */
+  const laidOut = useRef<number | null>(null);
+  const [hidden, setHidden] = useState(laysOut);
   useEffect(() => {
-    if (!needsLevel.current || !initialized) return;
-    const frame = requestAnimationFrame(() => {
-      needsLevel.current = false;
-      const pinY = ({ node, handle }: PinRef, side: 'source' | 'target') => {
-        const internal = getInternalNode(node);
-        const bounds = internal?.internals.handleBounds?.[side]?.find((h) => h.id === handle);
-        if (!internal || !bounds) return undefined;
-        return internal.internals.positionAbsolute.y + bounds.y + bounds.height / 2;
-      };
-      const wires = edges.flatMap((e) =>
-        e.sourceHandle && e.targetHandle
-          ? [
-              {
-                source: { node: e.source, handle: e.sourceHandle },
-                target: { node: e.target, handle: e.targetHandle },
-              },
-            ]
-          : [],
-      );
-      const order = nodes
-        .filter((n) => !drawing.placed.has(n.id))
-        .sort((a, b) => a.position.x - b.position.x)
-        .map((n) => n.id);
-      const sides = new Map<PinRef, 'source' | 'target'>();
-      for (const wire of wires) {
-        sides.set(wire.source, 'source');
-        sides.set(wire.target, 'target');
-      }
-      const shifts = levelShifts(wires, (pin) => pinY(pin, sides.get(pin) ?? 'target'), order);
-      if (shifts.size === 0) return;
-      setNodes((current) =>
-        current.map((n) => {
-          const dy = shifts.get(n.id);
-          return dy === undefined
-            ? n
-            : { ...n, position: { x: n.position.x, y: n.position.y + dy } };
-        }),
-      );
+    if (pending.current !== edges) return;
+    const laid = nodes.filter((n) => !isSidePart(n));
+    const parts = laid.flatMap((n) => {
+      const part = measure(n, getInternalNode);
+      return part ? [{ ...part, rail: drawing.rails.get(n.id) }] : [];
     });
-    return () => cancelAnimationFrame(frame);
-  }, [initialized, nodes, edges, getInternalNode, drawing.placed]);
+    // Measuring a part changes `nodes`, which runs this again.
+    if (parts.length === 0 || parts.length < laid.length) return;
+    pending.current = null;
+    const mine = ++pass.current;
+    const wires = edges.flatMap((e) =>
+      e.sourceHandle && e.targetHandle
+        ? [{ ...e, sourceHandle: e.sourceHandle, targetHandle: e.targetHandle }]
+        : [],
+    );
+    elkLayout(parts, wires).then(
+      ({ positions, routes }) => {
+        if (mine !== pass.current) return;
+        setNodes((current) => placeAll(current, positions, drawing.placed, getInternalNode));
+        setEdges((current) =>
+          current.map((e) => ({ ...e, data: { ...e.data, route: routes[e.id] } })),
+        );
+        laidOut.current = mine;
+      },
+      (error) => {
+        console.warn('[canvas] ELK layout failed; keeping the quick layout', error);
+        if (mine === pass.current) setHidden(false);
+      },
+    );
+  }, [nodes, edges, getInternalNode, drawing]);
+
+  // React Flow's store takes new nodes in an effect of its own, which runs
+  // before this one, so the view frames where the parts are now.
+  useEffect(() => {
+    if (laidOut.current === null || laidOut.current !== pass.current || nodes.length === 0) return;
+    laidOut.current = null;
+    frame();
+    setHidden(false);
+  }, [nodes, frame]);
+
+  useEffect(() => {
+    if (!hidden || drawing.nodes.length === 0) return;
+    const timer = setTimeout(() => setHidden(false), LAYOUT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [hidden, drawing]);
 
   // A new drawing on the same React Flow: an edit, or the first circuit after none.
   const applied = useRef(drawing);
@@ -461,8 +582,15 @@ function FlowCanvasInner({
         ? keepPositions(current, drawing.nodes, change.relayout)
         : drawing.nodes,
     );
-    setEdges(drawing.edges);
-    if (level && (change.kind !== 'edited' || change.relayout)) needsLevel.current = true;
+    const relayout = change.kind !== 'edited' || change.relayout;
+    // Kept in place, a wire keeps its route; WireEdge drops one whose ends moved.
+    const next = relayout ? drawing.edges : keepRoutes(edges, drawing.edges);
+    setEdges(next);
+    if (laysOut && relayout) {
+      pending.current = next;
+      pass.current++;
+      if (change.kind === 'first') setHidden(true);
+    }
     if (change.kind !== 'edited') return;
     // Pins added or removed: React Flow measures handles once, so measure again.
     if (change.handlesChanged.length > 0) {
@@ -470,10 +598,11 @@ function FlowCanvasInner({
     }
     // Laid out again: the diagram's extent changed, so the old viewport no
     // longer frames it (adding an input grew the switch column off the bottom).
-    if (change.relayout && drawing.nodes.length > 0) {
+    // ELK frames its own layout once it lands.
+    if (change.relayout && !laysOut && drawing.nodes.length > 0) {
       requestAnimationFrame(() => fitView({ padding: FIT_PADDING }));
     }
-  }, [drawing, change, fitView, updateNodeInternals, level]);
+  }, [drawing, change, fitView, updateNodeInternals, laysOut, edges]);
 
   const onNodesChange: OnNodesChange = useCallback((changes) => {
     setNodes((nds) => applyNodeChanges(changes, nds));
@@ -503,6 +632,7 @@ function FlowCanvasInner({
     >
       <ReactFlow
         {...traceHandlers}
+        className={hidden ? 'invisible' : undefined}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}

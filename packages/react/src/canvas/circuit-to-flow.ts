@@ -10,8 +10,8 @@ import type { CircuitDefinitions, PortPath } from '@simten/core/internal';
 import { hasMadeOf } from '@simten/core/std';
 import type { Edge, Node as ReactFlowNode } from '@xyflow/react';
 import type { NodeData, PixelSource } from '../nodes';
-import { PIN_PITCH } from '../nodes/BaseNode';
 import { nodeWidth } from './dagre-layout';
+import type { XY } from './elk-layout';
 import type { SidePart } from './side-parts';
 import type { DrawnCircuit, DrawnNode, Positions } from './types';
 
@@ -22,66 +22,12 @@ const WIRE_STROKE = { BIT: 2, BUS: 4 };
 export interface WireData extends Record<string, unknown> {
   keys: [string | undefined, string | undefined];
   /**
-   * Which turn point the wire takes among the wires into the same part, from
-   * the middle: -0.5 and 0.5 for two wires. Each wire into a part gets its own,
-   * so two of them never share a vertical run and read as joined. See
-   * `assignLanes`.
+   * The wire's corners from the layout, source pin to target pin. Drawn while
+   * both ends are still where the layout put them.
    */
-  lane?: number;
+  route?: XY[];
   /** A bus's width, for its hover label. Undefined for a single bit. */
   width?: number;
-}
-
-/** A wire as `assignLanes` sees it: where it starts and ends, and the part it goes into. */
-export interface LaneWire {
-  id: string;
-  target: string;
-  sourceY: number;
-  targetY: number;
-}
-
-/**
- * A distinct lane for every wire into each part, by wire id.
- *
- * Wires into one part are ranked, then spread evenly around the middle. The
- * rank makes same-side wires nest instead of crossing: of two wires dropping
- * onto a part, the one from lower down turns first; of two climbing, the one
- * from higher up does. Dropping wires rank before climbing ones. A pair that
- * has to cross (one dropping to the lower pin, one climbing to the upper)
- * still gets two lanes, so they cross once rather than running together.
- */
-export function assignLanes(wires: readonly LaneWire[]): Map<string, number> {
-  const byTarget = new Map<string, LaneWire[]>();
-  for (const wire of wires) {
-    const list = byTarget.get(wire.target) ?? [];
-    list.push(wire);
-    byTarget.set(wire.target, list);
-  }
-  const lanes = new Map<string, number>();
-  const rank = (w: LaneWire) => (w.targetY > w.sourceY ? -w.sourceY : w.sourceY);
-  for (const group of byTarget.values()) {
-    const sorted = [...group].sort((a, b) => rank(a) - rank(b));
-    sorted.forEach((wire, index) => {
-      lanes.set(wire.id, index - (sorted.length - 1) / 2);
-    });
-  }
-  return lanes;
-}
-
-/**
- * Roughly where a pin sits vertically, from its part's laid-out position.
- * Only used to rank wires against each other, so a pin pitch per pin is close
- * enough; the exact height comes from React Flow once it's drawn.
- */
-function pinEstimate(
-  node: DrawnNode | undefined,
-  at: Positions[string] | undefined,
-  port: string,
-  side: 'in' | 'out',
-): number {
-  const pins = side === 'in' ? node?.inputs : node?.outputs;
-  const index = Math.max(0, pins?.findIndex((p) => p.name === port) ?? 0);
-  return (at?.y ?? 0) + (index + 1) * PIN_PITCH;
 }
 
 function getNodeTypeForComponent(
@@ -313,6 +259,9 @@ function projectNode(
   };
 }
 
+/** The start of a side part's node id. */
+export const SIDE_PART_PREFIX = '__virtual_side_';
+
 /** Heights the side parts are stacked by: a console or UART, and a display. */
 const SIDE_HEIGHT = { text: 250, display: 600 };
 
@@ -327,7 +276,7 @@ function sideNodes(parts: readonly SidePart[], x: number): ReactFlowNode<NodeDat
     const shortLabel = segments.length > 1 ? segments.slice(-2).join('.') : part.path;
     const position = { x, y };
     const base = {
-      id: `__virtual_side_${index}`,
+      id: `${SIDE_PART_PREFIX}${index}`,
       position,
       selected: false,
       selectable: false,
@@ -408,25 +357,6 @@ export function projectCircuit(
   );
   nodes.push(...sideNodes(sideParts, right + 60));
 
-  const byId = new Map(circuit.nodes.map((n) => [n.id, n]));
-  const lanes = assignLanes(
-    circuit.connections.map((c) => ({
-      id: c.id,
-      target: c.target.nodeId,
-      sourceY: pinEstimate(
-        byId.get(c.source.nodeId),
-        positions[c.source.nodeId],
-        c.source.portName,
-        'out',
-      ),
-      targetY: pinEstimate(
-        byId.get(c.target.nodeId),
-        positions[c.target.nodeId],
-        c.target.portName,
-        'in',
-      ),
-    })),
-  );
   const edges = circuit.connections.map(
     (connection): Edge<WireData> => ({
       id: connection.id,
@@ -437,7 +367,6 @@ export function projectCircuit(
       targetHandle: `in-${connection.target.portName}`,
       data: {
         keys: [keys.of(connection.source), keys.of(connection.target)],
-        lane: lanes.get(connection.id) ?? 0,
         width: connection.portType.kind === 'bus' ? connection.portType.width : undefined,
       },
       style: {
