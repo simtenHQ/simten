@@ -1,7 +1,6 @@
 /**
- * Fork: opens a circuit's source in the simten.dev editor, in a new tab. On
- * simten.dev it makes a short share link first (`ShareCircuitProvider`);
- * anywhere else the source travels in the URL.
+ * Fork: opens a circuit's source in the simten.dev editor, in a new tab, as a
+ * share link (`ShareCircuitProvider`).
  */
 
 import { useState } from 'react';

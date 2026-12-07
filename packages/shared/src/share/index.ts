@@ -1,2 +1,2 @@
-export { decodeSourceFromUrl, encodeSourceForUrl, hashSource } from './encode-source.js';
+export { hashSource } from './hash-source.js';
 export { isShareHash, loadShare, type ShareKV, saveShare, validateShareHash } from './store.js';
