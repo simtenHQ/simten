@@ -7,6 +7,7 @@
 
 'use client';
 
+import { track } from '@simten/shared/analytics';
 import { Button } from '@simten/shared/primitives/button';
 import {
   Dialog,
@@ -58,6 +59,7 @@ function useShareOnOpen(open: boolean, getSource: () => string): ShareState {
       ({ hash }) => {
         if (cancelled) return;
         setState({ kind: 'ready', hash, name: extractCircuitName(source) });
+        track('circuit shared', {});
         // The button used to copy the link straight away; keep that, so one
         // click and a paste still works for anyone who only wants the link.
         navigator.clipboard.writeText(linkFor(hash)).catch(() => undefined);

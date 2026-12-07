@@ -16,6 +16,8 @@
     "./primitives/tooltip": "./src/primitives/tooltip.tsx",
     "./share": "./src/share/index.ts",
     "./fork": "./src/fork/index.ts",
+    "./analytics": "./src/analytics/index.ts",
+    "./analytics/proxy": "./src/analytics/proxy.ts",
     "./error-display": "./src/ErrorDisplay.tsx",
     "./composite-badge": "./src/CompositeBadge.tsx",
     "./theme.css": "./src/theme.css"
@@ -29,6 +31,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.562.0",
+    "posthog-js": "^1.467.0",
     "radix-ui": "^1.4.3",
     "react-resizable-panels": "^4.11.1",
     "tailwind-merge": "^3.4.0"

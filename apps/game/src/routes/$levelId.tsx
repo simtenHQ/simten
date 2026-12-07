@@ -12,6 +12,7 @@ import {
   registerSimtenThemes,
   SIMTEN_DARK,
 } from '@simten/react/code-editor';
+import { partOpened, track } from '@simten/shared/analytics';
 import { ErrorDisplay } from '@simten/shared/error-display';
 import {
   ResizableHandle,
@@ -43,6 +44,7 @@ import {
   markIntroSeen,
   readDrafts,
   readLayout,
+  readProgress,
   readSeenIntros,
   writeDraft,
   writeLayout,
@@ -89,6 +91,9 @@ function onFirstColour(dom: HTMLElement | null, done: () => void): () => void {
   observer.observe(dom, { childList: true, subtree: true, attributes: true });
   return () => observer.disconnect();
 }
+
+/** Whole seconds since `start`, a `performance.now()` reading. */
+const secondsSince = (start: number) => Math.round((performance.now() - start) / 1000);
 
 export const Route = createFileRoute('/$levelId')({
   staticData: { skipDefaultChrome: true },
@@ -212,6 +217,18 @@ function PlayLevel({ level }: { level: Level }) {
   }, [specOpen, specPanel]);
   const [completeDismissed, setCompleteDismissed] = useState(false);
 
+  // This visit to the level, for analytics: when it opened, how many
+  // submissions, and whether its code has drawn a circuit yet.
+  const visit = useRef({ opened: 0, attempts: 0, drawn: false });
+  useEffect(() => {
+    visit.current = { opened: performance.now(), attempts: 0, drawn: false };
+    track('level opened', {
+      level: level.id,
+      saved: readDrafts()[level.id] !== undefined,
+      solved: Object.keys(readProgress()).length,
+    });
+  }, [level.id]);
+
   // Opened in an effect, not during render, to avoid a hydration mismatch.
   const [introOpen, setIntroOpen] = useState(false);
 
@@ -256,7 +273,7 @@ function PlayLevel({ level }: { level: Level }) {
   const editorShown = editorReady || timedOut;
   const canvasShown = canvasReady || timedOut;
   const revealed = editorShown && canvasShown;
-  const touring = useOnboardingTour(revealed && !introOpen, tourReplays);
+  const touring = useOnboardingTour(revealed && !introOpen, tourReplays, level.id);
 
   // The level intro waits until the tour is over.
   useEffect(() => {
@@ -314,6 +331,11 @@ function PlayLevel({ level }: { level: Level }) {
   // A compile error counts as finished too.
   const simulated = (state.portValues?.size ?? 0) > 0 || previewError !== null;
   useEffect(() => {
+    if (!state.circuit || previewError !== null || visit.current.drawn) return;
+    visit.current.drawn = true;
+    track('level first circuit', { level: level.id, seconds: secondsSince(visit.current.opened) });
+  });
+  useEffect(() => {
     if (simulated) setCanvasReady(true);
   }, [simulated]);
 
@@ -369,6 +391,22 @@ function PlayLevel({ level }: { level: Level }) {
     setSubmitting(true);
     try {
       const verdict = await grade(sandbox, level, source);
+      const attempt = ++visit.current.attempts;
+      track('level submitted', {
+        level: level.id,
+        result: verdict.status,
+        failure: verdict.status === 'fail' ? verdict.failure.kind : undefined,
+        attempt,
+        seconds: secondsSince(visit.current.opened),
+      });
+      if (verdict.status === 'pass') {
+        track('level passed', {
+          level: level.id,
+          attempts: attempt,
+          seconds: secondsSince(visit.current.opened),
+          gates: verdict.gates,
+        });
+      }
       setResult(verdict);
       setCompleteDismissed(false);
       // The verdict shows in the spec panel.
@@ -390,11 +428,14 @@ function PlayLevel({ level }: { level: Level }) {
     pendingDraft.current = null;
     clearDraft(level.id);
     clearLayout(level.id);
+    track('level reset', { level: level.id });
     setSource(level.stub);
     setPlacements({});
     setResult(null);
     victory.reset();
   }, [level.id, level.stub, victory]);
+
+  const onPartOpen = useMemo(() => partOpened('level', level.id), [level.id]);
 
   const diagnostics = useMemo(() => nameDiagnostics(source, level.target), [source, level.target]);
 
@@ -461,7 +502,10 @@ function PlayLevel({ level }: { level: Level }) {
           </button>
           <button
             type="button"
-            onClick={() => setSpecOpen((v) => !v)}
+            onClick={() => {
+              setSpecOpen(!specOpen);
+              track('spec toggled', { level: level.id, open: !specOpen });
+            }}
             // Fixed width so the label change doesn't shift the buttons beside it.
             className="min-w-[5.5rem] whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-medium"
           >
@@ -550,6 +594,7 @@ function PlayLevel({ level }: { level: Level }) {
                       placements={placements}
                       onPlacementsChange={place}
                       onPartClick={revealPart}
+                      onPartOpen={onPartOpen}
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">

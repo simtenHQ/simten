@@ -16,6 +16,7 @@ import {
   SIMTEN_DARK,
   SIMTEN_LIGHT,
 } from '@simten/react/code-editor';
+import { partOpened, track } from '@simten/shared/analytics';
 import { Button } from '@simten/shared/primitives/button';
 import {
   ResizableHandle,
@@ -137,6 +138,8 @@ interface EditorWorkspaceProps {
   standalone?: boolean;
 }
 
+const EDITOR_PART_OPENED = partOpened('editor');
+
 export function EditorWorkspace({
   theme = 'light',
   initialSource,
@@ -229,6 +232,7 @@ export function EditorWorkspace({
         return;
       }
       setExportStatus({ kind: 'idle' });
+      track('verilog exported', {});
 
       // Trigger a download for each file produced by the exporter: the main
       // `.v` plus any sidecar `.hex` files referenced by `$readmemh` for
@@ -328,6 +332,7 @@ export function EditorWorkspace({
   // Load an example into the editor: inline ones at once, big ones once fetched.
   const loadExample = useCallback(
     (example: ExampleCircuit) => {
+      track('example loaded', { example: example.id });
       if (example.code !== undefined) changeSource(example.code);
       else void example.load().then(changeSource);
     },
@@ -405,7 +410,12 @@ export function EditorWorkspace({
         {bootDone && renderEmptyState()}
       </div>
     ) : (
-      <CircuitCanvas simulation={simulation} theme={theme} onLoadMemory={onLoadMemory} />
+      <CircuitCanvas
+        simulation={simulation}
+        theme={theme}
+        onLoadMemory={onLoadMemory}
+        onPartOpen={EDITOR_PART_OPENED}
+      />
     );
 
   return (

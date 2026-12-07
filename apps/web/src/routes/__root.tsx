@@ -1,3 +1,4 @@
+import { startAnalytics } from '@simten/shared/analytics';
 import { ShareCircuitProvider } from '@simten/shared/fork';
 import {
   createRootRoute,
@@ -8,6 +9,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { RootProvider } from 'fumadocs-ui/provider/tanstack';
+import { useEffect } from 'react';
 import { shareCircuit } from '@/features/share/server';
 import { SiteFooter } from '../components/SiteFooter';
 import { SiteHeader } from '../components/SiteHeader';
@@ -101,6 +103,7 @@ function RootComponent() {
   // pages lay out their own columns at different widths, so an inset header
   // there aligns with nothing and just looks narrow.
   const isLanding = useRouterState({ select: (s) => s.location.pathname === '/' });
+  useEffect(() => startAnalytics('web', { production: import.meta.env.PROD }), []);
 
   return (
     <html lang="en" className="dark" suppressHydrationWarning>

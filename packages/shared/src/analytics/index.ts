@@ -1,0 +1,209 @@
+/**
+ * Product analytics: where people get to, and where they stop. Sent to
+ * PostHog's EU Cloud through the app's own `/e` proxy (`./proxy`).
+ *
+ * Cookieless: nothing is stored in the browser, so there is no consent
+ * banner, and PostHog counts visitors with a hash it rotates daily. Only the
+ * events and properties declared in `Events` are sent, plus pageviews and
+ * crashes, with every URL redacted (`./redact`): never circuit source, part
+ * or wire names, or share links.
+ *
+ * Production builds send (`startAnalytics`'s `production`); development
+ * builds send nothing. A browser asking not to be tracked (Do Not Track,
+ * Global Privacy Control) sends nothing.
+ *
+ * `?analytics=` switches, for whoever runs Simten:
+ * - `log`: print each event to the console instead of sending it.
+ * - `internal`: mark this browser as ours, remembered, so every event carries
+ *   `internal: true` and PostHog's internal-users filter leaves it out.
+ *   `external` forgets it.
+ */
+
+import type { CaptureResult, PostHog } from 'posthog-js';
+import { PROXY_PATH } from './proxy';
+import { redactProperties } from './redact';
+
+/** The Simten project on PostHog EU Cloud. A write-only key, public by design. */
+const PROJECT_TOKEN = 'phc_rZ9QcABQGMFK8a5LW4oHY2VJMLvt8kCXzxGMgJBDmSuj';
+
+export type App = 'game' | 'web';
+
+/** Every event Simten sends, and what each may carry. Nothing else leaves the browser. */
+export interface Events {
+  /** A level page opened, fresh or with code saved from before. */
+  /** A level page opened, fresh or with code saved from before, and how many levels are solved. */
+  'level opened': { level: string; saved: boolean; solved: number };
+  /** The first time a level's code compiles and draws, this visit. */
+  'level first circuit': { level: string; seconds: number };
+  'level submitted': {
+    level: string;
+    result: 'pass' | 'fail' | 'error';
+    /** Why it failed: the grader's kind, never the circuit. */
+    failure?: string;
+    /** Which submission this is, this visit. */
+    attempt: number;
+    seconds: number;
+  };
+  'level passed': { level: string; attempts: number; seconds: number; gates: number };
+  'level reset': { level: string };
+  /** The page tour began: a newcomer's first, or one replayed from "What is this?". */
+  'tour started': { level: string; replay: boolean; steps: number };
+  /** The player went through to the last card. */
+  'tour finished': { level: string; replay: boolean };
+  /** The player closed it early, on card `step` of `steps`. */
+  'tour skipped': { level: string; replay: boolean; step: number; steps: number };
+  'spec toggled': { level: string; open: boolean };
+  /** A level's circuit opened from its badge on the map. */
+  'level inspected': { level: string };
+  /**
+   * A part's insides opened in a canvas's drill-down. `component` is the
+   * component's name only when the standard library has it; a component the
+   * player or page defined is `custom`, since its name is theirs.
+   */
+  'part opened': {
+    component: string;
+    depth: number;
+    reference: boolean;
+    where: 'level' | 'map' | 'editor' | 'page';
+    level?: string;
+  };
+  /** An example opened in the editor. */
+  'example loaded': { example: string };
+  'circuit shared': Record<string, never>;
+  'verilog exported': Record<string, never>;
+  'verilog imported': { files: number };
+  /** A call to action, by what it opens and where it sits. */
+  'cta clicked': { target: string; location: string };
+}
+
+type Mode = 'send' | 'log' | 'off';
+
+/** Where `?analytics=internal` remembers this browser as ours. */
+export const INTERNAL_KEY = 'simten:analytics:internal';
+
+let started = false;
+let mode: Mode = 'off';
+let client: Promise<PostHog | null> = Promise.resolve(null);
+/**
+ * Events tracked before `startAnalytics`. A page's effects run before the
+ * root's that starts analytics, so a level's `level opened` comes first.
+ */
+const early: (() => void)[] = [];
+
+/** Applies `?analytics=internal|external`, and says whether this browser is ours. */
+function internalBrowser(choice: string | null): boolean {
+  try {
+    if (choice === 'internal') localStorage.setItem(INTERNAL_KEY, '1');
+    if (choice === 'external') localStorage.removeItem(INTERNAL_KEY);
+    return localStorage.getItem(INTERNAL_KEY) === '1';
+  } catch {
+    // Storage blocked: treated as a visitor's browser.
+    return false;
+  }
+}
+
+function chooseMode(choice: string | null, production: boolean): Mode {
+  if (choice === 'log') return 'log';
+  if (!production) return 'off';
+  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
+  return nav.doNotTrack === '1' || nav.globalPrivacyControl ? 'off' : 'send';
+}
+
+/** Redacts every URL an event carries, including PostHog's own. */
+function redact(event: CaptureResult): CaptureResult {
+  const origin = window.location.origin;
+  return {
+    ...event,
+    properties: redactProperties(event.properties, origin),
+    ...(event.$set_once && { $set_once: redactProperties(event.$set_once, origin) }),
+  };
+}
+
+async function load(app: App, internal: boolean): Promise<PostHog | null> {
+  const [{ default: posthog }, country] = await Promise.all([
+    import('posthog-js'),
+    fetch(`${PROXY_PATH}/country`)
+      .then((r) => r.json() as Promise<{ country: string | null }>)
+      .then((r) => r.country)
+      .catch(() => null),
+  ]);
+  posthog.init(PROJECT_TOKEN, {
+    api_host: `${window.location.origin}${PROXY_PATH}`,
+    ui_host: 'https://eu.posthog.com',
+    defaults: '2026-08-30',
+    cookieless_mode: 'always',
+    person_profiles: 'never',
+    autocapture: false,
+    capture_pageview: 'history_change',
+    capture_exceptions: true,
+    disable_session_recording: true,
+    disable_surveys: true,
+    disable_product_tours: true,
+    disable_web_experiments: true,
+    advanced_disable_feature_flags: true,
+    mask_personal_data_properties: true,
+    before_send: redact,
+  });
+  // `internal` only when it's true: a visitor's events don't carry it at all.
+  posthog.register({ app, country, ...(internal && { internal: true }) });
+  return posthog;
+}
+
+/**
+ * Starts analytics for `app`, once, in the browser. PostHog's library loads
+ * after this, off the page's critical path; events tracked before it arrives
+ * are sent once it does.
+ */
+export function startAnalytics(app: App, { production }: { production: boolean }): void {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  const choice = new URLSearchParams(window.location.search).get('analytics');
+  const internal = internalBrowser(choice);
+  mode = chooseMode(choice, production);
+  if (mode === 'send') client = load(app, internal).catch(() => null);
+  for (const send of early.splice(0)) send();
+}
+
+/**
+ * Records `event`: sent in `send` mode, printed in `log` mode, dropped when
+ * off. Before analytics starts it waits for it. `leaving`: the page is about to unload (a link to another
+ * site), so the event goes by beacon, which outlives it.
+ */
+export function track<E extends keyof Events>(
+  event: E,
+  properties: Events[E],
+  { leaving = false } = {},
+): void {
+  const send = () => {
+    if (mode === 'log') console.info('[analytics]', event, properties);
+    else
+      void client.then((posthog) =>
+        posthog?.capture(event, properties, leaving ? { transport: 'sendBeacon' } : undefined),
+      );
+  };
+  if (started) send();
+  else early.push(send);
+}
+
+/** What a canvas reports about a part it opened (`CircuitCanvas`'s `onPartOpen`). */
+interface OpenedPart {
+  component: string;
+  depth: number;
+  library: boolean;
+  reference: boolean;
+}
+
+/** An `onPartOpen` handler recording `part opened` for a canvas at `where`. */
+export const partOpened =
+  (where: Events['part opened']['where'], level?: string) => (part: OpenedPart) =>
+    track('part opened', {
+      component: part.library ? part.component : 'custom',
+      depth: part.depth,
+      reference: part.reference,
+      where,
+      ...(level !== undefined && { level }),
+    });
+
+/** A click handler recording a call to action, for a link that may leave the page. */
+export const ctaClick = (target: string, location: string) => () =>
+  track('cta clicked', { target, location }, { leaving: true });
