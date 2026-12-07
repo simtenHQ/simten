@@ -1,27 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decodeSourceFromUrl, encodeSourceForUrl, hashSource } from './encode-source.js';
+import { hashSource } from './hash-source.js';
 import { isShareHash, loadShare, type ShareKV, saveShare, validateShareHash } from './store.js';
 
-describe('encode-source', () => {
-  // Links from before #368, and embed Fork off simten.dev, inline the compressed source.
-  it('round-trips a small circuit source', () => {
-    const source = `import { circuit, bit } from "@simten/core";\nexport const HalfAdder = circuit("HalfAdder", { inputs: { a: bit, b: bit }, outputs: { sum: bit, carry: bit } });`;
-    expect(decodeSourceFromUrl(encodeSourceForUrl(source))).toBe(source);
-  });
-
-  it('round-trips unicode', () => {
-    const source = `// Häuser • 電子\nconst x = "💡 ⚡ 🔌";\nexport default x;`;
-    expect(decodeSourceFromUrl(encodeSourceForUrl(source))).toBe(source);
-  });
-
-  it('returns null on garbage input', () => {
-    expect(decodeSourceFromUrl('###not-a-real-payload###')).toBeNull();
-  });
-
-  it('returns null on empty input', () => {
-    expect(decodeSourceFromUrl('')).toBeNull();
-  });
-
+describe('hashSource', () => {
   it('hashSource is deterministic and 20 hex chars', async () => {
     const a = await hashSource('hello');
     const b = await hashSource('hello');

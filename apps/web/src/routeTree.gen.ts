@@ -30,7 +30,6 @@ import { Route as BlogRv32iCpuRouteImport } from './routes/blog/rv32i-cpu'
 import { Route as BlogSnakeInHardwareRouteImport } from './routes/blog/snake-in-hardware'
 import { Route as BlogSortingNetworksRouteImport } from './routes/blog/sorting-networks'
 import { Route as BlogSynthInHardwareRouteImport } from './routes/blog/synth-in-hardware'
-import { Route as CircuitEncodedRouteImport } from './routes/circuit_.$encoded'
 import { Route as CpuIndexRouteImport } from './routes/cpu/index'
 import { Route as CpuRv32iRouteImport } from './routes/cpu/rv32i'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
@@ -147,11 +146,6 @@ const BlogSynthInHardwareRoute = BlogSynthInHardwareRouteImport.update({
   path: '/synth-in-hardware',
   getParentRoute: () => BlogRoute,
 } as any)
-const CircuitEncodedRoute = CircuitEncodedRouteImport.update({
-  id: '/circuit_/$encoded',
-  path: '/circuit/$encoded',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CpuIndexRoute = CpuIndexRouteImport.update({
   id: '/cpu/',
   path: '/cpu/',
@@ -214,7 +208,6 @@ export interface FileRoutesByFullPath {
   '/blog/snake-in-hardware': typeof BlogSnakeInHardwareRoute
   '/blog/sorting-networks': typeof BlogSortingNetworksRoute
   '/blog/synth-in-hardware': typeof BlogSynthInHardwareRoute
-  '/circuit/$encoded': typeof CircuitEncodedRoute
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
   '/learn/abstraction': typeof LearnAbstractionRoute
@@ -245,7 +238,6 @@ export interface FileRoutesByTo {
   '/blog/snake-in-hardware': typeof BlogSnakeInHardwareRoute
   '/blog/sorting-networks': typeof BlogSortingNetworksRoute
   '/blog/synth-in-hardware': typeof BlogSynthInHardwareRoute
-  '/circuit/$encoded': typeof CircuitEncodedRoute
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
   '/learn/abstraction': typeof LearnAbstractionRoute
@@ -278,7 +270,6 @@ export interface FileRoutesById {
   '/blog/snake-in-hardware': typeof BlogSnakeInHardwareRoute
   '/blog/sorting-networks': typeof BlogSortingNetworksRoute
   '/blog/synth-in-hardware': typeof BlogSynthInHardwareRoute
-  '/circuit_/$encoded': typeof CircuitEncodedRoute
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
   '/learn/abstraction': typeof LearnAbstractionRoute
@@ -312,7 +303,6 @@ export interface FileRouteTypes {
     | '/blog/snake-in-hardware'
     | '/blog/sorting-networks'
     | '/blog/synth-in-hardware'
-    | '/circuit/$encoded'
     | '/cpu/rv32i'
     | '/docs/$'
     | '/learn/abstraction'
@@ -343,7 +333,6 @@ export interface FileRouteTypes {
     | '/blog/snake-in-hardware'
     | '/blog/sorting-networks'
     | '/blog/synth-in-hardware'
-    | '/circuit/$encoded'
     | '/cpu/rv32i'
     | '/docs/$'
     | '/learn/abstraction'
@@ -375,7 +364,6 @@ export interface FileRouteTypes {
     | '/blog/snake-in-hardware'
     | '/blog/sorting-networks'
     | '/blog/synth-in-hardware'
-    | '/circuit_/$encoded'
     | '/cpu/rv32i'
     | '/docs/$'
     | '/learn/abstraction'
@@ -394,7 +382,6 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
   ApiSearchRoute: typeof ApiSearchRoute
-  CircuitEncodedRoute: typeof CircuitEncodedRoute
   CpuRv32iRoute: typeof CpuRv32iRoute
   DocsSplatRoute: typeof DocsSplatRoute
   LearnAbstractionRoute: typeof LearnAbstractionRoute
@@ -554,13 +541,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSynthInHardwareRouteImport
       parentRoute: typeof BlogRoute
     }
-    '/circuit_/$encoded': {
-      id: '/circuit_/$encoded'
-      path: '/circuit/$encoded'
-      fullPath: '/circuit/$encoded'
-      preLoaderRoute: typeof CircuitEncodedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/cpu/': {
       id: '/cpu/'
       path: '/cpu'
@@ -665,7 +645,6 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
   ApiSearchRoute: ApiSearchRoute,
-  CircuitEncodedRoute: CircuitEncodedRoute,
   CpuRv32iRoute: CpuRv32iRoute,
   DocsSplatRoute: DocsSplatRoute,
   LearnAbstractionRoute: LearnAbstractionRoute,

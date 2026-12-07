@@ -1,12 +1,9 @@
 import { createContext, type ReactNode, useContext } from 'react';
 
 /**
- * Function that persists a circuit source to KV and returns a content-addressed
- * hash. The hash plugs into the `/circuit/s/<hash>` route. Provided by the host
- * app (apps/web wires this to its TanStack Start `shareCircuit` server fn);
- * when unset, Fork buttons fall back to the legacy inline `/circuit/<encoded>`
- * URL. The fallback exists for embeds outside simten.dev — the simten.dev site
- * always supplies the provider.
+ * Stores a circuit's source and returns its content-addressed hash, which
+ * opens at `/circuit/s/<hash>`. The host app provides it: apps/web wires it to
+ * its `shareCircuit` server function.
  */
 export type ShareCircuitFn = (source: string) => Promise<{ hash: string }>;
 
@@ -22,6 +19,9 @@ export function ShareCircuitProvider({
   return <ShareCircuitContext.Provider value={value}>{children}</ShareCircuitContext.Provider>;
 }
 
-export function useShareCircuit(): ShareCircuitFn | null {
-  return useContext(ShareCircuitContext);
+/** The page's share function. A Fork button outside a `ShareCircuitProvider` is a bug. */
+export function useShareCircuit(): ShareCircuitFn {
+  const share = useContext(ShareCircuitContext);
+  if (!share) throw new Error('ForkButton needs a ShareCircuitProvider');
+  return share;
 }
