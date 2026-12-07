@@ -16,6 +16,7 @@
  * than pointing at nothing.
  */
 
+import { track } from '@simten/shared/analytics';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -85,12 +86,13 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Returns whether the tour is scheduled or showing, so the page can hold its
  * own explainers back until it is over.
  */
-export function useOnboardingTour(ready: boolean, replays: number): boolean {
+export function useOnboardingTour(ready: boolean, replays: number, level: string): boolean {
   const [active, setActive] = useState(false);
 
   useEffect(() => {
     if (!ready || (replays === 0 && isOnboarded())) return;
     setActive(true);
+    const replay = replays > 0;
 
     let cancelled = false;
     let destroy: (() => void) | undefined;
@@ -172,6 +174,10 @@ export function useOnboardingTour(ready: boolean, replays: number): boolean {
         // mid-tour leaves it to show again.
         onDestroyStarted: () => {
           markOnboarded();
+          const steps = tour.getConfig().steps?.length ?? 0;
+          if (tour.isLastStep()) track('tour finished', { level, replay });
+          else
+            track('tour skipped', { level, replay, step: (tour.getActiveIndex() ?? 0) + 1, steps });
           tour.destroy();
         },
         onDestroyed: () => {
@@ -181,6 +187,7 @@ export function useOnboardingTour(ready: boolean, replays: number): boolean {
       });
       destroy = () => tour.destroy();
       tour.drive();
+      track('tour started', { level, replay, steps: 1 + page.length });
     });
 
     return () => {
@@ -189,7 +196,7 @@ export function useOnboardingTour(ready: boolean, replays: number): boolean {
       unmountWelcome();
       setActive(false);
     };
-  }, [ready, replays]);
+  }, [ready, replays, level]);
 
   return active;
 }

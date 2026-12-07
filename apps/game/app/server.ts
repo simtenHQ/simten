@@ -4,6 +4,7 @@
  * prerendered), so this is the one place those headers are set.
  */
 
+import { posthogProxy } from '@simten/shared/analytics/proxy';
 import handler from '@tanstack/react-start/server-entry';
 import { gameHeaders } from '../src/headers';
 
@@ -13,7 +14,8 @@ const HEADERS = gameHeaders(SANDBOX_ORIGIN);
 
 export default {
   async fetch(request: Request): Promise<Response> {
-    const response = await handler.fetch(request);
+    // Analytics, through this origin (`posthogProxy`).
+    const response = (await posthogProxy(request)) ?? (await handler.fetch(request));
     // Not on the dev server: Vite's client and HMR would only add noise.
     if (import.meta.env.DEV) return response;
     const withHeaders = new Response(response.body, response);

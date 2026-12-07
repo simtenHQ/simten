@@ -1,6 +1,8 @@
+import { startAnalytics } from '@simten/shared/analytics';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import { createRootRoute, HeadContent, Scripts, useMatches } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
+import { useEffect } from 'react';
 import Header from '../components/Header';
 import { NEWCOMER_REDIRECT_SCRIPT } from '../game/newcomer';
 
@@ -72,6 +74,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  useEffect(() => startAnalytics('game', { production: import.meta.env.PROD }), []);
   return (
     // Dark by default, matching simten.dev/circuit.
     <html lang="en" className="dark" suppressHydrationWarning>

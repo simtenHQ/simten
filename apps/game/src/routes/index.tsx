@@ -11,6 +11,7 @@
  * to be affordable renders the circuit too small to be worth opening.
  */
 
+import { track } from '@simten/shared/analytics';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useIsDesktop } from '../components/DesktopOnly';
@@ -77,7 +78,10 @@ function MapPage() {
   }, [isDesktop, navigate]);
 
   const onHoverLevel = useCallback((levelId: string) => setHovered(levelId), []);
-  const onExpandLevel = useCallback((levelId: string) => setExpanded(levelId), []);
+  const onExpandLevel = useCallback((levelId: string) => {
+    setExpanded(levelId);
+    track('level inspected', { level: levelId });
+  }, []);
   const onCloseExpanded = useCallback(() => setExpanded(null), []);
 
   // While the inspector is open it wins, so sweeping the pointer across other

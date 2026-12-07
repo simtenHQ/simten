@@ -1,5 +1,6 @@
 import { bit, circuit } from '@simten/core';
 import { And, DFlipFlop, Or, Xor } from '@simten/core/std';
+import { ctaClick } from '@simten/shared/analytics';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { CircuitCard } from '@/components/CircuitCard';
@@ -493,6 +494,7 @@ function MobileHeroActions() {
       <Link
         to="/docs/$"
         params={{ _splat: '' }}
+        onClick={ctaClick('docs', 'home-mobile')}
         className="mt-4 flex w-fit items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
       >
         Learn more →
@@ -1043,6 +1045,7 @@ function SnakeCard() {
         <Link
           to="/circuit"
           search={{ example: 'snake' }}
+          onClick={ctaClick('editor', 'home-snake')}
           className="shrink-0 px-3 py-1.5 rounded border border-border text-[11px] text-foreground/80 hover:border-foreground/30 hover:text-foreground transition-colors"
         >
           Try in the editor →

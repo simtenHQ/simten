@@ -1,3 +1,4 @@
+import { ctaClick } from '@simten/shared/analytics';
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -53,7 +54,11 @@ export function SiteNavLinks() {
       <nav className="hidden items-center gap-6 text-[15px] text-foreground/70 sm:mr-3 sm:flex">
         {/* Own subdomain, so a plain anchor rather than a router Link. Same tab:
             it is the same product, not somewhere you send people away to. */}
-        <a href="https://play.simten.dev" className="transition-colors hover:text-foreground">
+        <a
+          href="https://play.simten.dev"
+          onClick={ctaClick('game', 'nav')}
+          className="transition-colors hover:text-foreground"
+        >
           Play
         </a>
         <Link to="/blog" className="transition-colors hover:text-foreground">
@@ -69,6 +74,7 @@ export function SiteNavLinks() {
           href="https://github.com/simtenHQ/simten"
           target="_blank"
           rel="noopener noreferrer"
+          onClick={ctaClick('github', 'nav')}
           aria-label="GitHub"
           className="transition-colors hover:text-foreground"
         >
@@ -102,7 +108,14 @@ export function SiteNavLinks() {
               className="fixed inset-x-0 bottom-0 top-14 z-40 bg-background/60 backdrop-blur-sm"
             />
             <nav className="fixed inset-x-0 top-14 z-50 flex flex-col gap-1 border-b border-border bg-background px-4 pb-4 pt-2">
-              <a href="https://play.simten.dev" onClick={close} className={mobileItem}>
+              <a
+                href="https://play.simten.dev"
+                onClick={() => {
+                  ctaClick('game', 'mobile-nav')();
+                  close();
+                }}
+                className={mobileItem}
+              >
                 Play
               </a>
               <Link to="/blog" onClick={close} className={mobileItem}>

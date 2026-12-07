@@ -16,7 +16,7 @@ export const Route = createFileRoute('/privacy')({
       {
         name: 'description',
         content:
-          "What Simten collects, what it doesn't, and why. Plain language; no third-party analytics or accounts.",
+          "What Simten collects, what it doesn't, and why, in plain language: cookieless analytics, no accounts, no cookies.",
       },
     ],
   }),
@@ -27,85 +27,155 @@ function PrivacyPage() {
     <article className="mx-auto max-w-3xl px-4 py-16 text-foreground">
       <header className="mb-10">
         <h1 className="text-3xl font-semibold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Effective: 2026-10-27</p>
+        <p className="mt-2 text-sm text-muted-foreground">Effective: 2026-12-18</p>
       </header>
 
       <Prose>
         <H2>TL;DR</H2>
         <p>
-          Simten is a developer tool. We don&apos;t have accounts, don&apos;t collect your email,
-          don&apos;t run third-party analytics, and don&apos;t sell anything. The only personal data
-          that touches our servers is what every web service necessarily sees (your IP address, in
-          Cloudflare&apos;s access logs) and circuit source you explicitly choose to share via the
-          &ldquo;Share&rdquo; button. Everything else stays on your machine.
+          Simten is a developer tool. There are no accounts, no cookies and no advertising, and we
+          don&apos;t sell anything. We count how people use the site and the game, to see where they
+          get stuck, with analytics that store nothing on your device and never see your circuits.
+          Circuit source reaches our storage only when you press Share or Fork. Your work otherwise
+          stays in your browser.
         </p>
-        <p>This document explains the details so you don&apos;t have to take that on faith.</p>
+        <p>The details are below so you don&apos;t have to take that on faith.</p>
 
         <H2>What we collect</H2>
         <p>
           <strong>Cloudflare access logs (IP address, user agent, URL).</strong> Standard web-server
-          logs. Retained by Cloudflare per their default retention; we don&apos;t export, aggregate,
-          or sell them. We use them only to debug outages and abuse.
+          logs, kept by Cloudflare for its default retention. We don&apos;t export, aggregate or
+          sell them, and use them only to debug outages and abuse.
         </p>
         <p>
-          <strong>Cloudflare Analytics Engine, share events only.</strong> When you create or load a
-          shared circuit, we increment two counters in Cloudflare&apos;s first-party analytics
-          product: <code>share_create</code> (with the hash and source byte length) and{' '}
-          <code>share_read</code> (with the hash). No IP, no user agent, no personal data is logged
-          here; we use it to size capacity and spot abuse patterns. There is no tracker on any page,
-          no Google Analytics, no PostHog, no Sentry, no Plausible. We considered them and chose not
-          to ship them.
+          <strong>Cloudflare Web Analytics (page views).</strong> Cloudflare&apos;s privacy-first
+          page counter: which pages are visited, from which referring site and country. It sets no
+          cookies and doesn&apos;t identify you.
         </p>
         <p>
-          <strong>Shared circuit source (Cloudflare KV).</strong> If you press the
-          &ldquo;Share&rdquo; button in the editor, the circuit source code is stored verbatim in
-          Cloudflare KV under a content hash, so anyone with the link can load it, on simten.dev or
-          embedded in another site through embed.simten.dev. Source ≤ 100 KB. Links don&apos;t
-          expire, so an embedded circuit keeps working. Sharing is rate-limited (30 shares per IP
-          per 60 seconds, and a site-wide daily cap).
+          <strong>Product analytics (PostHog, EU Cloud).</strong> On simten.dev and play.simten.dev
+          we record a fixed list of events, so we can see where people stop:
+        </p>
+        <ul>
+          <li>page views</li>
+          <li>
+            in the game: a level opened (with how many levels you&apos;ve solved), its first working
+            circuit, a submission (passed or failed, the grader&apos;s reason, such as a wrong
+            output, which attempt it was and the time on the level), a level passed (attempts, time
+            taken, gate count), a level reset, the spec shown or hidden, the page tour started and
+            finished or closed early (at which card), a level&apos;s circuit opened from the map
+          </li>
+          <li>
+            on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
+            the main links clicked (Play, GitHub, and the homepage&apos;s links into the editor and
+            docs)
+          </li>
+          <li>
+            on both: a part opened to see inside it, with how deep and whether it was a
+            standard-library part. The part&apos;s name is sent only when it&apos;s a
+            standard-library part, such as <code>HalfAdder</code>; a part you defined yourself is
+            sent as <code>custom</code>.
+          </li>
+          <li>crashes in Simten&apos;s own code, with the error message and stack trace</li>
+        </ul>
+        <p>
+          Each event also carries the app it came from, your country (from Cloudflare, without your
+          IP), and what PostHog&apos;s library records about the page by default: browser, operating
+          system, screen and window size, language and timezone. Events never include circuit
+          source, part or wire names, or a share link&apos;s hash: URLs are cleaned in your browser
+          before anything is sent, keeping only the page path and <code>utm_</code> campaign tags.
+        </p>
+        <p>
+          This analytics is cookieless. Nothing is stored on your device, and PostHog doesn&apos;t
+          build a profile of you. To count unique visitors it hashes your IP address and browser
+          with a salt that changes every day, then discards the IP, so a visit can&apos;t be linked
+          to you or to your visits on other days. Events travel through simten.dev&apos;s own
+          servers to PostHog&apos;s EU Cloud in Frankfurt. If your browser sends Do Not Track or
+          Global Privacy Control, nothing is sent at all.
+        </p>
+        <p>
+          <strong>Cloudflare Analytics Engine, share counts.</strong> When a circuit is shared or a
+          share is opened, we count it (<code>share_create</code> with the hash and source size,{' '}
+          <code>share_read</code> with the hash), to size capacity and spot abuse. No IP or user
+          agent is logged with it.
+        </p>
+        <p>
+          <strong>Shared circuit source (Cloudflare KV).</strong> Pressing Share in the editor, or
+          Fork on a circuit, stores its source code under a hash of that code, so anyone with the
+          link can open it on simten.dev or in an embed through embed.simten.dev. Source is at most
+          100 KB. Links don&apos;t expire, so an embedded circuit keeps working. Sharing is
+          rate-limited (30 shares per IP per 60 seconds, and a site-wide daily cap).
         </p>
 
         <H2>What we don&apos;t collect</H2>
         <ul>
-          <li>No accounts, logins, emails, OAuth, or user records.</li>
+          <li>No accounts, logins, emails, OAuth or user records.</li>
           <li>No cookies.</li>
+          <li>No advertising, tracking pixels, session replay or tracking across other sites.</li>
           <li>
-            No third-party analytics, tracking pixels, advertising scripts, or session replay.
+            No telemetry from the MCP server (<code>@simten/mcp</code>). It runs entirely on your
+            machine and doesn&apos;t phone home.
           </li>
           <li>
-            No telemetry from the MCP server (<code>@simten/mcp</code>); it runs entirely on your
-            machine and does not phone home.
-          </li>
-          <li>
-            No telemetry from the React components (<code>@simten/react</code>); they do not call
-            back to simten.dev when loaded on third-party sites.
+            No telemetry from the React components (<code>@simten/react</code>). They don&apos;t
+            call back to simten.dev when used on other sites, and the embed page sends no analytics.
           </li>
           <li>
             No telemetry from the FPGA pipeline (<code>apps/synth</code>, <code>apps/verifier</code>
-            ) beyond Cloudflare&apos;s standard logs; circuit source and Verilog passed through
-            these services are processed and returned, not persisted.
+            ) beyond Cloudflare&apos;s standard logs. Circuit source and Verilog sent to these
+            services are processed and returned, not kept.
           </li>
         </ul>
 
         <H2>What&apos;s stored on your device</H2>
         <p>
-          Browser <code>localStorage</code> only:
+          Browser <code>localStorage</code> only, to keep your work and settings between visits.
+          None of it leaves your device unless you share a circuit, and you can clear it in your
+          browser&apos;s site settings.
         </p>
+        <p>On simten.dev:</p>
         <ul>
           <li>
-            <code>theme</code>: light/dark preference.
+            <code>theme</code>: light or dark.
           </li>
           <li>
-            <code>simten:mcp-connection</code>: the connection token + port for reconnecting to your
-            local MCP server. Local-only; never leaves your machine.
+            <code>simten:mcp-connection</code>: the token and port for reconnecting to your local
+            MCP server.
           </li>
           <li>
             <code>simten:mcp-client</code>: which AI client you picked in the MCP install
             instructions.
           </li>
           <li>
-            <code>simten:seen-run-pulse</code>: that you have pressed Run in the editor, so its
-            first-run hint stops pulsing.
+            <code>simten:seen-run-pulse</code>: that you&apos;ve pressed Run in the editor, so its
+            first-run hint stops.
+          </li>
+        </ul>
+        <p>On play.simten.dev:</p>
+        <ul>
+          <li>
+            <code>simten:game:progress</code>: the levels you&apos;ve solved.
+          </li>
+          <li>
+            <code>simten:game:drafts</code>: your code for each level.
+          </li>
+          <li>
+            <code>simten:game:layouts</code>: where you dragged parts on each level&apos;s canvas.
+          </li>
+          <li>
+            <code>simten:game:onboarded</code>, <code>simten:game:intro-seen</code>,{' '}
+            <code>simten:game:level-intros-seen</code>: that you&apos;ve seen the tour and intros,
+            so they don&apos;t show again.
+          </li>
+        </ul>
+        <p>
+          On both, only if you visit a page with <code>?analytics=internal</code> (we do, to leave
+          our own visits out of the numbers):
+        </p>
+        <ul>
+          <li>
+            <code>simten:analytics:internal</code>: that this browser is ours.{' '}
+            <code>?analytics=external</code> removes it.
           </li>
         </ul>
         <p>No cookies of any kind.</p>
@@ -120,74 +190,71 @@ function PrivacyPage() {
             .
           </li>
           <li>
+            <strong>PostHog</strong>: receives the analytics events above, through our servers, and
+            hashes and discards the IP as described. See{' '}
+            <ExternalLink href="https://posthog.com/privacy">
+              PostHog&apos;s privacy policy
+            </ExternalLink>
+            .
+          </li>
+          <li>
             <strong>
               jsDelivr (<code>cdn.jsdelivr.net</code>)
-            </strong>{' '}
-            loads the TypeScript compiler from jsDelivr for in-browser type checking. Loaded only
-            when you open the editor. See{' '}
+            </strong>
+            : the editor loads the TypeScript compiler from jsDelivr for type checking in the
+            browser, only when you open the editor. See{' '}
             <ExternalLink href="https://www.jsdelivr.com/privacy-policy-jsdelivr-net">
               jsDelivr&apos;s privacy policy
             </ExternalLink>
             .
           </li>
           <li>
-            <strong>esm.sh</strong>: the in-browser sandbox loads any npm packages your circuit
-            imports from esm.sh. Loaded only if your circuit has <code>import</code> statements. See{' '}
+            <strong>esm.sh</strong>: the sandbox loads any npm packages your circuit imports from
+            esm.sh, only if your circuit has <code>import</code> statements. See{' '}
             <ExternalLink href="https://esm.sh">esm.sh</ExternalLink>.
           </li>
         </ul>
         <p>
-          We don&apos;t load Google Fonts, Google Analytics, or any other Google service. Fonts are
+          We don&apos;t load Google Fonts, Google Analytics or any other Google service. Fonts are
           self-hosted.
         </p>
 
         <H2>LLM data flow</H2>
         <p>
-          The chat panel in the editor is a passive view over a connection to your{' '}
-          <strong>local Claude Code</strong> (or other MCP client) instance. Your messages and
-          circuit code go from the panel to your local MCP client, which decides what to send to its
-          configured LLM provider (Anthropic, OpenRouter, etc.) under credentials <em>you</em>{' '}
-          control. Simten has no servers in this loop, no shared API key, and no access to that
-          traffic.
+          The chat panel in the editor is a view over a connection to your{' '}
+          <strong>local Claude Code</strong> (or other MCP client). Your messages and circuit code
+          go from the panel to your local MCP client, which decides what to send to its configured
+          LLM provider (Anthropic, OpenRouter and so on) under credentials <em>you</em> control.
+          Simten has no servers in this loop, no shared API key and no access to that traffic.
         </p>
 
         <H2>Data retention</H2>
         <ul>
+          <li>Cloudflare access logs: Cloudflare&apos;s defaults (days, not months).</li>
           <li>
-            Cloudflare access logs: per Cloudflare&apos;s defaults (typically days, not months).
+            Cloudflare Web Analytics and Analytics Engine counts: kept by Cloudflare. They contain
+            no personal data.
           </li>
           <li>
-            Cloudflare Analytics Engine share counters: indefinite, but contain no personal data.
+            PostHog analytics events: kept for our PostHog plan&apos;s retention period, then
+            deleted. They contain no personal identifiers.
           </li>
-          <li>
-            Shared circuits in KV: kept until deleted. Email{' '}
-            <a
-              href="mailto:privacy@simten.dev"
-              className="text-foreground underline underline-offset-2 hover:text-foreground/80"
-            >
-              privacy@simten.dev
-            </a>{' '}
-            to request deletion of a specific hash.
-          </li>
+          <li>Shared circuits in KV: kept until deleted (see below).</li>
         </ul>
 
         <H2>Your rights (GDPR / CCPA)</H2>
         <p>
-          Because we collect no personal identifiers tied to you, most data-subject requests
-          don&apos;t apply meaningfully. The exception is shared circuits: if you shared a circuit
-          and want it deleted, email{' '}
-          <a
-            href="mailto:privacy@simten.dev"
-            className="text-foreground underline underline-offset-2 hover:text-foreground/80"
-          >
-            privacy@simten.dev
-          </a>{' '}
-          with the hash (the part after <code>/circuit/s/</code> in the URL) and we&apos;ll delete
-          the KV entry.
+          Analytics events aren&apos;t linked to you, so there&apos;s nothing in them we could find,
+          export or delete for you specifically.
         </p>
         <p>
-          If you believe we&apos;re holding data about you that we haven&apos;t disclosed here,
-          email us and we&apos;ll investigate.
+          To delete a shared circuit, email <Mail /> with its link. Shares aren&apos;t tied to
+          anyone, so we can&apos;t confirm who made one. We always remove shares that contain
+          personal data or abusive content, and consider other requests case by case.
+        </p>
+        <p>
+          If you think we hold data about you that this page doesn&apos;t describe, email us and
+          we&apos;ll look into it.
         </p>
 
         <H2>Children</H2>
@@ -199,27 +266,33 @@ function PrivacyPage() {
         <H2>Changes</H2>
         <p>
           We&apos;ll update the &ldquo;Effective&rdquo; date at the top when this changes. Material
-          changes to data practices will also be noted in the repository changelog.
+          changes to data practices are also noted in the repository changelog.
         </p>
 
         <H2>Contact</H2>
         <p>
-          <a
-            href="mailto:privacy@simten.dev"
-            className="text-foreground underline underline-offset-2 hover:text-foreground/80"
-          >
-            privacy@simten.dev
-          </a>
+          <Mail />
         </p>
         <p className="text-sm text-muted-foreground">
-          For source of truth: this content lives at{' '}
+          This page mirrors{' '}
           <ExternalLink href="https://github.com/simtenHQ/simten/blob/main/PRIVACY.md">
             PRIVACY.md
           </ExternalLink>{' '}
-          in the simten repository.
+          in the simten repository, its source of truth.
         </p>
       </Prose>
     </article>
+  );
+}
+
+function Mail() {
+  return (
+    <a
+      href="mailto:privacy@simten.dev"
+      className="text-foreground underline underline-offset-2 hover:text-foreground/80"
+    >
+      privacy@simten.dev
+    </a>
   );
 }
 

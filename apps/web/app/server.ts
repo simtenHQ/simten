@@ -5,6 +5,7 @@
  * then falls through to TanStack Start's SSR handler for everything else.
  */
 
+import { posthogProxy } from '@simten/shared/analytics/proxy';
 import handler from '@tanstack/react-start/server-entry';
 import { isDevServer } from '../src/api/deploy-mode';
 import { siteHeaders, withHeaders } from '../src/api/headers';
@@ -26,6 +27,10 @@ export default {
 };
 
 async function route(request: Request, env: ApiEnv): Promise<Response> {
+  // Analytics, through this origin (`posthogProxy`).
+  const analytics = await posthogProxy(request);
+  if (analytics) return analytics;
+
   const url = new URL(request.url);
 
   // Handle /api/* routes with our custom handlers

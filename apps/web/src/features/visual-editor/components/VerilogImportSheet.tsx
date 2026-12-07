@@ -20,6 +20,7 @@
 
 'use client';
 
+import { track } from '@simten/shared/analytics';
 import { Button } from '@simten/shared/primitives/button';
 import {
   Sheet,
@@ -321,6 +322,7 @@ export function VerilogImportSheet({ onImport }: { onImport: (source: string) =>
         return;
       }
       onImport(data.source);
+      track('verilog imported', { files: Math.max(1, sources.length) });
       setVerilog('');
       setFiles([]);
       setTree(null);
