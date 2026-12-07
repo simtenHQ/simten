@@ -14,7 +14,12 @@
  * Everything else here is how it looks.
  */
 
-import type { CircuitDefinitions, CircuitIR, PeripheralValue } from '@simten/core/internal';
+import {
+  type CircuitDefinitions,
+  type CircuitIR,
+  getStdLibrary,
+  type PeripheralValue,
+} from '@simten/core/internal';
 import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
 import { useByValue } from '../lib/useByValue';
 import type { NodeData } from '../nodes';
@@ -77,6 +82,35 @@ export interface CircuitCanvasProps {
    * is declared. The canvas lights what feeds the part either way.
    */
   onPartClick?: (label: string) => void;
+  /**
+   * Called when a part's insides open in the drill-down, so a page can see
+   * which parts people look inside. The canvas reports nothing itself.
+   */
+  onPartOpen?: (part: OpenedPart) => void;
+}
+
+/** A part whose insides were opened in the drill-down. */
+export interface OpenedPart {
+  /** Its component, such as `HalfAdder`. */
+  component: string;
+  /** How deep: 1 for a part on the canvas, 2 for a part inside that, and so on. */
+  depth: number;
+  /** Whether Simten's standard library has a component of this name, rather than only the page's circuit. */
+  library: boolean;
+  /** Whether this is the gate-level build of a primitive, opened from the primitive. */
+  reference: boolean;
+}
+
+const inLibrary = (component: string) =>
+  getStdLibrary().definitions.resolveCircuit(component) !== undefined;
+
+function opened(frame: InspectorFrame, depth: number): OpenedPart {
+  return {
+    component: frame.componentName,
+    depth,
+    library: inLibrary(frame.componentName),
+    reference: frame.reference !== undefined,
+  };
 }
 
 /**
@@ -106,6 +140,7 @@ export function CircuitCanvas({
   autoLayout,
   onLoadMemory,
   onPartClick,
+  onPartOpen,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
   const { circuit, definitions } = state;
@@ -147,11 +182,19 @@ export function CircuitCanvas({
   const open = useCallback(
     (node: NodeData) => {
       const frame = drawnDefinitions && resolveDrillTarget(node, drawnDefinitions);
-      if (frame) setStack([frame]);
+      if (!frame) return;
+      setStack([frame]);
+      onPartOpen?.(opened(frame, 1));
     },
-    [drawnDefinitions],
+    [drawnDefinitions, onPartOpen],
   );
-  const push = useCallback((frame: InspectorFrame) => setStack((s) => [...s, frame]), []);
+  const push = useCallback(
+    (frame: InspectorFrame) => {
+      setStack((s) => [...s, frame]);
+      onPartOpen?.(opened(frame, stack.length + 1));
+    },
+    [onPartOpen, stack.length],
+  );
   const partClicked = useCallback(
     (node: NodeData) => onPartClick?.(node.label ?? node.nodeId),
     [onPartClick],

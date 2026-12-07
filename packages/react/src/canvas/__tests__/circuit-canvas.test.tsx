@@ -8,7 +8,7 @@
  */
 
 import { bit, bus, circuit } from '@simten/core';
-import { And, DualPortRAM, RV32I_InstrMem, Screen } from '@simten/core/std';
+import { And, DualPortRAM, Mux, RV32I_InstrMem, Screen } from '@simten/core/std';
 import type { SandboxClient } from '@simten/sandbox';
 import { inProcessSandbox } from '@simten/sandbox/host';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -30,6 +30,19 @@ const Chain = circuit('Chain', {
     inputs.b.to(g1.b, g2.b),
     g1.out.to(g2.a),
     g2.out.to(outputs.y),
+  ],
+});
+
+/** A one-bit multiplexer, a primitive with a gate-level build to open. */
+const Choose = circuit('Choose', {
+  inputs: { a: bit, b: bit, s: bit },
+  outputs: { y: bit },
+  nodes: { m: Mux() },
+  connect: ({ inputs, outputs, nodes: { m } }) => [
+    inputs.a.to(m.in0),
+    inputs.b.to(m.in1),
+    inputs.s.to(m.sel),
+    m.out.to(outputs.y),
   ],
 });
 
@@ -287,5 +300,30 @@ describe('CircuitCanvas tracing', () => {
     if (!pane) throw new Error('no pane');
     fireEvent.click(pane);
     await waitFor(() => expect(g2.faded()).toBe(false));
+  });
+
+  it('reports each part opened, how deep, and whether it is from the library', async () => {
+    const onPartOpen = vi.fn();
+    function Demo() {
+      return (
+        <CircuitCanvas simulation={useSimulation(Choose)} onPartOpen={onPartOpen} height={300} />
+      );
+    }
+    inSandbox(<Demo />);
+    fireEvent.doubleClick(await nodeShowing('Choose'));
+    expect(onPartOpen).toHaveBeenLastCalledWith({
+      component: 'Choose',
+      depth: 1,
+      library: false,
+      reference: false,
+    });
+
+    // A Mux, from the standard library, opens to the gates it's made of.
+    fireEvent.doubleClick((await part('m')).node);
+    await waitFor(() =>
+      expect(onPartOpen).toHaveBeenLastCalledWith(
+        expect.objectContaining({ component: 'Mux', depth: 2, library: true, reference: true }),
+      ),
+    );
   });
 });
