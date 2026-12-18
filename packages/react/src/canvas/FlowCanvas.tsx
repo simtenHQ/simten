@@ -240,7 +240,7 @@ interface Drawing extends Projection {
 const NOTHING: Drawing = {
   nodes: [],
   edges: [],
-  shape: { name: null, pins: new Map() },
+  shape: { name: null, pins: new Map(), wires: '' },
   placed: new Set(),
   keys: new Map(),
   rails: new Map(),
@@ -274,12 +274,16 @@ function railOf(node: DrawnNode): 'first' | 'last' | undefined {
   return undefined;
 }
 
-function shapeOf(name: string, nodes: Projection['nodes']): Shape {
+function shapeOf(name: string, { nodes, edges }: Projection): Shape {
   return {
     name,
     pins: new Map(
       nodes.map((n) => [n.id, `${n.data.inputNames.join('|')}>${n.data.outputNames.join('|')}`]),
     ),
+    wires: edges
+      .map((e) => `${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}`)
+      .sort()
+      .join(','),
   };
 }
 
@@ -365,12 +369,17 @@ export const FlowCanvas = memo(function FlowCanvas({
   actions = NO_ACTIONS,
   sideParts = NO_SIDE_PARTS,
   layout,
-  placements,
-  onPlacementsChange,
+  placements: given,
+  onPlacementsChange: onGiven,
   focus,
   autoLayout = false,
   ...view
 }: FlowCanvasProps) {
+  // A page that doesn't keep placements itself gets them kept here, for as
+  // long as the canvas is up, so a dragged part stays put through edits.
+  const [own, setOwn] = useState<Placements>({});
+  const placements = given ?? own;
+  const onPlacementsChange = onGiven ?? setOwn;
   const focusLabels = useMemo(
     () => (focus === undefined ? null : new Set(typeof focus === 'string' ? [focus] : focus)),
     [focus],
@@ -378,7 +387,7 @@ export const FlowCanvas = memo(function FlowCanvas({
   const drawing = useMemo((): Drawing => {
     if (!circuit || !definitions) return NOTHING;
     const cleaned = cleanCircuitLabels(circuit);
-    const placed = placements ? positionsFromLayout(cleaned, placements) : {};
+    const placed = positionsFromLayout(cleaned, placements);
     const positions = {
       ...(layout ? positionsFromLayout(cleaned, layout) : computeDagreLayout(cleaned)),
       ...placed,
@@ -387,7 +396,7 @@ export const FlowCanvas = memo(function FlowCanvas({
     const drawn = focusLabels ? dimOutOfFocus(projected, focusLabels) : projected;
     return {
       ...drawn,
-      shape: shapeOf(cleaned.name, drawn.nodes),
+      shape: shapeOf(cleaned.name, drawn),
       placed: new Set(Object.keys(placed)),
       keys: new Map(cleaned.nodes.map((n) => [n.id, n.label || n.id])),
       rails: new Map(
@@ -417,6 +426,8 @@ export const FlowCanvas = memo(function FlowCanvas({
     const change = classifyChange(shown.drawing.shape, drawing.shape, relayout);
     const generation = shown.generation + (change.kind === 'replaced' ? 1 : 0);
     setShown({ drawing, change, generation, placements });
+    // A different circuit starts without the last one's drags.
+    if (change.kind === 'replaced' && !given && Object.keys(own).length > 0) setOwn({});
   }
 
   const place = useCallback(
@@ -426,11 +437,7 @@ export const FlowCanvas = memo(function FlowCanvas({
         const key = keys.get(n.id);
         return key ? [[key, n.position] as const] : [];
       });
-      const next = updatePlacements(
-        placements ?? {},
-        new Set(keys.values()),
-        Object.fromEntries(at),
-      );
+      const next = updatePlacements(placements, new Set(keys.values()), Object.fromEntries(at));
       reported.current = next;
       onPlacementsChange?.(next);
     },
@@ -459,7 +466,7 @@ export const FlowCanvas = memo(function FlowCanvas({
           change={shown.change}
           focusLabels={focusLabels}
           empty={!circuit}
-          onPlace={onPlacementsChange && place}
+          onPlace={place}
           onResetLayout={shown.drawing.placed.size > 0 ? resetLayout : undefined}
         />
       </ReactFlowProvider>
