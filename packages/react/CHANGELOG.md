@@ -1,5 +1,37 @@
 # @simten/ui
 
+## 0.19.0
+
+### Minor Changes
+
+- 8046abb: Lay circuits out with ELK. Inputs run down the left and outputs down the right, each in the order they were declared, and every wire is routed at right angles in a track of its own. The layout runs on the parts as drawn, so wires end exactly on their pins. ELK loads on first use, while the sandbox compiles, and a canvas appears once it is laid out rather than moving after. A part someone drags takes its wires back to stepped paths, and Fit view now frames the wires as well as the parts.
+
+  `elkjs` is a new dependency. A canvas given a fixed `layout` never loads it.
+
+- f84131f: `CircuitCanvas` takes `placements` and `onPlacementsChange`, so parts people drag stay where they were put. Placements are positions by node label (or id), like `layout`, and win over the layout engine even under `autoLayout`, so an edit still lays out every part nobody moved. The canvas reports them when a drag ends and shows a "Reset layout" button while any part is placed. Storing them is up to the page.
+
+  `useSimulation` keeps input values across a recompile: switches and inputs that the new circuit still has, at the same width, stay where they were instead of going back to `initialInputs`.
+
+- aa2b917: React Flow's stylesheet now comes from `@simten/react/styles.css` in its own cascade layer under the utilities, instead of being imported from JavaScript. Apps that build the canvas with their own Tailwind should add it themselves:
+
+  ```css
+  @layer theme, base, xyflow, components, utilities;
+  @import "tailwindcss";
+  @import "@xyflow/react/dist/style.css" layer(xyflow);
+  ```
+
+  The stylesheet's scoped resets moved into the base layer, so they no longer override border and padding utilities in an embed. Pins keep their small dot and are coloured by their value.
+
+  Switches and lamps drop their ON/OFF caption, since the toggle and lamp already show it. A part that opens is titled by its component with its name under it, and has an open button that shows on hover, on selection and always on touch screens. Double-clicking still opens it. Circuits are framed a little tighter.
+
+- fda33a8: Trace signals on the canvas. Hovering a wire lights every wire driven from the same pin and shows its value, a bus in hex and decimal. Clicking a part lights everything that feeds it, back to the inputs, and fades the rest; clicking the empty canvas or pressing Escape clears it.
+
+  `CircuitCanvas` takes an `onPartClick` callback, called with the clicked part's label, so a page can point at where the part is declared. The game uses it to select the part's line in the editor.
+
+- ff3d48f: Draw the eight simple gates (And, Or, Not, Nand, Nor, Xor, Xnor, Buffer) as their schematic shapes, with the gate's name inside, so NAND or NOT is told apart by name rather than by a bubble. Gate pins sit just outside the shape like a boxed part's, and their names use the same size and colour.
+
+  After layout, a part fed by a single wire is nudged up or down so that wire runs level, so chains like NAND to NOT to a lamp line up end to end. Every wire into a part turns at its own point, so two of them never share a vertical run and look joined, and wires within a few pixels of level draw level instead of with a small jog.
+
 ## 0.18.0
 
 ### Minor Changes
