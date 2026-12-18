@@ -1,16 +1,21 @@
 /**
- * What the canvas keeps when the circuit changes: everything on an edit,
- * nothing on a different circuit, and a fresh layout when nodes were only
- * added or only removed.
+ * What the canvas keeps when the circuit changes: nothing on a different
+ * circuit, a fresh layout around any placed parts when a part, pin or wire
+ * changed, and everything when nothing structural did.
  */
 
 import { describe, expect, it } from 'vitest';
 import { classifyChange, type Shape } from '../classify-change';
 
 /** A shape named `name`, with nodes by id and their pins (`a|b>out`). */
-const shape = (name: string | null, pins: Record<string, string> = {}): Shape => ({
+const shape = (
+  name: string | null,
+  pins: Record<string, string> = {},
+  wires = 'a.out>g.a,b.out>g.b,g.out>y.in',
+): Shape => ({
   name,
   pins: new Map(Object.entries(pins)),
+  wires,
 });
 
 const gates = { a: '>out', b: '>out', g: 'a|b>out', y: 'in>' };
@@ -32,12 +37,27 @@ describe('classifyChange', () => {
     expect(classifyChange(small, shape('Top', gates)).kind).toBe('replaced');
   });
 
-  it('keeps positions through a rename', () => {
-    const renamed = shape('Top', { a: '>out', b: '>out', g: 'a|b>out', z: 'in>' });
-    expect(classifyChange(shape('Top', gates), renamed)).toEqual({
+  it('keeps positions when nothing structural changed', () => {
+    expect(classifyChange(shape('Top', gates), shape('Top', gates))).toEqual({
       kind: 'edited',
       relayout: false,
       handlesChanged: [],
+    });
+  });
+
+  it('lays out again when a wire is added to the same parts', () => {
+    const wired = shape('Top', gates, 'a.out>g.a');
+    expect(classifyChange(wired, shape('Top', gates))).toMatchObject({
+      kind: 'edited',
+      relayout: true,
+    });
+  });
+
+  it('treats a rename as an edit, laid out again', () => {
+    const renamed = shape('Top', { a: '>out', b: '>out', g: 'a|b>out', z: 'in>' });
+    expect(classifyChange(shape('Top', gates), renamed)).toMatchObject({
+      kind: 'edited',
+      relayout: true,
     });
   });
 
