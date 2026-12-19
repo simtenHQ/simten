@@ -1,0 +1,97 @@
+/** The translator's shared types: values, bindings, the spec it takes and what it returns. */
+
+import type { BehaviorFn } from '../../../circuit/behavior.js';
+import { type FuncDef, T } from '../wasm.js';
+
+export class Untranslatable extends Error {}
+/** A memory write that can't be shown to fit the memory's width: store that memory at 8 bytes a word instead. */
+export class NarrowFail extends Untranslatable {}
+
+export interface MemorySpec {
+  name: string;
+  depth: number;
+  /** Data width in bits. */
+  width: number;
+  /** Bytes per word: 1, 2 or 4 store the word at its width; 8 stores any JS number. */
+  bytes: 1 | 2 | 4 | 8;
+}
+
+export const no = (why: string): never => {
+  throw new Untranslatable(why);
+};
+
+export type Kind = 'f64' | 'i32' | 'u32' | 'bool';
+export type JsConst = number | boolean | string | undefined;
+/**
+ * `w`, when known: the value is a non-negative integer below 2^w.
+ * `u`: an f64 whose NaN stands for undefined (an unset argument, a read past
+ * the end), which `??`, `typeof` and equality have to tell apart from a number.
+ */
+export type Val =
+  | { c: true; v: JsConst }
+  | { c: false; k: Kind; code: number[]; w?: number; u?: boolean };
+
+export type Binding =
+  | { t: 'const'; v: JsConst }
+  | { t: 'local'; idx: number; k: Kind; decl?: number; w?: number; u?: boolean }
+  | ({ t: 'memory'; local: number; name: string } & MemorySpec)
+  | { t: 'agg'; value: Agg }
+  | { t: 'val'; v: Val };
+
+/** A constant-shaped array or object whose leaves are values; `select` is one picked at runtime. */
+export type Agg =
+  | { agg: 'array'; items: Elem[] }
+  | { agg: 'object'; fields: Map<string, Elem> }
+  | { agg: 'select'; idx: Val; options: Elem[] };
+export type Elem = Val | Agg;
+export const isAgg = (e: Elem): e is Agg => 'agg' in e;
+
+export interface ParamSource {
+  /** `arg`: an argument that can change while running (a Switch's `value`), passed as an f64. */
+  from: 'input' | 'state' | 'memory' | 'arg';
+  name: string;
+}
+
+export interface TranslateSpec {
+  fn: BehaviorFn;
+  role: 'eval' | 'onTick';
+  inputNames: readonly string[];
+  args: Readonly<Record<string, unknown>>;
+  scalarState: readonly string[];
+  memoryState: readonly MemorySpec[];
+  /** Port widths in bits, so a value read from a port is known to fit them. */
+  inputWidths?: Readonly<Record<string, number>>;
+  /** eval: output port names. */
+  outputNames: readonly string[];
+  /** Translate for inlining: params and locals start at this local index, and a return sets the result locals. */
+  inlineBase?: number;
+  /** Arguments read at run time instead of folded in as constants. */
+  runtimeArgs?: readonly string[];
+  /**
+   * Memory writes mark their 4 KB page dirty: byte `dirtyBase + ((address - memoriesBase) >> 12)`
+   * is set to 1, so a snapshot copies only the pages that changed.
+   */
+  dirtyPages?: { dirtyBase: number; memoriesBase: number };
+}
+
+export interface Translated {
+  /** What to pass for each param, in order. Inputs are i32, scalar state f64, memory a byte address. */
+  params: ParamSource[];
+  /** eval: one i32 (the output's bits) per output. onTick: one f64 per scalar state key. */
+  func: FuncDef;
+  /** With `inlineBase`: the body to wrap in a block, the caller's locals it uses from the base, and where results land. */
+  inline?: { body: number[]; locals: T[]; results: number[] };
+}
+
+export const kindType = (k: Kind): T => (k === 'f64' ? T.f64 : T.i32);
+export const isInt = (k: Kind) => k !== 'f64';
+
+/** Retry marker: a `let` needs a wider kind than its initializer gave it. */
+export class Widen extends Error {
+  constructor(readonly decl: number) {
+    super('widen');
+  }
+}
+
+export type Label = 'if' | 'block' | 'break' | 'continue' | 'loop';
+export type LocalBinding = Extract<Binding, { t: 'local' }>;
