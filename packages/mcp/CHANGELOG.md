@@ -1,5 +1,12 @@
 # @simten/mcp
 
+## 0.11.4
+
+### Patch Changes
+
+- Updated dependencies [3e288e5]
+  - @simten/core@0.27.0
+
 ## 0.11.3
 
 ### Patch Changes
