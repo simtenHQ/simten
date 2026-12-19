@@ -1,5 +1,12 @@
 # @simten/sandbox
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [3e288e5]
+  - @simten/core@0.27.0
+
 ## 0.2.2
 
 ### Patch Changes

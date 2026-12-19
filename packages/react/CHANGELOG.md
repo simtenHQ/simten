@@ -1,5 +1,13 @@
 # @simten/ui
 
+## 0.20.1
+
+### Patch Changes
+
+- Updated dependencies [3e288e5]
+  - @simten/core@0.27.0
+  - @simten/sandbox@0.2.3
+
 ## 0.20.0
 
 ### Minor Changes
