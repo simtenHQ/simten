@@ -11,6 +11,7 @@
 
 import {
   type AssignmentExpression,
+  type BinaryExpression,
   type CallExpression,
   type Expression,
   type ForStatement,
@@ -24,6 +25,7 @@ import {
   type Statement,
   type SwitchStatement,
   type TemplateLiteral,
+  type UnaryExpression,
   type UpdateExpression,
   type VariableDeclaration,
 } from 'acorn';
@@ -85,12 +87,16 @@ const no = (why: string): never => {
 
 type Kind = 'f64' | 'i32' | 'u32' | 'bool';
 type JsConst = number | boolean | string | undefined;
-/** `w`, when known: the value is a non-negative integer below 2^w. */
-type Val = { c: true; v: JsConst } | { c: false; k: Kind; code: number[]; w?: number };
+/**
+ * `w`, when known: the value is a non-negative integer below 2^w.
+ * `u`: an f64 whose NaN stands for undefined (an unset argument, a read past
+ * the end), which `??`, `typeof` and equality have to tell apart from a number.
+ */
+type Val = { c: true; v: JsConst } | { c: false; k: Kind; code: number[]; w?: number; u?: boolean };
 
 type Binding =
   | { t: 'const'; v: JsConst }
-  | { t: 'local'; idx: number; k: Kind; decl?: number; w?: number }
+  | { t: 'local'; idx: number; k: Kind; decl?: number; w?: number; u?: boolean }
   | ({ t: 'memory'; local: number; name: string } & MemorySpec)
   | { t: 'agg'; value: Agg }
   | { t: 'val'; v: Val };
@@ -140,6 +146,44 @@ export interface Translated {
   inline?: { body: number[]; locals: T[]; results: number[] };
 }
 
+/** Math functions whose result depends only on their arguments, folded when those are constant. */
+const PURE_MATH = new Set([
+  'abs',
+  'acos',
+  'acosh',
+  'asin',
+  'asinh',
+  'atan',
+  'atan2',
+  'atanh',
+  'cbrt',
+  'ceil',
+  'clz32',
+  'cos',
+  'cosh',
+  'exp',
+  'expm1',
+  'floor',
+  'fround',
+  'hypot',
+  'imul',
+  'log',
+  'log10',
+  'log1p',
+  'log2',
+  'max',
+  'min',
+  'pow',
+  'round',
+  'sign',
+  'sin',
+  'sinh',
+  'sqrt',
+  'tan',
+  'tanh',
+  'trunc',
+]);
+
 const kindType = (k: Kind): T => (k === 'f64' ? T.f64 : T.i32);
 const isInt = (k: Kind) => k !== 'f64';
 
@@ -177,6 +221,7 @@ export function translate(spec: TranslateSpec): Translated {
 }
 
 type Label = 'if' | 'block' | 'break' | 'continue' | 'loop';
+type LocalBinding = Extract<Binding, { t: 'local' }>;
 
 class FnTranslator {
   private locals: T[] = [];
@@ -299,7 +344,8 @@ class FnTranslator {
       top.set(name, { t: 'local', idx: addParam(T.i32, 'input'), k: 'u32', w });
     } else if (this.spec.runtimeArgs?.includes(key)) {
       const idx = addParam(T.f64, 'arg');
-      top.set(name, { t: 'local', idx, k: 'f64' });
+      // Unset, it arrives as NaN; a default replaces that, so only without one can it be undefined.
+      top.set(name, { t: 'local', idx, k: 'f64', u: !fallback });
       if (fallback) into.prologue.push(...this.runtimeDefault(idx, fallback, top));
     } else {
       top.set(name, { t: 'const', v: this.constArg(key, fallback, top) });
@@ -382,25 +428,31 @@ class FnTranslator {
     for (const d of s.declarations) {
       if (d.id.type !== 'Identifier') return no('destructuring declaration');
       const name = d.id.name;
-      const initElem: Elem = d.init ? this.elem(d.init) : { c: true, v: undefined };
-      if (isAgg(initElem)) {
-        scope.set(name, { t: 'agg', value: this.pin(initElem, out) });
-        continue;
-      }
-      const init: Val = initElem;
-      if (init.c && s.kind === 'const') {
-        scope.set(name, { t: 'const', v: init.v });
-        continue;
-      }
-      const isConst = s.kind === 'const';
-      let k: Kind = init.c ? (typeof init.v === 'boolean' ? 'bool' : 'f64') : init.k;
-      if (!isConst && this.widened.has(d.start)) k = 'f64';
-      const idx = this.local(kindType(k));
-      out.push(...this.as(init, k), Op.local_set, ...uleb(idx));
-      const w = isConst && !init.c ? init.w : undefined;
-      scope.set(name, { t: 'local', idx, k, decl: isConst ? undefined : d.start, w });
+      const init: Elem = d.init ? this.elem(d.init) : { c: true, v: undefined };
+      if (isAgg(init)) scope.set(name, { t: 'agg', value: this.pin(init, out) });
+      else if (init.c && s.kind === 'const') scope.set(name, { t: 'const', v: init.v });
+      else scope.set(name, this.declareLocal(name, init, s.kind === 'const', d.start, out));
     }
     return out;
+  }
+
+  /** A variable held in a local: a `let`, or a `const` known only at run time. */
+  private declareLocal(
+    name: string,
+    init: Val,
+    isConst: boolean,
+    decl: number,
+    out: number[],
+  ): LocalBinding {
+    if (!init.c && init.u && !isConst)
+      return no(`let '${name}' starts from a value that may be undefined`);
+    let k: Kind = init.c ? (typeof init.v === 'boolean' ? 'bool' : 'f64') : init.k;
+    if (!isConst && this.widened.has(decl)) k = 'f64';
+    const idx = this.local(kindType(k));
+    out.push(...this.as(init, k), Op.local_set, ...uleb(idx));
+    // A const keeps what is known about its value; a let may be given anything later.
+    const known = isConst && !init.c ? { w: init.w, u: init.u } : {};
+    return { t: 'local', idx, k, decl: isConst ? undefined : decl, ...known };
   }
 
   private ifStmt(s: IfStatement): number[] {
@@ -608,6 +660,8 @@ class FnTranslator {
   }
 
   private storeLocal(b: Extract<Binding, { t: 'local' }>, value: Val, keep: boolean) {
+    if (b.u) return no('assigns to an argument that may be undefined');
+    if (!value.c && value.u) return no('assigns a value that may be undefined');
     if (!value.c && value.k !== b.k && b.k !== 'f64') {
       if (b.decl === undefined) return no('parameter reassigned with a different kind');
       throw new Widen(b.decl);
@@ -696,15 +750,18 @@ class FnTranslator {
       ...uleb(p),
     ];
     const write = [Op.local_get, ...uleb(val), store, ...memArg(shift, 0), ...mark];
+    // The index first, then the value, as JavaScript evaluates them.
     if (!idx.c && idx.k === 'u32') {
       const a = this.local(T.i32);
       return {
         code: [
+          ...idx.code,
+          Op.local_set,
+          ...uleb(a),
           ...value,
           Op.local_set,
           ...uleb(val),
-          ...idx.code,
-          Op.local_tee,
+          Op.local_get,
           ...uleb(a),
           ...i32Const(mem.depth),
           Op.i32_lt_u,
@@ -719,12 +776,12 @@ class FnTranslator {
     const a = this.local(T.f64);
     return {
       code: [
-        ...value,
-        Op.local_set,
-        ...uleb(val),
         ...this.f64(idx),
         Op.local_set,
         ...uleb(a),
+        ...value,
+        Op.local_set,
+        ...uleb(val),
         Op.local_get,
         ...uleb(a),
         ...f64Const(0),
@@ -867,7 +924,7 @@ class FnTranslator {
         Op.end,
       ];
     };
-    return { c: false, k: 'f64', code: [...code, ...chain(0)] };
+    return { c: false, k: 'f64', u: true, code: [...code, ...chain(0)] };
   }
 
   /** Evaluate an aggregate's runtime leaves once, into locals. */
@@ -916,7 +973,7 @@ class FnTranslator {
         return this.unary(e.operator, this.expr(e.argument));
       case 'BinaryExpression':
         if (e.left.type === 'PrivateIdentifier') return no('private name');
-        return this.binary(e.operator, this.expr(e.left), this.expr(e.right));
+        return this.typeofTest(e) ?? this.binary(e.operator, this.expr(e.left), this.expr(e.right));
       case 'LogicalExpression':
         return this.logical(e.operator, e.left, e.right);
       case 'ConditionalExpression': {
@@ -956,7 +1013,7 @@ class FnTranslator {
       case 'val':
         return b.v;
       default:
-        return { c: false, k: b.k, code: [Op.local_get, ...uleb(b.idx)], w: b.w };
+        return { c: false, k: b.k, code: [Op.local_get, ...uleb(b.idx)], w: b.w, u: b.u };
     }
   }
 
@@ -1018,6 +1075,7 @@ class FnTranslator {
     return {
       c: false,
       k: 'f64',
+      u: true,
       code: [
         ...this.f64(idx),
         Op.local_tee,
@@ -1065,8 +1123,9 @@ class FnTranslator {
     const args = e.arguments.map((a) => (a.type === 'SpreadElement' ? no('spread') : this.expr(a)));
     const name = callee.property.name;
     if (args.every((a) => a.c)) {
+      // Only pure functions fold; Math.random() must not become one number.
+      if (!PURE_MATH.has(name)) return no(`Math.${name}`);
       const f = (Math as unknown as Record<string, (...xs: unknown[]) => number>)[name];
-      if (typeof f !== 'function') return no(`Math.${name}`);
       return { c: true, v: f(...args.map((a) => (a.c ? a.v : 0))) };
     }
     const one = (op: number): Val => {
@@ -1102,6 +1161,27 @@ class FnTranslator {
     }
   }
 
+  /**
+   * `typeof x === 'number'` where x may be undefined: whether it is NaN, which
+   * stands for undefined there. Anything else folds as usual.
+   */
+  private typeofTest(e: BinaryExpression): Val | undefined {
+    if (!['===', '!==', '==', '!='].includes(e.operator)) return undefined;
+    const sides = [e.left, e.right];
+    const t = sides.findIndex((x) => x.type === 'UnaryExpression' && x.operator === 'typeof');
+    const lit = sides[1 - t];
+    if (t < 0 || lit.type !== 'Literal' || typeof lit.value !== 'string') return undefined;
+    const x = this.expr((sides[t] as UnaryExpression).argument);
+    if (x.c || !x.u) return undefined;
+    const negate = e.operator.startsWith('!');
+    if (lit.value !== 'number' && lit.value !== 'undefined') return { c: true, v: negate };
+    const t1 = this.local(T.f64);
+    // x === x: a number. Compared with 'undefined', the reverse.
+    const isNumber = [...x.code, Op.local_tee, ...uleb(t1), Op.local_get, ...uleb(t1), Op.f64_eq];
+    const wantNumber = (lit.value === 'number') !== negate;
+    return { c: false, k: 'bool', code: wantNumber ? isNumber : [...isNumber, Op.i32_eqz] };
+  }
+
   private unary(op: string, a: Val): Val {
     if (a.c) {
       const v = a.v;
@@ -1132,6 +1212,10 @@ class FnTranslator {
       case '!':
         return { c: false, k: 'bool', code: [...this.test(a), Op.i32_eqz] };
       case 'typeof':
+        if (a.u)
+          return no(
+            "typeof of a value that may be undefined, other than compared with 'number' or 'undefined'",
+          );
         return { c: true, v: a.k === 'bool' ? 'boolean' : 'number' };
       default:
         return no(`unary ${op}`);
@@ -1212,8 +1296,14 @@ class FnTranslator {
     const ka = a.c ? constKind(a.v) : a.k;
     const kb = b.c ? constKind(b.v) : b.k;
     if (ka === 'other' || kb === 'other') return no('equality with a string or undefined');
-    // Strict equality between a boolean and a number is false, whatever the values.
-    if (op.length === 3 && (ka === 'bool') !== (kb === 'bool')) return { c: true, v: op === '!==' };
+    if ((!a.c && a.u && !b.c) || (!b.c && b.u && !a.c))
+      return no('compares a value that may be undefined with another value known only at run time');
+    if (op.length === 3 && (ka === 'bool') !== (kb === 'bool')) {
+      // An f64 may hold a boolean (a let given both); only a known number is never === a boolean.
+      if (ka === 'f64' && !a.c) return no('compares a boolean with a value that may be one');
+      if (kb === 'f64' && !b.c) return no('compares a boolean with a value that may be one');
+      return { c: true, v: op === '!==' };
+    }
     return this.compare(op.startsWith('!') ? '!=' : '==', a, b);
   }
 
@@ -1267,7 +1357,19 @@ class FnTranslator {
     const a = this.expr(left);
     if (op === '??') {
       if (a.c) return a.v === undefined ? this.expr(right) : a;
-      return a; // a runtime number is never null or undefined
+      if (!a.u) return a; // a runtime number is never null or undefined
+      // NaN stands for undefined here.
+      const t = this.local(T.f64);
+      const held: Val = { c: false, k: 'f64', code: [Op.local_get, ...uleb(t)] };
+      const isUndefined = [
+        ...a.code,
+        Op.local_tee,
+        ...uleb(t),
+        Op.local_get,
+        ...uleb(t),
+        Op.f64_ne,
+      ];
+      return this.choose(isUndefined, this.expr(right), held);
     }
     if (a.c) {
       const truthy = Boolean(a.v);
@@ -1313,10 +1415,12 @@ class FnTranslator {
         typeof a.v === 'boolean' && typeof b.v === 'boolean' ? 'bool' : this.intConstKind(a.v, b.v);
     const wa = valW(a);
     const wb = valW(b);
+    const mayBeUndefined = (v: Val) => (v.c ? v.v === undefined : v.u === true);
     return {
       c: false,
       k,
       w: wa !== undefined && wb !== undefined ? Math.max(wa, wb) : undefined,
+      u: k === 'f64' && (mayBeUndefined(a) || mayBeUndefined(b)) ? true : undefined,
       code: [...test, Op.if, kindType(k), ...this.as(a, k), Op.else, ...this.as(b, k), Op.end],
     };
   }
@@ -1421,12 +1525,17 @@ class FnTranslator {
 function bitwiseWidth(op: string, a: Val, b: Val): number | undefined {
   const wa = valW(a);
   const wb = valW(b);
+  // The operators work on signed 32-bit values, so a 32-bit operand may come
+  // out negative: only '>>>' gives an unsigned 32-bit result.
+  const below31 = (x: number | undefined) => (x !== undefined && x < 32 ? x : undefined);
+  const na = below31(wa);
+  const nb = below31(wb);
   let w: number | undefined;
-  if (op === '&') w = wa !== undefined && wb !== undefined ? Math.min(wa, wb) : (wa ?? wb);
-  else if ((op === '|' || op === '^') && wa !== undefined && wb !== undefined) w = Math.max(wa, wb);
+  if (op === '&') w = na !== undefined && nb !== undefined ? Math.min(na, nb) : (na ?? nb);
+  else if ((op === '|' || op === '^') && na !== undefined && nb !== undefined) w = Math.max(na, nb);
   else if (op === '>>>') w = b.c && typeof b.v === 'number' ? 32 - (b.v & 31) : 32;
-  else if (op === '>>' && wa !== undefined && wa < 32) w = wa;
-  return w !== undefined && w <= 32 ? w : undefined;
+  else if (op === '>>') w = na;
+  return w;
 }
 
 /** A non-computed property key's name. */

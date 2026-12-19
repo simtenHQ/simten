@@ -31,6 +31,7 @@ import type { NumericCircuit, NumericSequentialState } from '../numeric-types.js
 import type { NumericPortValues } from '../numeric-values.js';
 import {
   maxPropagationIterations,
+  missingBehaviorMessage,
   propagateToTopLevelOutputs,
   toFlatPortValueMap,
   updateNodeState,
@@ -61,6 +62,8 @@ import { BLOCK_VOID, buildModule, type FuncDef, i32Const, memArg, Op, T, uleb } 
 const PAGE = 4096;
 /** A memory bigger than this, in bytes, stays in JavaScript. */
 const MAX_COMPILED_MEMORY = 256 * 1024 * 1024;
+/** All of a circuit's compiled state together, in 64 KB WebAssembly pages: 2 GB. */
+const MAX_PAGES = 32768;
 /** The argument `setNode` writes on a node without state (Switch, Input, Constant). */
 const VALUE_ARG = 'value';
 
@@ -82,6 +85,8 @@ interface MemorySlot {
   /** Byte address in WebAssembly memory. */
   addr: number;
   depth: number;
+  /** Data width in bits. */
+  width: number;
   bytes: MemorySpec['bytes'];
 }
 
@@ -231,6 +236,12 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       },
     );
     const pages = Math.ceil(totalBytes / 65536) + 1;
+    if (pages > MAX_PAGES) {
+      const mb = Math.round(totalBytes / 2 ** 20);
+      throw new Error(
+        `This circuit's state needs ${mb} MB; the compiled engine holds at most 2048 MB.`,
+      );
+    }
     this.memory = new WebAssembly.Memory({ initial: pages });
     const bytes = buildModule(
       [
@@ -330,7 +341,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   ): { plan: NodePlan; mems: MemorySpec[]; inWasm: boolean } {
     const node = this.flat.nodes[plan.index];
     const behavior = this.options.library.behaviors.get(plan.type);
-    if (!behavior) return { plan, mems: [], inWasm: false };
+    if (!behavior) throw new Error(missingBehaviorMessage(plan.type));
     // The part's declared inputs: one the node leaves out reads 0, as in the interpreter.
     const declared = this.options.library.definitions.resolveCircuit(plan.type)?.inputs ?? [];
     const ports = [
@@ -436,7 +447,13 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     let at = this.memoriesBase;
     for (const { plan, mems } of inWasm) {
       for (const m of mems) {
-        plan.memories.push({ name: m.name, addr: at, depth: m.depth, bytes: m.bytes });
+        plan.memories.push({
+          name: m.name,
+          addr: at,
+          depth: m.depth,
+          width: m.width,
+          bytes: m.bytes,
+        });
         at += alignPage(m.depth * m.bytes);
       }
     }
@@ -479,23 +496,26 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     for (const comp of this.components()) {
       this.evaluatedNodes += comp.nodes.length;
       if (!comp.cyclic) {
-        settle.push(...this.emitEval(comp.nodes[0], false, changed, locals));
+        append(settle, this.emitEval(comp.nodes[0], false, changed, locals));
         continue;
       }
-      const body = comp.nodes.flatMap((n) => this.emitEval(n, true, changed, locals));
       const limit = Math.ceil(cap / comp.nodes.length);
       // biome-ignore format: one WebAssembly instruction per row
-      settle.push(
+      append(settle, [
         ...i32Const(0), Op.local_set, ...uleb(iter),
         Op.loop, BLOCK_VOID,
         ...i32Const(0), Op.local_set, ...uleb(changed),
-        ...body,
+      ]);
+      // A loop of parts can be most of a gate-level design: appended, not spread.
+      for (const n of comp.nodes) append(settle, this.emitEval(n, true, changed, locals));
+      // biome-ignore format: one WebAssembly instruction per row
+      append(settle, [
         Op.local_get, ...uleb(iter), ...i32Const(1), Op.i32_add, Op.local_tee, ...uleb(iter),
         ...i32Const(limit), Op.i32_gt_u,
         Op.if, BLOCK_VOID, ...i32Const(comp.nodes[0]), Op.call, ...uleb(IMPORT_UNSTABLE), Op.end,
         Op.local_get, ...uleb(changed), Op.br_if, ...uleb(0),
         Op.end,
-      );
+      ]);
     }
     return { settle, locals };
   }
@@ -650,7 +670,9 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     const code = this.pushParams(plan, c.t);
     for (let k = c.t.params.length - 1; k >= 0; k--)
       code.push(Op.local_set, ...uleb(c.inline.base + k));
-    code.push(Op.block, BLOCK_VOID, ...inl.body, Op.end);
+    code.push(Op.block, BLOCK_VOID);
+    append(code, inl.body);
+    code.push(Op.end);
     for (let k = 0; k < count; k++) {
       const addr = (outStart + k) * 4;
       code.push(
@@ -696,7 +718,8 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     for (const plan of this.plans) {
       for (const [key, addr] of plan.scalars)
         this.scalars[(addr - this.scalarBase) / 8] = Number(this.stateField(plan.index, key));
-      for (const m of plan.memories) this.writeMemory(m, this.stateField(plan.index, m.name));
+      for (const m of plan.memories)
+        this.writeMemory(m, this.stateField(plan.index, m.name), 'reset');
       if (plan.argAddr !== undefined)
         this.writeArg(plan, this.flat.nodes[plan.index].arguments[VALUE_ARG]);
     }
@@ -716,7 +739,16 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     return new Float64Array(b, m.addr, m.depth);
   }
 
-  private writeMemory(m: MemorySlot, contents: unknown): void {
+  /** Load a memory's contents. A word its width can't hold exactly is an error, named by `who`. */
+  private writeMemory(m: MemorySlot, contents: unknown, who: string): void {
+    if (contents instanceof Map && m.bytes !== 8) {
+      for (const [addr, v] of contents as Map<number, number>) {
+        if (!(Number.isInteger(v) && v >= 0 && v < 2 ** m.width))
+          throw new Error(
+            `${who}: ${v} at address ${addr} doesn't fit '${m.name}', a memory of ${m.width}-bit words.`,
+          );
+      }
+    }
     const view = this.memoryView(m);
     view.fill(0);
     if (contents instanceof Map) {
@@ -837,12 +869,16 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private writeNodeState(node: FlatNode, plan: NodePlan, value: PrimitiveState): void {
     if (value instanceof Map) {
       const m = plan.memories[0];
-      if (m) this.writeMemory(m, value);
+      if (m) this.writeMemory(m, value, `setNode: '${node.id}'`);
       this.options.initialMemory ??= new Map();
       this.options.initialMemory.set(node.id, value as Map<number, number>);
     } else {
       const [first] = plan.scalars.values();
-      if (first !== undefined) this.scalars[(first - this.scalarBase) / 8] = Number(value);
+      if (first !== undefined) {
+        if (typeof value !== 'number' && typeof value !== 'boolean')
+          throw new Error(`setNode: '${node.id}' holds a number, not ${typeof value}.`);
+        this.scalars[(first - this.scalarBase) / 8] = Number(value);
+      }
     }
     this.seq.currentState[plan.index] = value;
   }
@@ -1060,7 +1096,8 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       for (const plan of this.plans) {
         for (const [key, addr] of plan.scalars)
           this.scalars[(addr - this.scalarBase) / 8] = Number(this.stateField(plan.index, key));
-        for (const m of plan.memories) this.writeMemory(m, this.stateField(plan.index, m.name));
+        for (const m of plan.memories)
+          this.writeMemory(m, this.stateField(plan.index, m.name), 'restore');
         if (plan.argAddr !== undefined)
           this.writeArg(plan, this.flat.nodes[plan.index].arguments[VALUE_ARG]);
       }
@@ -1175,6 +1212,11 @@ function stronglyConnected(deps: number[][]): { nodes: number[]; cyclic: boolean
     }
   }
   return out;
+}
+
+/** dst.push(...src) without passing src as arguments, which has a size limit. */
+function append(dst: number[], src: readonly number[]): void {
+  for (let i = 0; i < src.length; i++) dst.push(src[i]);
 }
 
 function portBits(t: { kind: string; width?: number }): number {

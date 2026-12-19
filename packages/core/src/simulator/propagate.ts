@@ -219,12 +219,16 @@ export function propagate(
  * nonsense state.
  */
 function missingBehavior(circuit: NumericCircuit, nodeIndex: number): never {
-  const node = circuit.flatCircuit.nodes[nodeIndex];
-  throw new Error(
-    `Primitive '${node.primitiveType}' has no behavior in this compile. ` +
-      'The engine runs the behavior table it was given (`behaviors`), which ' +
-      'a compile collects from the circuits it built. A Circuit IR built by hand ' +
-      'needs its behavior added to that table.',
+  throw new Error(missingBehaviorMessage(circuit.flatCircuit.nodes[nodeIndex].primitiveType));
+}
+
+/** The error for a primitive type the behavior table has nothing for. */
+export function missingBehaviorMessage(primitiveType: string): string {
+  return (
+    `Primitive '${primitiveType}' has no behavior in this compile. ` +
+    'The engine runs the behavior table it was given (`behaviors`), which ' +
+    'a compile collects from the circuits it built. A Circuit IR built by hand ' +
+    'needs its behavior added to that table.'
   );
 }
 

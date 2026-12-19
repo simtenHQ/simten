@@ -9,6 +9,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { libraryOf } from '../../circuit/behavior.js';
+import type { Circuit } from '../../circuit/builder-types.js';
+import { bus, circuit, mem } from '../../circuit/index.js';
 import { internalsOf } from '../../circuit/internals.js';
 import { EXAMPLES } from '../../examples/catalog.js';
 import type { CircuitIR, MemoryType, PortType } from '../../ir/circuit-ir.js';
@@ -350,5 +353,182 @@ describe('memory layout', () => {
           expect((b.stateType as MemoryType).dataWidth).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('JavaScript semantics the translator has to keep', () => {
+  /** One circuit on both engines. */
+  const both = (top: Circuit) => {
+    const library = libraryOf(top);
+    const make = (engine: 'interpreter' | 'compiled') =>
+      createEngine(elaborate(internalsOf(top).ir, library.definitions), { library, engine });
+    return { interp: make('interpreter'), compiled: make('compiled') };
+  };
+  /** A part `P` with one 32-bit input and one 32-bit output, wrapped as the top. */
+  const wrapped = (part: Circuit<{ a: ReturnType<typeof bus> }, { out: ReturnType<typeof bus> }>) =>
+    circuit('Top', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      nodes: { p: part },
+      connect: ({ inputs, outputs, nodes: { p } }) => [inputs.a.to(p.a), p.out.to(outputs.out)],
+    });
+
+  it('a bitwise result on 32-bit values can be negative, and memory keeps it', () => {
+    const Store = circuit('Store32', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      state: { memory: mem(4, 32) },
+      eval: ({ memory }) => ({ out: memory[0] }),
+      onTick: ({ a, memory }) => {
+        memory[0] = a | 0;
+        return { memory };
+      },
+    });
+    const { interp, compiled } = both(wrapped(Store));
+    for (const v of [5, 0xfffffffb, 0x80000000]) {
+      interp.setInput('a', v);
+      compiled.setInput('a', v);
+      interp.tick();
+      compiled.tick();
+      expectSame(interp, compiled, `stored ${v}`);
+    }
+  });
+
+  it('Math.random() is not folded into one number', () => {
+    expect(() =>
+      translate({
+        fn: () => ({ out: Math.random() < 0.5 ? 1 : 0 }),
+        role: 'eval',
+        inputNames: [],
+        args: {},
+        scalarState: [],
+        memoryState: [],
+        outputNames: ['out'],
+      }),
+    ).toThrow(Untranslatable);
+  });
+
+  it('?? and typeof see an unset argument as undefined', () => {
+    const Defaults = circuit('Defaults', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      eval: ({ a, value }) => ({
+        out: (value ?? 7) + (typeof value === 'undefined' ? 100 : 0) + (a & 0),
+      }),
+    });
+    const { interp, compiled } = both(wrapped(Defaults));
+    interp.runCombinational();
+    compiled.runCombinational();
+    expect(compiled.getPortValues().get('out')).toBe(107);
+    expectSame(interp, compiled, 'unset');
+  });
+
+  it('a let holding a boolean, then a number, still compares with true', () => {
+    const Mixed = circuit('Mixed', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      eval: ({ a }) => {
+        let hit: boolean | number = false;
+        if (a & 1) hit = true;
+        if (a & 2) hit = 0;
+        return { out: hit === true ? 1 : 0 };
+      },
+    });
+    const { interp, compiled } = both(wrapped(Mixed));
+    for (const v of [0, 1, 2, 3]) {
+      interp.setInput('a', v);
+      compiled.setInput('a', v);
+      interp.runCombinational();
+      compiled.runCombinational();
+      expectSame(interp, compiled, `a = ${v}`);
+    }
+  });
+
+  it('a memory write takes its index before its value', () => {
+    const Order = circuit('Order', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      state: { memory: mem(4, 8) },
+      eval: ({ memory }) => ({ out: memory[1] }),
+      onTick: ({ memory }) => {
+        let i = 0;
+        memory[++i] = i;
+        return { memory };
+      },
+    });
+    const { interp, compiled } = both(wrapped(Order));
+    interp.tick();
+    compiled.tick();
+    expect(compiled.getPortValues().get('out')).toBe(1);
+    expectSame(interp, compiled, 'after one tick');
+  });
+
+  it('a part with no behavior is the same error on both', () => {
+    const top = wrapped(
+      circuit('Known', {
+        inputs: { a: bus(32) },
+        outputs: { out: bus(32) },
+        eval: ({ a }) => ({ out: a }),
+      }),
+    );
+    // The definitions know the part; the behavior table doesn't.
+    const library = {
+      definitions: libraryOf(top).definitions,
+      behaviors: getStdLibrary().behaviors,
+    };
+    const run = (engine: 'interpreter' | 'compiled') => () =>
+      createEngine(elaborate(internalsOf(top).ir, library.definitions), { library, engine });
+    expect(run('compiled')).toThrow(/'Known' has no behavior in this compile/);
+    expect(run('interpreter')).toThrow(/'Known' has no behavior in this compile/);
+  });
+
+  it('setNode refuses what a memory or register cannot hold, rather than changing it', async () => {
+    const { make } = await load('rv32i-computer');
+    const compiled = make('compiled');
+    expect(() => compiled.setNode('program', new Map([[0, -1]]))).toThrow(/doesn't fit/);
+    expect(() => compiled.setNode('program', new Map([[0, 0x1ff]]))).toThrow(/8-bit words/);
+  });
+
+  it('compiles a loop of thousands of parts', () => {
+    // 4,000 AND gates in a ring: one strongly connected group, settled in one loop.
+    const n = 4000;
+    const nodes = Array.from({ length: n }, (_, i) => ({
+      id: `g${i}`,
+      componentRef: 'And',
+      arguments: {},
+      inputs: [
+        { id: `g${i}_a`, name: 'a', portType: { kind: 'bit' } },
+        { id: `g${i}_b`, name: 'b', portType: { kind: 'bit' } },
+      ],
+      outputs: [{ id: `g${i}_out`, name: 'out', portType: { kind: 'bit' } }],
+      clocks: [],
+    }));
+    const wire = (from: string, to: string, port: string) => ({
+      id: `${from}>${to}.${port}`,
+      source: { nodeId: from, portName: 'out' },
+      target: { nodeId: to, portName: port },
+      portType: { kind: 'bit' },
+    });
+    const ir = {
+      version: 1,
+      name: 'Ring',
+      inputs: [],
+      outputs: [],
+      clocks: [],
+      state: [],
+      nodes,
+      connections: nodes.flatMap((_, i) => [
+        wire(`g${i}`, `g${(i + 1) % n}`, 'a'),
+        wire(`g${i}`, `g${(i + 1) % n}`, 'b'),
+      ]),
+      implementation: { kind: 'composite' },
+    } as unknown as CircuitIR;
+    const lib = getStdLibrary();
+    const engine = createEngine(elaborate(ir, lib.definitions), {
+      library: lib,
+      engine: 'compiled',
+    });
+    engine.tick();
+    expect(engine.getPortValues().get('g0.out')).toBe(0);
   });
 });
