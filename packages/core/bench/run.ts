@@ -5,6 +5,9 @@
  *   pnpm bench            compare against baseline.json (tick rates vary ~±2% run to run)
  *   pnpm bench --update   overwrite baseline.json with this run
  *   pnpm bench --check    fingerprints only, exit 1 on any change (CI)
+ *   pnpm bench --engine=compiled
+ *                         the compiled engine (decision 0011), against the
+ *                         interpreter's baseline; its state isn't fingerprinted
  */
 
 import { createHash } from 'node:crypto';
@@ -50,8 +53,10 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
+const engineKind = process.argv.includes('--engine=compiled') ? 'compiled' : 'interpreter';
+
 function run(workload: Workload): Loaded {
-  const loaded = load(workload);
+  const loaded = load(workload, engineKind);
   for (let i = 0; i < workload.ticks; i++) loaded.step();
   return loaded;
 }
@@ -65,7 +70,7 @@ function measure(workload: Workload): Result {
   const compileTimes: number[] = [];
   for (let i = 0; i < RUNS; i++) {
     const t = performance.now();
-    load(workload);
+    load(workload, engineKind);
     compileTimes.push(performance.now() - t);
   }
 
@@ -73,7 +78,7 @@ function measure(workload: Workload): Result {
   const rates: number[] = [];
   let last: Loaded | undefined;
   for (let i = 0; i < RUNS; i++) {
-    const loaded = load(workload);
+    const loaded = load(workload, engineKind);
     const t = performance.now();
     for (let j = 0; j < workload.ticks; j++) loaded.step();
     rates.push(workload.ticks / ((performance.now() - t) / 1000));
@@ -82,7 +87,7 @@ function measure(workload: Workload): Result {
   if (!last) throw new Error('no runs');
 
   return {
-    fingerprint: fingerprint(last),
+    fingerprint: engineKind === 'compiled' ? '' : fingerprint(last),
     evalsPerTick: Math.round(last.engine.getMetrics().avgEvalsPerTick * 10) / 10,
     compileMs: Math.round(median(compileTimes) * 10) / 10,
     ticksPerSec: Math.round(median(rates)),
@@ -104,6 +109,10 @@ const pct = (now: number, then: number) => {
 
 const args = new Set(process.argv.slice(2));
 const baseline = readBaseline();
+
+if ((args.has('--check') || args.has('--update')) && engineKind === 'compiled') {
+  throw new Error('--check and --update are for the interpreter baseline');
+}
 
 if (args.has('--check')) {
   if (!baseline) throw new Error('no baseline.json; run with --update first');
@@ -136,7 +145,7 @@ if (args.has('--check')) {
       b ? pct(r.ticksPerSec, b.ticksPerSec) : '',
       String(r.compileMs),
       String(r.evalsPerTick),
-      !b ? '' : b.fingerprint === r.fingerprint ? 'same' : 'CHANGED',
+      !b || !r.fingerprint ? '' : b.fingerprint === r.fingerprint ? 'same' : 'CHANGED',
     ]);
   }
   const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));

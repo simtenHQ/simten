@@ -12,6 +12,7 @@ import {
   createNumericSequentialState,
   toFlatSequentialState,
 } from './compile-circuit.js';
+import { CompiledSimulatorEngine } from './compiled/compiled-engine.js';
 import { NumericEventQueue } from './numeric-event-queue.js';
 // Numeric simulator imports
 import type { NumericCircuit, NumericSequentialState } from './numeric-types.js';
@@ -476,7 +477,8 @@ class DefaultSimulatorEngine implements SimulatorEngine {
  * @returns A new simulator engine instance
  */
 export function createEngine(circuit: FlatCircuit, options: InitOptions): SimulatorEngine {
-  const engine = new DefaultSimulatorEngine();
+  const engine: SimulatorEngine =
+    options.engine === 'compiled' ? new CompiledSimulatorEngine() : new DefaultSimulatorEngine();
   engine.initialize(circuit, options);
   return engine;
 }
@@ -491,7 +493,7 @@ function unknownInputMessage(name: string, topLevelInputs: ReadonlyMap<string, u
  * The error for a `setNode` path that isn't a node. Names the nodes the path
  * is a suffix of, since a short name for a nested node is the usual mistake.
  */
-function unknownNodeMessage(path: string, circuit: FlatCircuit): string {
+export function unknownNodeMessage(path: string, circuit: FlatCircuit): string {
   const nested = circuit.nodes.filter((n) => n.id.endsWith(`.${path}`)).map((n) => n.id);
   let message = `setNode: "${path}" is not a node path.`;
   if (nested.length > 0) message += ` Nodes ending in "${path}": ${nested.slice(0, 5).join(', ')}.`;
