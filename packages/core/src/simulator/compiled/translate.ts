@@ -257,7 +257,8 @@ class FnTranslator {
     if (!param) return;
     if (param.type !== 'ObjectPattern') throw new Untranslatable('parameter is not destructured');
     for (const p of param.properties) {
-      if (p.type !== 'Property' || p.computed) throw new Untranslatable('rest or computed parameter');
+      if (p.type !== 'Property' || p.computed)
+        throw new Untranslatable('rest or computed parameter');
       let target: Pattern = p.value;
       let fallback: Expression | undefined;
       if (target.type === 'AssignmentPattern') {
