@@ -321,37 +321,41 @@ export function updateSequentialStates(
   };
   for (let nodeIdx = 0; nodeIdx < circuit.nodeCount; nodeIdx++) {
     if (!circuit.hasState[nodeIdx]) continue;
-
-    const node = circuit.flatCircuit.nodes[nodeIdx];
-    const onTick = circuit.onTicks[circuit.primitiveTypeIndex[nodeIdx]];
-    if (!onTick) continue;
-
-    const portStart = circuit.nodePortStart[nodeIdx];
-    const inputCount = circuit.nodeInputCount[nodeIdx];
-    ctx.nodeIndex = nodeIdx;
-    ctx.portStart = portStart;
-    ctx.inputCount = inputCount;
-    ctx.outputCount = circuit.nodeOutputCount[nodeIdx];
-
-    // Update state via onTick
-    const obj: BehaviorValues = {};
-    // Node arguments first (lowest precedence), under their plain names — this
-    // matches the eval path (eval-bridge.ts) so onTick sees construction params
-    // like `width`/`value` the same way eval does. Ports and state below
-    // override on any name collision.
-    if (node.arguments) {
-      for (const [key, value] of Object.entries(node.arguments)) obj[key] = value;
-    }
-    for (let i = 0; i < inputCount; i++) {
-      obj[circuit.inputPortNames[portStart + i]] = readInput(ctx, i);
-    }
-    bindOnTickState(obj, seqState.currentState[nodeIdx], onTick.stateKeys);
-    const result = onTick.fn(obj);
-    seqState.nextState[nodeIdx] =
-      onTick.stateKeys.length === 1
-        ? unwrapOnTickMap(result[onTick.stateKeys[0]])
-        : unwrapOnTickFields(result);
+    updateNodeState(circuit, seqState, ctx, nodeIdx);
   }
+}
+
+/** Run one stateful node's onTick, storing its next state. */
+export function updateNodeState(
+  circuit: NumericCircuit,
+  seqState: NumericSequentialState,
+  ctx: EvalContext,
+  nodeIdx: number,
+): void {
+  const node = circuit.flatCircuit.nodes[nodeIdx];
+  const onTick = circuit.onTicks[circuit.primitiveTypeIndex[nodeIdx]];
+  if (!onTick) return;
+
+  const portStart = circuit.nodePortStart[nodeIdx];
+  const inputCount = circuit.nodeInputCount[nodeIdx];
+  ctx.nodeIndex = nodeIdx;
+  ctx.portStart = portStart;
+  ctx.inputCount = inputCount;
+  ctx.outputCount = circuit.nodeOutputCount[nodeIdx];
+
+  const obj: BehaviorValues = {};
+  if (node.arguments) {
+    for (const [key, value] of Object.entries(node.arguments)) obj[key] = value;
+  }
+  for (let i = 0; i < inputCount; i++) {
+    obj[circuit.inputPortNames[portStart + i]] = readInput(ctx, i);
+  }
+  bindOnTickState(obj, seqState.currentState[nodeIdx], onTick.stateKeys);
+  const result = onTick.fn(obj);
+  seqState.nextState[nodeIdx] =
+    onTick.stateKeys.length === 1
+      ? unwrapOnTickMap(result[onTick.stateKeys[0]])
+      : unwrapOnTickFields(result);
 }
 
 /**

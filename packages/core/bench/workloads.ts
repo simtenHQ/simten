@@ -28,7 +28,10 @@ export interface Loaded {
   step(): void;
 }
 
-export function load(workload: Workload): Loaded {
+export function load(
+  workload: Workload,
+  engineKind: 'interpreter' | 'compiled' = 'interpreter',
+): Loaded {
   const example = EXAMPLES.find((e) => e.id === workload.id);
   if (!example) throw new Error(`no example '${workload.id}'`);
   // Workloads run synchronously, so they use inline examples only.
@@ -39,6 +42,7 @@ export function load(workload: Workload): Loaded {
   const top = internalsOf(compiled.circuits[compiled.circuits.length - 1]).ir;
   const engine = createEngine(elaborate(top, compiled.library.definitions), {
     library: compiled.library,
+    engine: engineKind,
   });
 
   if (!workload.randomInputs) return { engine, step: () => engine.tick() };

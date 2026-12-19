@@ -158,6 +158,11 @@ export interface InitOptions {
   library: Library;
   /** Initial memory data for ROM/RAM components (nodeId -> address -> value) */
   initialMemory?: Map<string, Map<number, number>>;
+  /**
+   * Which engine runs the circuit. `compiled` compiles it to WebAssembly
+   * (decision 0011); it is opt-in while it is checked against the interpreter.
+   */
+  engine?: 'interpreter' | 'compiled';
 }
 
 /**
