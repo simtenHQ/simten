@@ -412,7 +412,7 @@ describe('JavaScript semantics the translator has to keep', () => {
     const Defaults = circuit('Defaults', {
       inputs: { a: bus(32) },
       outputs: { out: bus(32) },
-      eval: ({ a, value }) => ({
+      eval: ({ a, value }: { a: number; value?: number }) => ({
         out: (value ?? 7) + (typeof value === 'undefined' ? 100 : 0) + (a & 0),
       }),
     });
