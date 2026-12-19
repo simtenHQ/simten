@@ -2,7 +2,6 @@ import type { EdgeTypes, NodeTypes } from '@xyflow/react';
 
 import {
   ConsoleNode,
-  EthFrameInputNode,
   InputNode,
   LogicGateNode,
   NicFifoNode,
@@ -32,7 +31,6 @@ export const PARTS: NodeTypes = {
   ramNode: RAMNode,
   romNode: ROMNode,
   rv32iInstrMemNode: RV32IInstrMemNode,
-  ethFrameInputNode: EthFrameInputNode,
   consoleNode: ConsoleNode,
   uartTxNode: UartTxNode,
   nicFifoNode: NicFifoNode,
