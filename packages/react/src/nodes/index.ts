@@ -5,7 +5,6 @@
  */
 
 export { ConsoleNode, UartTxNode } from './ConsoleNode';
-export { EthFrameInputNode } from './EthFrameInputNode';
 // Input nodes
 export { InputNode } from './InputNode';
 // Logic / structural

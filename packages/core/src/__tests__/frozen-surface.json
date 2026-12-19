@@ -94,34 +94,6 @@
       "inputs": ["dst_mac_hi", "dst_mac_lo"],
       "outputs": ["is_broadcast", "is_multicast", "is_unicast"]
     },
-    "Eth_CRC32": {
-      "inputs": ["data", "data_valid", "reset", "tkeep", "tlast"],
-      "outputs": ["crc", "crc_ok"]
-    },
-    "Eth_FrameInput": {
-      "inputs": ["enable", "reset"],
-      "outputs": ["byte_offset", "tdata", "tkeep", "tlast", "tvalid"]
-    },
-    "Eth_FrameParser": {
-      "inputs": ["tdata", "tkeep", "tlast", "tvalid"],
-      "outputs": [
-        "dst_mac_hi",
-        "dst_mac_lo",
-        "dst_mac_valid",
-        "ethertype",
-        "ethertype_valid",
-        "frame_done",
-        "frame_length",
-        "has_vlan",
-        "parse_state",
-        "payload_valid",
-        "src_mac_hi",
-        "src_mac_lo",
-        "src_mac_valid",
-        "vlan_tci",
-        "vlan_valid"
-      ]
-    },
     "Eth_ProtocolDecoder": {
       "inputs": ["ethertype"],
       "outputs": ["is_arp", "is_ipv4", "is_ipv6", "is_mpls", "is_vlan"]

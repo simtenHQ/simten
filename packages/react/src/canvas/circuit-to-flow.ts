@@ -63,7 +63,6 @@ function getNodeTypeForComponent(
     Constant: 'logicGateNode',
     RV32I_InstrMem: 'rv32iInstrMemNode',
     DualPortROM: 'rv32iInstrMemNode',
-    Eth_FrameInput: 'ethFrameInputNode',
   };
 
   if (typeMap[componentRef]) return typeMap[componentRef];

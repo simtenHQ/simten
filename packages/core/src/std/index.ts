@@ -79,9 +79,6 @@ export { MOS6502_Core } from './mos6502-cpu.js';
 // Networking
 export {
   Eth_AddrClassifier,
-  Eth_CRC32,
-  Eth_FrameInput,
-  Eth_FrameParser,
   Eth_ProtocolDecoder,
   MemBusMux,
   NIC_FIFO,
