@@ -16,6 +16,7 @@ import {
   isAgg,
   type JsConst,
   kindType,
+  mayBeBool,
   no,
   type Val,
 } from './types.js';
@@ -143,7 +144,10 @@ export abstract class Objects extends MemoryAccess {
         Op.end,
       ];
     };
-    return { c: false, k: 'f64', u: true, code: [...code, ...chain(0)] };
+    const leaves = (o: Elem): Val[] =>
+      isAgg(o) ? (o.agg === 'select' ? o.options.flatMap(leaves) : []) : [o];
+    const b = a.options.flatMap(leaves).some(mayBeBool);
+    return { c: false, k: 'f64', u: true, b, code: [...code, ...chain(0)] };
   }
 
   /** Evaluate an aggregate's runtime leaves once, into locals. */

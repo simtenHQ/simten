@@ -23,6 +23,8 @@ export abstract class TranslatorBase {
   constructor(
     protected spec: TranslateSpec,
     protected widened: Set<number>,
+    /** Lets given both booleans and numbers: f64s that may hold a boolean. */
+    protected mixed: Set<number>,
   ) {
     this.base = spec.inlineBase ?? 0;
   }

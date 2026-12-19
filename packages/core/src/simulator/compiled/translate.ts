@@ -47,15 +47,28 @@ export function translate(spec: TranslateSpec): Translated {
     return no('not a function expression');
   }
   const widened = new Set<number>();
+  const mixed = new Set<number>();
   for (let attempt = 0; attempt < 32; attempt++) {
     try {
-      return new FnTranslator(spec, widened).run(fn);
+      return new FnTranslator(spec, widened, mixed).run(fn);
     } catch (e) {
-      if (e instanceof Widen) widened.add(e.decl);
-      else throw e;
+      if (e instanceof Untranslatable) throw withLine(e, src);
+      if (!(e instanceof Widen)) throw e;
+      widened.add(e.decl);
+      if (e.mayBeBool) mixed.add(e.decl);
     }
   }
   return no('local kinds did not settle');
+}
+
+/** Line and column (from 1) of an error's position in the function's source; `src` adds one '('. */
+function withLine(e: Untranslatable, src: string): Untranslatable {
+  if (e.at === undefined || e.line !== undefined) return e;
+  const before = src.slice(1, e.at);
+  e.line = before.split('\n').length;
+  e.column = before.length - before.lastIndexOf('\n');
+  e.message = `${e.message} (line ${e.line})`;
+  return e;
 }
 
 class FnTranslator extends Statements {

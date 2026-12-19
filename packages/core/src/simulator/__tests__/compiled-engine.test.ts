@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { libraryOf } from '../../circuit/behavior.js';
+import { type BehaviorFn, libraryOf } from '../../circuit/behavior.js';
 import type { Circuit } from '../../circuit/builder-types.js';
 import { bus, circuit, mem } from '../../circuit/index.js';
 import { internalsOf } from '../../circuit/internals.js';
@@ -444,6 +444,28 @@ describe('JavaScript semantics the translator has to keep', () => {
     }
   });
 
+  it('a let that starts as a boolean is still one until a number is assigned', () => {
+    // Found by the fuzzer: 0 === false is false, though the let became an f64.
+    const Late = circuit('Late', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      eval: ({ a }) => {
+        let v: boolean | number = a === 5;
+        const before = a === (v as boolean | number) ? 1 : 0;
+        if (a & 2) v = 0;
+        return { out: before };
+      },
+    });
+    const { interp, compiled } = both(wrapped(Late));
+    for (const v of [0, 1, 2, 5]) {
+      interp.setInput('a', v);
+      compiled.setInput('a', v);
+      interp.runCombinational();
+      compiled.runCombinational();
+      expectSame(interp, compiled, `a = ${v}`);
+    }
+  });
+
   it('a memory write takes its index before its value', () => {
     const Order = circuit('Order', {
       inputs: { a: bus(32) },
@@ -530,5 +552,44 @@ describe('JavaScript semantics the translator has to keep', () => {
     });
     engine.tick();
     expect(engine.getPortValues().get('g0.out')).toBe(0);
+  });
+});
+
+describe('translation errors', () => {
+  const tryTranslate = (src: string) => {
+    try {
+      translate({
+        fn: new Function(`return (${src})`)() as BehaviorFn,
+        role: 'eval',
+        inputNames: ['a'],
+        args: {},
+        scalarState: [],
+        memoryState: [],
+        outputNames: ['out'],
+      });
+    } catch (e) {
+      if (e instanceof Untranslatable) return e;
+      throw e;
+    }
+    return expect.fail('translated');
+  };
+
+  it('name the line and column of the innermost code that does not translate', () => {
+    const e = tryTranslate(
+      ['({ a }) => {', '  const x = a + 1;', '  return { out: x * Math.random() };', '}'].join(
+        '\n',
+      ),
+    );
+    expect(e.message).toBe('Math.random (line 3)');
+    expect([e.line, e.column]).toEqual([3, 21]);
+  });
+
+  it('point at the statement when the statement itself is the problem', () => {
+    const e = tryTranslate(
+      ['({ a }) => {', '  while (a) {}', '  try {} catch {}', '  return { out: a };', '}'].join(
+        '\n',
+      ),
+    );
+    expect(e.line).toBe(3);
   });
 });
