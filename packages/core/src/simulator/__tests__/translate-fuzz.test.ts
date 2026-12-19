@@ -1,0 +1,212 @@
+/**
+ * The translator against JavaScript itself, on generated code.
+ *
+ * Each case is a random `eval` within the subset: arithmetic, bitwise and
+ * comparison operators, `?:`, `&&` `||` `??`, `Math`, `let` and `const`,
+ * `if`, `switch` and counting loops. It runs as JavaScript and as the
+ * translated WebAssembly on random port values, and every output must match
+ * bit for bit. Code the translator refuses is skipped; refusing is allowed,
+ * a different answer is not.
+ *
+ * The seed is fixed, so a failure reproduces. Run more cases locally with
+ * FUZZ_CASES=50000.
+ */
+
+import { describe, expect, it } from 'vitest';
+import type { BehaviorFn } from '../../circuit/behavior.js';
+import { translate, Untranslatable } from '../compiled/translate.js';
+import { buildModule } from '../compiled/wasm.js';
+
+const CASES = Number(process.env.FUZZ_CASES ?? 1500);
+const INPUTS_PER_CASE = 40;
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+const CONSTANTS = ['0', '1', '2', '3', '7', '8', '31', '32', '255', '-1', '-7', '0.5', '1.5'];
+const BIG = ['0xffffffff', '0x80000000', '2147483647', '4294967296', '1e10', '-2147483648'];
+const BINARY = ['+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '>>>'];
+const COMPARE = ['<', '<=', '>', '>=', '===', '!==', '==', '!='];
+const MATH1 = ['floor', 'ceil', 'trunc', 'abs'];
+
+/** A random eval: its source, and the widths of the ports it reads. */
+class Generator {
+  private lines: string[] = [];
+  private vars: { name: string; mutable: boolean }[] = [];
+  private loops = 0;
+  private count = 0;
+
+  constructor(
+    private rand: () => number,
+    private inputs: string[],
+  ) {}
+
+  private pick<T>(xs: readonly T[]): T {
+    return xs[Math.floor(this.rand() * xs.length)];
+  }
+
+  expr(depth: number): string {
+    if (depth <= 0 || this.rand() < 0.25) return this.leaf();
+    const r = this.rand();
+    if (r < 0.35) return `(${this.expr(depth - 1)} ${this.pick(BINARY)} ${this.expr(depth - 1)})`;
+    if (r < 0.5) return `(${this.expr(depth - 1)} ${this.pick(COMPARE)} ${this.expr(depth - 1)})`;
+    if (r < 0.6)
+      return `(${this.expr(depth - 1)} ? ${this.expr(depth - 1)} : ${this.expr(depth - 1)})`;
+    if (r < 0.7)
+      return `(${this.expr(depth - 1)} ${this.pick(['&&', '||', '??'])} ${this.expr(depth - 1)})`;
+    if (r < 0.8) return `(${this.pick(['-', '~', '!', '+'])} ${this.expr(depth - 1)})`;
+    if (r < 0.88) return `Math.${this.pick(MATH1)}(${this.expr(depth - 1)})`;
+    if (r < 0.94)
+      return `Math.${this.pick(['min', 'max', 'imul'])}(${this.expr(depth - 1)}, ${this.expr(depth - 1)})`;
+    return `((${this.expr(depth - 1)}) >>> 0)`;
+  }
+
+  private leaf(): string {
+    const r = this.rand();
+    if (r < 0.45) return this.pick(this.inputs);
+    if (r < 0.65 && this.vars.length) return this.pick(this.vars).name;
+    if (r < 0.9) return this.pick(CONSTANTS);
+    return this.pick(BIG);
+  }
+
+  private fresh(): string {
+    return `v${this.count++}`;
+  }
+
+  /** Statements at one indent; each may nest. */
+  block(depth: number, indent: string): void {
+    const n = 1 + Math.floor(this.rand() * 3);
+    for (let k = 0; k < n; k++) this.statement(depth, indent);
+  }
+
+  private statement(depth: number, indent: string): void {
+    const r = this.rand();
+    const mutable = this.vars.filter((v) => v.mutable);
+    if (r < 0.3 || depth <= 0) {
+      const isLet = this.rand() < 0.6;
+      const name = this.fresh();
+      this.lines.push(`${indent}${isLet ? 'let' : 'const'} ${name} = ${this.expr(2)};`);
+      this.vars.push({ name, mutable: isLet });
+    } else if (r < 0.5 && mutable.length) {
+      const v = this.pick(mutable).name;
+      const op = this.pick(['=', '+=', '-=', '&=', '|=', '^=', '*=']);
+      this.lines.push(`${indent}${v} ${op} ${this.expr(2)};`);
+    } else if (r < 0.7) {
+      this.lines.push(`${indent}if (${this.expr(2)}) {`);
+      this.scoped(() => this.block(depth - 1, `${indent}  `));
+      if (this.rand() < 0.5) {
+        this.lines.push(`${indent}} else {`);
+        this.scoped(() => this.block(depth - 1, `${indent}  `));
+      }
+      this.lines.push(`${indent}}`);
+    } else if (r < 0.8) {
+      this.lines.push(`${indent}switch (${this.expr(1)} & 3) {`);
+      for (const label of ['case 0:', 'case 1:', 'default:']) {
+        this.lines.push(`${indent}  ${label} {`);
+        this.scoped(() => this.block(depth - 1, `${indent}    `));
+        this.lines.push(`${indent}    break;`, `${indent}  }`);
+      }
+      this.lines.push(`${indent}}`);
+    } else if (r < 0.9 && this.loops < 2) {
+      const i = `i${this.loops++}`;
+      this.lines.push(
+        `${indent}for (let ${i} = 0; ${i} < ${1 + Math.floor(this.rand() * 6)}; ${i}++) {`,
+      );
+      this.scoped(() => {
+        this.vars.push({ name: i, mutable: false });
+        this.block(depth - 1, `${indent}  `);
+      });
+      this.lines.push(`${indent}}`);
+    } else {
+      this.lines.push(
+        `${indent}if (${this.expr(1)}) return { out: ${this.expr(2)}, out2: ${this.expr(1)} };`,
+      );
+    }
+  }
+
+  private scoped(f: () => void): void {
+    const before = this.vars.length;
+    f();
+    this.vars.length = before;
+  }
+
+  source(): string {
+    this.block(3, '  ');
+    const params = this.inputs.join(', ');
+    return [
+      `({ ${params} }) => {`,
+      ...this.lines,
+      `  return { out: ${this.expr(3)}, out2: ${this.expr(2)} };`,
+      '}',
+    ].join('\n');
+  }
+}
+
+/** A port value of a width, leaning towards the edges where bugs live. */
+function portValue(rand: () => number, width: number): number {
+  const max = 2 ** width - 1;
+  const r = rand();
+  if (r < 0.15) return 0;
+  if (r < 0.3) return max;
+  if (r < 0.4) return 2 ** (width - 1);
+  if (r < 0.5) return 1;
+  return Math.floor(rand() * (max + 1));
+}
+
+describe('translator against JavaScript on generated code', () => {
+  it(`${CASES} random evals give the same bits as JavaScript`, () => {
+    const rand = mulberry32(20261219);
+    let translated = 0;
+    for (let n = 0; n < CASES; n++) {
+      const inputs = ['a', 'b', 'c'];
+      const widths = inputs.map(() => [1, 4, 8, 16, 31, 32][Math.floor(rand() * 6)]);
+      const src = new Generator(rand, inputs).source();
+      const fn = new Function(`return (${src})`)() as BehaviorFn;
+      let t: ReturnType<typeof translate>;
+      try {
+        t = translate({
+          fn,
+          role: 'eval',
+          inputNames: inputs,
+          inputWidths: Object.fromEntries(inputs.map((x, k) => [x, widths[k]])),
+          args: {},
+          scalarState: [],
+          memoryState: [],
+          outputNames: ['out', 'out2'],
+        });
+      } catch (e) {
+        if (e instanceof Untranslatable) continue;
+        throw new Error(`case ${n} threw while translating:\n${src}\n${e}`);
+      }
+      translated++;
+      const mem = new WebAssembly.Memory({ initial: 1 });
+      const module = new WebAssembly.Module(buildModule([], [{ ...t.func, exportName: 'f' }], 1));
+      const f = new WebAssembly.Instance(module, { env: { mem } }).exports.f as (
+        ...xs: number[]
+      ) => number[];
+      for (let k = 0; k < INPUTS_PER_CASE; k++) {
+        const values = Object.fromEntries(inputs.map((x, i) => [x, portValue(rand, widths[i])]));
+        const want = fn(values) as Record<string, unknown>;
+        const got = f(...t.params.map((p) => values[p.name]));
+        for (const [i, out] of ['out', 'out2'].entries()) {
+          if ((Number(want[out]) | 0) !== (got[i] | 0)) {
+            expect.fail(
+              `case ${n}, ${out}: JavaScript ${String(want[out])}, WebAssembly ${got[i] | 0}\n` +
+                `inputs ${JSON.stringify(values)} (widths ${widths})\n${src}`,
+            );
+          }
+        }
+      }
+    }
+    // Most generated code is inside the subset; a drop here means the generator drifted.
+    expect(translated / CASES).toBeGreaterThan(0.5);
+  }, 120_000);
+});

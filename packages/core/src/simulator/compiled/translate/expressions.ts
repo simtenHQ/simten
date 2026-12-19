@@ -20,6 +20,8 @@ import {
   type JsConst,
   type Kind,
   kindType,
+  locate,
+  mayBeBool,
   no,
   type Val,
 } from './types.js';
@@ -32,6 +34,14 @@ export abstract class Expressions extends TranslatorBase {
   protected abstract update(e: UpdateExpression, keep: boolean): { code: number[]; val?: Val };
 
   protected expr(e: Expression): Val {
+    try {
+      return this.exprOf(e);
+    } catch (err) {
+      throw locate(err, e);
+    }
+  }
+
+  private exprOf(e: Expression): Val {
     switch (e.type) {
       case 'Literal':
         if (
@@ -89,7 +99,7 @@ export abstract class Expressions extends TranslatorBase {
       case 'val':
         return b.v;
       default:
-        return { c: false, k: b.k, code: [Op.local_get, ...uleb(b.idx)], w: b.w, u: b.u };
+        return { c: false, k: b.k, code: [Op.local_get, ...uleb(b.idx)], w: b.w, u: b.u, b: b.b };
     }
   }
 
@@ -208,6 +218,7 @@ export abstract class Expressions extends TranslatorBase {
       case '!':
         return { c: false, k: 'bool', code: [...this.test(a), Op.i32_eqz] };
       case 'typeof':
+        if (a.b) return no('typeof of a value that may be a boolean or a number');
         if (a.u)
           return no(
             "typeof of a value that may be undefined, other than compared with 'number' or 'undefined'",
@@ -294,6 +305,8 @@ export abstract class Expressions extends TranslatorBase {
     if (ka === 'other' || kb === 'other') return no('equality with a string or undefined');
     if ((!a.c && a.u && !b.c) || (!b.c && b.u && !a.c))
       return no('compares a value that may be undefined with another value known only at run time');
+    if (op.length === 3 && ((!a.c && a.b) || (!b.c && b.b)))
+      return no('=== on a value that may be a boolean or a number');
     if (op.length === 3 && (ka === 'bool') !== (kb === 'bool')) {
       // An f64 may hold a boolean (a let given both); only a known number is never === a boolean.
       if (ka === 'f64' && !a.c) return no('compares a boolean with a value that may be one');
@@ -387,7 +400,7 @@ export abstract class Expressions extends TranslatorBase {
     if (op === '&&') code.push(...this.as(b, k), Op.else, Op.local_get, ...uleb(tmp));
     else code.push(Op.local_get, ...uleb(tmp), Op.else, ...this.as(b, k));
     code.push(Op.end);
-    return { c: false, k, code };
+    return { c: false, k, code, b: k === 'f64' && (mayBeBool(a) || mayBeBool(b)) };
   }
 
   protected choose(test: number[], a: Val, b: Val): Val {
@@ -406,6 +419,7 @@ export abstract class Expressions extends TranslatorBase {
       k,
       w: wa !== undefined && wb !== undefined ? Math.max(wa, wb) : undefined,
       u: k === 'f64' && (mayBeUndefined(a) || mayBeUndefined(b)) ? true : undefined,
+      b: k === 'f64' && (mayBeBool(a) || mayBeBool(b)) ? true : undefined,
       code: [...test, Op.if, kindType(k), ...this.as(a, k), Op.else, ...this.as(b, k), Op.end],
     };
   }

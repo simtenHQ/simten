@@ -3,7 +3,23 @@
 import type { BehaviorFn } from '../../../circuit/behavior.js';
 import { type FuncDef, T } from '../wasm.js';
 
-export class Untranslatable extends Error {}
+/**
+ * Code the translator can't follow exactly. `at` is the source offset of the
+ * innermost expression or statement it was translating; `translate` turns it
+ * into a line and column of the function's source, and adds the line to the
+ * message.
+ */
+export class Untranslatable extends Error {
+  at?: number;
+  line?: number;
+  column?: number;
+}
+
+/** Give an Untranslatable the position of `node`, unless a deeper node already did. */
+export function locate(err: unknown, node: { start: number }): unknown {
+  if (err instanceof Untranslatable && err.at === undefined) err.at = node.start;
+  return err;
+}
 /** A memory write that can't be shown to fit the memory's width: store that memory at 8 bytes a word instead. */
 export class NarrowFail extends Untranslatable {}
 
@@ -26,14 +42,16 @@ export type JsConst = number | boolean | string | undefined;
  * `w`, when known: the value is a non-negative integer below 2^w.
  * `u`: an f64 whose NaN stands for undefined (an unset argument, a read past
  * the end), which `??`, `typeof` and equality have to tell apart from a number.
+ * `b`: an f64 that may be a boolean in JavaScript (a let given both, or a `?:`
+ * between them). Arithmetic treats `true` as 1, but `===` and `typeof` don't.
  */
 export type Val =
   | { c: true; v: JsConst }
-  | { c: false; k: Kind; code: number[]; w?: number; u?: boolean };
+  | { c: false; k: Kind; code: number[]; w?: number; u?: boolean; b?: boolean };
 
 export type Binding =
   | { t: 'const'; v: JsConst }
-  | { t: 'local'; idx: number; k: Kind; decl?: number; w?: number; u?: boolean }
+  | { t: 'local'; idx: number; k: Kind; decl?: number; w?: number; u?: boolean; b?: boolean }
   | ({ t: 'memory'; local: number; name: string } & MemorySpec)
   | { t: 'agg'; value: Agg }
   | { t: 'val'; v: Val };
@@ -86,12 +104,22 @@ export interface Translated {
 export const kindType = (k: Kind): T => (k === 'f64' ? T.f64 : T.i32);
 export const isInt = (k: Kind) => k !== 'f64';
 
-/** Retry marker: a `let` needs a wider kind than its initializer gave it. */
+/**
+ * Retry marker: a `let` needs a wider kind than its initializer gave it, and
+ * with `mayBeBool`, it is given both booleans and numbers.
+ */
 export class Widen extends Error {
-  constructor(readonly decl: number) {
+  constructor(
+    readonly decl: number,
+    readonly mayBeBool = false,
+  ) {
     super('widen');
   }
 }
+
+/** Whether a value may be a boolean in JavaScript, where it would differ from 0 or 1. */
+export const mayBeBool = (v: Val): boolean =>
+  v.c ? typeof v.v === 'boolean' : v.k === 'bool' || v.b === true;
 
 export type Label = 'if' | 'block' | 'break' | 'continue' | 'loop';
 export type LocalBinding = Extract<Binding, { t: 'local' }>;

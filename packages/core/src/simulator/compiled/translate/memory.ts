@@ -13,7 +13,7 @@ import {
 } from '../wasm.js';
 import { Expressions } from './expressions.js';
 import { valW } from './fold.js';
-import { type Binding, type MemorySpec, NarrowFail, no, type Val } from './types.js';
+import { type Binding, type MemorySpec, mayBeBool, NarrowFail, no, type Val } from './types.js';
 
 const log2Bytes = { 1: 0, 2: 1, 4: 2, 8: 3 } as const;
 const storeOp = (bytes: MemorySpec['bytes']): number =>
@@ -128,6 +128,8 @@ export abstract class MemoryAccess extends Expressions {
     if (e.operator !== '=') return no('compound memory write');
     const idx = this.expr(target.property as Expression);
     const rhs = this.expr(e.right);
+    // JavaScript would keep `true` in the memory; a word can only hold 1.
+    if (mayBeBool(rhs)) return no(`writes a value that may be a boolean to '${mem.name}'`);
     const narrow = mem.bytes !== 8;
     if (narrow) {
       // A narrow word holds the value exactly only if it is a non-negative integer that fits.

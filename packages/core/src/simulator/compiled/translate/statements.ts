@@ -13,12 +13,13 @@ import type {
 import { BLOCK_VOID, f64Const, Op, T, uleb } from '../wasm.js';
 import { Objects } from './objects.js';
 import {
-  type Binding,
   type Elem,
   isAgg,
   type Kind,
   kindType,
   type LocalBinding,
+  locate,
+  mayBeBool,
   no,
   type Val,
   Widen,
@@ -33,6 +34,14 @@ export abstract class Statements extends Objects {
   }
 
   protected stmt(s: Statement): number[] {
+    try {
+      return this.stmtOf(s);
+    } catch (err) {
+      throw locate(err, s);
+    }
+  }
+
+  private stmtOf(s: Statement): number[] {
     switch (s.type) {
       case 'BlockStatement':
         return this.block(s.body);
@@ -93,8 +102,12 @@ export abstract class Statements extends Objects {
     const idx = this.local(kindType(k));
     out.push(...this.as(init, k), Op.local_set, ...uleb(idx));
     // A const keeps what is known about its value; a let may be given anything later.
-    const known = isConst && !init.c ? { w: init.w, u: init.u } : {};
-    return { t: 'local', idx, k, decl: isConst ? undefined : decl, ...known };
+    if (isConst) {
+      const known = init.c ? {} : { w: init.w, u: init.u, b: init.b };
+      return { t: 'local', idx, k, ...known };
+    }
+    const b = k === 'f64' && (this.mixed.has(decl) || mayBeBool(init));
+    return { t: 'local', idx, k, decl, b };
   }
 
   protected ifStmt(s: IfStatement): number[] {
@@ -243,8 +256,11 @@ export abstract class Statements extends Objects {
     const temps = new Map<string, number>();
     for (const [key, value] of props) {
       if (!this.spec.scalarState.includes(key)) continue;
+      const v = this.expr(value);
+      // JavaScript would keep `true` as the state; an f64 can only hold 1.
+      if (mayBeBool(v)) return no(`returns a value that may be a boolean for state '${key}'`);
       const idx = this.local(T.f64);
-      out.push(...this.f64(this.expr(value)), Op.local_set, ...uleb(idx));
+      out.push(...this.f64(v), Op.local_set, ...uleb(idx));
       temps.set(key, idx);
     }
     for (const name of this.spec.scalarState) {
@@ -291,25 +307,13 @@ export abstract class Statements extends Objects {
     return this.storeLocal(b, value, keep);
   }
 
-  protected storeLocal(b: Extract<Binding, { t: 'local' }>, value: Val, keep: boolean) {
+  protected storeLocal(b: LocalBinding, value: Val, keep: boolean) {
     if (b.u) return no('assigns to an argument that may be undefined');
     if (!value.c && value.u) return no('assigns a value that may be undefined');
-    if (!value.c && value.k !== b.k && b.k !== 'f64') {
+    const misfit = kindMisfit(b, value);
+    if (misfit) {
       if (b.decl === undefined) return no('parameter reassigned with a different kind');
-      throw new Widen(b.decl);
-    }
-    if (value.c && b.k !== 'f64') {
-      const v = value.v;
-      const fits =
-        b.k === 'bool'
-          ? typeof v === 'boolean'
-          : typeof v === 'number' &&
-            Number.isInteger(v) &&
-            (b.k === 'i32' ? (v | 0) === v : v >>> 0 === v);
-      if (!fits) {
-        if (b.decl === undefined) return no('parameter reassigned with a different kind');
-        throw new Widen(b.decl);
-      }
+      throw new Widen(b.decl, misfit === 'boolean');
     }
     const code = [...this.as(value, b.k), keep ? Op.local_tee : Op.local_set, ...uleb(b.idx)];
     return { code, val: { c: false as const, k: b.k, code } };
@@ -332,4 +336,24 @@ export abstract class Statements extends Objects {
     ];
     return this.storeLocal(b, { c: false, k: 'f64', code }, keep);
   }
+}
+
+/**
+ * Why a value can't be stored in a local as it is: the local needs a wider
+ * kind, or it would hold both booleans and numbers (an f64 that remembers it
+ * may hold a boolean).
+ */
+function kindMisfit(b: LocalBinding, value: Val): 'wider' | 'boolean' | undefined {
+  const isBool = mayBeBool(value);
+  if (b.k === 'bool' ? !isBool : isBool && !b.b) return 'boolean';
+  if (b.k === 'f64') return undefined;
+  if (!value.c) return value.k === b.k ? undefined : 'wider';
+  const v = value.v;
+  const fits =
+    b.k === 'bool'
+      ? typeof v === 'boolean'
+      : typeof v === 'number' &&
+        Number.isInteger(v) &&
+        (b.k === 'i32' ? (v | 0) === v : v >>> 0 === v);
+  return fits ? undefined : 'wider';
 }
