@@ -331,14 +331,20 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     const node = this.flat.nodes[plan.index];
     const behavior = this.options.library.behaviors.get(plan.type);
     if (!behavior) return { plan, mems: [], inWasm: false };
-    const inputNames = node.inputs.map((p) => p.name);
+    // The part's declared inputs: one the node leaves out reads 0, as in the interpreter.
+    const declared = this.options.library.definitions.resolveCircuit(plan.type)?.inputs ?? [];
+    const ports = [
+      ...node.inputs,
+      ...declared.filter((d) => !node.inputs.some((p) => p.name === d.name)),
+    ];
+    const inputNames = ports.map((p) => p.name);
     const scalarState = [...plan.scalars.keys()];
     const runtimeArgs = plan.argAddr !== undefined ? [VALUE_ARG] : [];
     const args: Record<string, unknown> = { ...node.arguments };
     if (plan.argAddr !== undefined) delete args[VALUE_ARG];
     const common = {
       inputNames,
-      inputWidths: Object.fromEntries(node.inputs.map((p) => [p.name, portBits(p.portType)])),
+      inputWidths: Object.fromEntries(ports.map((p) => [p.name, portBits(p.portType)])),
       args,
       scalarState,
       outputNames: node.outputs.map((p) => p.name),

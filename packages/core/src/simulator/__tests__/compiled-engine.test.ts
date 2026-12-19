@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { internalsOf } from '../../circuit/internals.js';
 import { EXAMPLES } from '../../examples/catalog.js';
-import type { MemoryType } from '../../ir/circuit-ir.js';
+import type { CircuitIR, MemoryType, PortType } from '../../ir/circuit-ir.js';
 import { executeCircuitCode } from '../../source/execute.js';
 import { getStdLibrary } from '../../std/library.js';
 import type { CompiledSimulatorEngine } from '../compiled/compiled-engine.js';
@@ -259,6 +259,78 @@ describe('each translated part matches its own eval', () => {
         }
       });
     }
+  }
+});
+
+describe('each part in a circuit matches the interpreter', () => {
+  // Built the way a circuit uses them: default arguments, inputs from ports,
+  // and once more with the last input left off, which reads 0.
+  const lib = getStdLibrary();
+  const port = (p: { name: string; portType: PortType }, id: string) => ({
+    ...p,
+    id: `${id}_${p.name}`,
+  });
+  const wrap = (name: string, component: CircuitIR, dropLast: boolean): CircuitIR => {
+    const inputs = dropLast ? component.inputs.slice(0, -1) : component.inputs;
+    const wire = (
+      from: string,
+      fromPort: string,
+      to: string,
+      toPort: string,
+      portType: PortType,
+    ) => ({
+      id: `${from}.${fromPort}>${to}.${toPort}`,
+      source: { nodeId: from, portName: fromPort },
+      target: { nodeId: to, portName: toPort },
+      portType,
+    });
+    return {
+      version: 1,
+      name: `Wrap_${name}`,
+      inputs: inputs.map((p) => ({ name: p.name, portType: p.portType })),
+      outputs: component.outputs.map((p) => ({ name: p.name, portType: p.portType })),
+      clocks: [],
+      state: [],
+      nodes: [
+        {
+          id: 'u',
+          componentRef: name,
+          arguments: {},
+          inputs: inputs.map((p) => port(p, 'u')),
+          outputs: component.outputs.map((p) => port(p, 'u')),
+          clocks: [],
+        },
+      ],
+      connections: [
+        ...inputs.map((p) => wire('', p.name, 'u', p.name, p.portType)),
+        ...component.outputs.map((p) => wire('u', p.name, '', p.name, p.portType)),
+      ],
+      implementation: { kind: 'composite' },
+    } as CircuitIR;
+  };
+  for (const [name] of lib.behaviors) {
+    const component = lib.definitions.resolveCircuit(name);
+    if (!component || component.state.length > 0 || component.inputs.length === 0) continue;
+    it(name, () => {
+      for (const dropLast of [false, true]) {
+        const flat = () => elaborate(wrap(name, component, dropLast), lib.definitions);
+        const interp = createEngine(flat(), { library: lib, engine: 'interpreter' });
+        const compiled = createEngine(flat(), { library: lib, engine: 'compiled' });
+        const random = rng(3);
+        const inputs = dropLast ? component.inputs.slice(0, -1) : component.inputs;
+        for (let n = 0; n < 200; n++) {
+          for (const p of inputs) {
+            const mask = p.portType.kind === 'bus' ? 2 ** p.portType.width - 1 : 1;
+            const v = random() & mask;
+            interp.setInput(p.name, v);
+            compiled.setInput(p.name, v);
+          }
+          interp.runCombinational();
+          compiled.runCombinational();
+          expectSame(interp, compiled, `${dropLast ? 'last input off, ' : ''}step ${n}`);
+        }
+      }
+    });
   }
 });
 

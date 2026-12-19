@@ -293,13 +293,14 @@ class FnTranslator {
       top.set(name, { t: 'memory', local: addParam(T.i32, 'memory'), ...mem, name: key });
     } else if (this.spec.scalarState.includes(key)) {
       top.set(name, { t: 'local', idx: addParam(T.f64, 'state'), k: 'f64' });
+    } else if (this.spec.inputNames.includes(key)) {
+      // A port wins over an argument of the same name, as in the interpreter.
+      const w = this.spec.inputWidths?.[key];
+      top.set(name, { t: 'local', idx: addParam(T.i32, 'input'), k: 'u32', w });
     } else if (this.spec.runtimeArgs?.includes(key)) {
       const idx = addParam(T.f64, 'arg');
       top.set(name, { t: 'local', idx, k: 'f64' });
       if (fallback) into.prologue.push(...this.runtimeDefault(idx, fallback, top));
-    } else if (this.spec.inputNames.includes(key)) {
-      const w = this.spec.inputWidths?.[key];
-      top.set(name, { t: 'local', idx: addParam(T.i32, 'input'), k: 'u32', w });
     } else {
       top.set(name, { t: 'const', v: this.constArg(key, fallback, top) });
     }
