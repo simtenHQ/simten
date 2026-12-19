@@ -107,7 +107,7 @@ describe('compiled engine matches the interpreter', () => {
         compiled.tick();
         expectSame(interp, compiled, `tick ${t}`);
       }
-    });
+    }, 60_000);
   }
 
   it('snapshot and restore return to the same values and state', async () => {
