@@ -6,6 +6,8 @@
  * allows, from what the game loads:
  *   script-src  'unsafe-inline'  the theme and newcomer scripts in <head>, and
  *                                TanStack Start's hydration scripts.
+ *               'wasm-unsafe-eval' the level map is a circuit, and circuits
+ *                                compile to WebAssembly.
  *               cdn.jsdelivr.net Monaco and the TypeScript compiler.
  *               static.cloudflareinsights.com  Cloudflare Web Analytics.
  *   style-src   'unsafe-inline'  React style props, React Flow and Monaco.
@@ -27,7 +29,7 @@ export function gameCsp(sandboxOrigin?: string): string {
   const sandbox = sandboxOrigin || PROD_SANDBOX_ORIGIN;
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://static.cloudflareinsights.com",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
     "font-src 'self' data: https://cdn.jsdelivr.net",
     "img-src 'self' data: blob:",
