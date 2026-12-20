@@ -56,6 +56,8 @@ export interface NumericCircuit {
 
   /** onTick for each type index, when the type has one */
   onTicks: (OnTickEntry | undefined)[];
+  /** Each node's memories and their depths in words: a write at or past one is dropped. */
+  memoryDepths: (ReadonlyMap<string, number> | undefined)[];
 
   /** First port index for this node */
   nodePortStart: Uint32Array;

@@ -23,7 +23,11 @@ import { parse } from 'acorn';
 import { NO_EVAL } from '../../circuit/behavior.js';
 import type { ArgumentValue, BitValue, BusValue, MemoryType } from '../../ir/circuit-ir.js';
 import { getDefaultValue } from '../../ir/circuit-ir.js';
-import { compileForSimulation, createNumericSequentialState } from '../compile-circuit.js';
+import {
+  compileForSimulation,
+  createNumericSequentialState,
+  nodeMemories,
+} from '../compile-circuit.js';
 import { unknownNodeMessage } from '../engine.js';
 import type { EvalContext } from '../evaluators/types.js';
 import { NumericEventQueue } from '../numeric-event-queue.js';
@@ -299,9 +303,8 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
         stateNames: blocks.map((b) => b.name),
       };
       this.plans.push(plan);
-      const memories = blocks
-        .filter((b) => b.stateType.kind === 'memory')
-        .map((b) => this.memorySpec(i, b.name, b.stateType as MemoryType));
+      const sizes = nodeMemories(this.flat.nodes[i], this.options.library.definitions);
+      const memories = [...sizes].map(([name, type]) => this.memorySpec(i, name, type));
       out.push({ plan, memories });
       if (blocks.length === 0) plan.argAddr = argCount++;
       for (const b of blocks)

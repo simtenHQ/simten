@@ -16,6 +16,7 @@ import { internalsOf } from '../../circuit/internals.js';
 import { EXAMPLES } from '../../examples/catalog.js';
 import type { CircuitIR, MemoryType, PortType } from '../../ir/circuit-ir.js';
 import { executeCircuitCode } from '../../source/execute.js';
+import { Constant, DualPortRAM } from '../../std/index.js';
 import { getStdLibrary } from '../../std/library.js';
 import type { CompiledSimulatorEngine } from '../compiled/compiled-engine.js';
 import { translate, Untranslatable } from '../compiled/translate.js';
@@ -464,6 +465,70 @@ describe('JavaScript semantics the translator has to keep', () => {
       compiled.runCombinational();
       expectSame(interp, compiled, `a = ${v}`);
     }
+  });
+
+  it("a write past a memory's last word is dropped, on both engines", () => {
+    // As Verilog drops a write outside an array: a 16-word memory addressed by 8 bits.
+    const Small = circuit('Small', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      state: { memory: mem(16, 8) },
+      eval: ({ a, memory }) => ({ out: memory[a & 0xff] }),
+      onTick: ({ a, memory }) => {
+        memory[a & 0xff] = 7;
+        return { memory };
+      },
+    });
+    const { interp, compiled } = both(wrapped(Small));
+    for (const v of [3, 20, 255, 15]) {
+      interp.setInput('a', v);
+      compiled.setInput('a', v);
+      interp.tick();
+      compiled.tick();
+      expectSame(interp, compiled, `wrote at ${v}`);
+    }
+    expect(normalize(interp.getState()?.currentState.get('p') ?? 0)).toEqual([
+      [3, 7],
+      [15, 7],
+    ]);
+  });
+
+  it("sizes a memory from its own options, not its component's defaults", () => {
+    // The NES cartridge's PRG RAM: DualPortRAM's default is 256 words.
+    const Big = circuit('Big', {
+      inputs: { addr: bus(13), data: bus(8) },
+      outputs: { out: bus(8) },
+      // Another DualPortRAM at its default size, so the name has two sizes in this circuit.
+      nodes: {
+        small: DualPortRAM(),
+        ram: DualPortRAM({ addressWidth: 13, dataWidth: 8 }),
+        one: Constant({ value: 1 }),
+      },
+      connect: ({ inputs, outputs, nodes: { ram, one } }) => [
+        inputs.addr.to(ram.addrA, ram.addrB),
+        inputs.data.to(ram.dataA),
+        one.out.to(ram.weA),
+        ram.outB.to(outputs.out),
+      ],
+    });
+    const { interp, compiled } = both(Big);
+    for (const [addr, data] of [
+      [0x1fff, 0xff],
+      [0x100, 0],
+      [5, 5],
+    ]) {
+      for (const e of [interp, compiled]) {
+        e.setInput('addr', addr);
+        e.setInput('data', data);
+        e.tick();
+      }
+      expectSame(interp, compiled, `wrote ${data} at ${addr}`);
+    }
+    expect(compiled.getPortValues().get('out')).toBe(5);
+    expect(normalize(compiled.getState()?.currentState.get('ram') ?? 0)).toEqual([
+      [5, 5],
+      [0x1fff, 0xff],
+    ]);
   });
 
   it('a memory write takes its index before its value', () => {

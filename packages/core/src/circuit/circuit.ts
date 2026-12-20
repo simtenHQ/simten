@@ -1002,10 +1002,14 @@ function buildIrNodes(nodes: Record<string, Circuit>): Node[] {
   const irNodes: Node[] = [];
   for (const [nodeId, comp] of Object.entries(nodes)) {
     const { ir, args } = internalsOf(comp);
+    const memories = Object.fromEntries(
+      ir.state.flatMap((b) => (b.stateType.kind === 'memory' ? [[b.name, b.stateType]] : [])),
+    );
     irNodes.push({
       id: nodeId,
       componentRef: ir.name,
       arguments: args,
+      ...(Object.keys(memories).length > 0 ? { memories } : {}),
       inputs: ir.inputs.map((p: PortDescriptor) => ({
         id: `${nodeId}.${p.name}`,
         name: p.name,

@@ -173,6 +173,12 @@ export interface Node {
   inputs: PortInstance[];
   outputs: PortInstance[];
   clocks: ClockInstance[];
+  /**
+   * This instance's memories, by state name. A factory can size a memory from
+   * its options (`DualPortRAM({ addressWidth: 13 })`), and the definition
+   * registered under the component's name has only one size.
+   */
+  memories?: Record<string, MemoryType>;
 }
 
 // ============================================================================
