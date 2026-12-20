@@ -119,7 +119,7 @@ describe('PaletteDisplayNode', () => {
 describe('paintFrame', () => {
   it('colours each pixel from the palette, black past its end', () => {
     const rgba = new Uint8ClampedArray(3 * 4);
-    paintFrame(rgba, '\x00\x30\x3f', 3, 1, PALETTE_2C02.slice(0, 0x31));
+    paintFrame(rgba, new Uint8Array([0, 0x30, 0x3f]), 3, 1, PALETTE_2C02.slice(0, 0x31));
     expect(colours(rgba)).toEqual([PALETTE_2C02[0], PALETTE_2C02[0x30], 0]);
     expect(rgba[3]).toBe(0xff);
   });

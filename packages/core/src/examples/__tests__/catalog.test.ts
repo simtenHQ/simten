@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../../simulator/simulate.js';
-import type { SimulatorSnapshot } from '../../simulator/types.js';
+import { nodesOf } from '../../simulator/simulation.js';
 import { executeCircuitCode } from '../../source/execute.js';
 import { EXAMPLE_INLINE_LIMIT, EXAMPLES, type ExampleCircuit, exampleSource } from '../catalog.js';
 
@@ -69,9 +69,7 @@ describe('example catalog', () => {
     )!;
     const sim = simulate(top);
     sim.tick(400);
-    const snapshot = sim.snapshot() as unknown as SimulatorSnapshot;
-    const state = snapshot.sequentialState?.currentState;
-    const text = [...(state?.entries() ?? [])].find(([id]) => id === 'console')?.[1];
-    expect(text).toBe('Hello from the 6502!\n');
+    // What the console shows: its view of the bytes it holds.
+    expect(nodesOf(sim).peripherals().get('console')).toBe('Hello from the 6502!\n');
   });
 });

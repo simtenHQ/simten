@@ -32,6 +32,7 @@ import {
   libraryOf,
   nodesOf,
   type SimulationNodes,
+  type StateView,
 } from '@simten/core/internal';
 import type {
   BehaviorSource,
@@ -183,7 +184,8 @@ function sourceCompile(result: ExecuteResult): HostCompile {
 function sameSource(entry: Behavior, info: BehaviorSource): boolean {
   return (
     String(entry.evalFn) === info.evalSource &&
-    (entry.onTickFn ? String(entry.onTickFn) : undefined) === info.onTickSource
+    (entry.onTickFn ? String(entry.onTickFn) : undefined) === info.onTickSource &&
+    (entry.view ? String(entry.view) : undefined) === info.viewSource
   );
 }
 
@@ -199,14 +201,15 @@ function rebuildBehaviors(sources: Record<string, BehaviorSource>): Map<string, 
   for (const [name, info] of Object.entries(sources)) {
     const existing = table.get(name);
     if (existing && sameSource(existing, info)) continue;
-    const rebuild = (src: string) => new Function(`return (${src})`)() as BehaviorFn;
+    const rebuild = <F>(src: string) => new Function(`return (${src})`)() as F;
     try {
       table.set(name, {
         inputNames: info.inputNames,
         outputNames: info.outputNames,
-        evalFn: rebuild(info.evalSource),
-        onTickFn: info.onTickSource ? rebuild(info.onTickSource) : undefined,
+        evalFn: rebuild<BehaviorFn>(info.evalSource),
+        onTickFn: info.onTickSource ? rebuild<BehaviorFn>(info.onTickSource) : undefined,
         stateKeys: info.stateKeys,
+        ...(info.viewSource ? { view: rebuild<StateView>(info.viewSource) } : {}),
       });
     } catch (e) {
       throw new HostError(
@@ -290,6 +293,7 @@ function openSimulation(target: Openable, request: Request<'open'>): Opened {
   const simulation = createSimulation(target.ir, library, {
     history: request.history,
     memory: request.memory,
+    engine: request.engine,
   });
   // Power-on: the inputs start here, and cycle 0 and history begin with them.
   // `reset` leaves the inputs where they are, as a reset line does.

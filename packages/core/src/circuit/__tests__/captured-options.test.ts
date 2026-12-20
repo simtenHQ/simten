@@ -20,7 +20,11 @@ type AToY = Circuit<{ a: PortType }, { y: PortType }>;
 type Factory = (opts?: { k?: number }) => AToY;
 
 /** Two nodes side by side with a = 5 into both; returns their outputs. */
-function sideBySide(p: AToY, q: AToY): [number, number] {
+function sideBySide(
+  p: AToY,
+  q: AToY,
+  engine: 'compiled' | 'interpreter' = 'compiled',
+): [number, number] {
   const Top = circuit('SideBySide', {
     inputs: { a: bus(8) },
     outputs: { y1: bus(8), y2: bus(8) },
@@ -31,7 +35,7 @@ function sideBySide(p: AToY, q: AToY): [number, number] {
       nodes.q.y.to(outputs.y2),
     ],
   });
-  const sim = simulate(Top);
+  const sim = simulate(Top, { engine });
   sim.set({ a: 5 });
   return [sim.get('y1'), sim.get('y2')];
 }
@@ -78,8 +82,17 @@ describe('factory variables read by eval or onTick', () => {
     expect(() => sideBySide(Wrap(1), Wrap(2))).toThrow(/Instances of 'AddK' differ in 'k'/);
   });
 
-  it('keeps a captured option that every instance agrees on', () => {
-    expect(sideBySide(CapturingAddK({ k: 3 }), CapturingAddK({ k: 3 }))).toEqual([8, 8]);
+  it('keeps a captured option that every instance agrees on, on the interpreter', () => {
+    expect(sideBySide(CapturingAddK({ k: 3 }), CapturingAddK({ k: 3 }), 'interpreter')).toEqual([
+      8, 8,
+    ]);
+  });
+
+  it('asks for a captured option to be destructured, on the compiled engine', () => {
+    // An eval compiles from its own source text, where the factory's `k` isn't visible.
+    expect(() => sideBySide(CapturingAddK({ k: 3 }), CapturingAddK({ k: 3 }))).toThrow(
+      /unknown name 'k'.*destructure 'k'/,
+    );
   });
 
   it('gives each instance its own option when the eval destructures it', () => {

@@ -39,7 +39,7 @@ Everything is decided when the circuit is built. A `for` loop whose bounds are k
 
 The rule throughout: JavaScript's semantics exactly, or `Untranslatable`. A value is an f64 unless JavaScript itself makes it a 32-bit integer (a bitwise result, a comparison, a port). `w` on a value records that it is a non-negative integer below 2^w, which is what lets memories stay narrow. `u` records that its NaN stands for undefined.
 
-For now, a part that doesn't translate runs through the interpreter's own wrapper. Decision 0011 makes that an error once the text and screen parts keep their contents in memory.
+A part that doesn't translate is a `CompileError`: each kind of part once, with the reason and the line. A loop known only at run time that turns more than ten million times in one call is an error too, rather than a hung tab. The interpreter (`engine: 'interpreter'`) still runs anything; it is the reference the tests compare against, and the off switch.
 
 ## Tests
 

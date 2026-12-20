@@ -23,7 +23,15 @@ export interface Behavior {
   evalFn: BehaviorFn;
   stateKeys?: string[];
   onTickFn?: BehaviorFn;
+  /** What the canvas shows of the state, when that isn't the state itself. */
+  view?: StateView;
 }
+
+/** A part's state as the canvas shows it: a console's text, a screen's frame. */
+export type StateView = (
+  state: unknown,
+  args: Readonly<Record<string, unknown>>,
+) => string | number | Uint8Array | ReadonlyMap<number, number> | undefined;
 
 /** Behavior by component name, for one compile. */
 export type BehaviorTable = ReadonlyMap<string, Behavior>;

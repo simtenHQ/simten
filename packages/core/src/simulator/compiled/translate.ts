@@ -5,8 +5,8 @@
  * Numbers are f64 by default, like JavaScript. A value is carried as a 32-bit
  * integer only where JavaScript itself has one: the result of a bitwise
  * operator, a comparison, or a port input (ports hold unsigned 32-bit values).
- * Anything the translator can't follow exactly throws `Untranslatable`, and the
- * engine runs that part through the interpreter's own wrapper instead.
+ * Anything the translator can't follow exactly throws `Untranslatable`, which
+ * the engine reports as a CompileError naming the part and the line.
  *
  * The translator is one class built in layers, each in `translate/` and each
  * extending the one before: `base` (locals, scopes, converting between kinds),
@@ -30,7 +30,7 @@ import {
 import { BLOCK_VOID, f64Const, Op, T, uleb } from './wasm.js';
 
 export type { MemorySpec, ParamSource, Translated, TranslateSpec } from './translate/types.js';
-export { NarrowFail, Untranslatable } from './translate/types.js';
+export { LOOP_LIMIT, NarrowFail, Untranslatable } from './translate/types.js';
 
 export function translate(spec: TranslateSpec): Translated {
   const src = `(${String(spec.fn)})`;

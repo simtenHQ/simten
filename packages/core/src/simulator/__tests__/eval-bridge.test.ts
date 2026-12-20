@@ -280,7 +280,11 @@ describe('memory in eval is read-only (#575)', () => {
       },
       onTick: ({ m }) => ({ m }),
     });
-    expect(() => simulate(EvalWrites)).toThrow(/eval wrote to memory 'm'.*belong in onTick/);
+    // The interpreter catches the write as it happens; the compiled engine refuses it up front.
+    expect(() => simulate(EvalWrites, { engine: 'interpreter' })).toThrow(
+      /eval wrote to memory 'm'.*belong in onTick/,
+    );
+    expect(() => simulate(EvalWrites)).toThrow(/eval writes memory/);
   });
 
   it('Map writes throw too, and reads still work', () => {
@@ -294,10 +298,13 @@ describe('memory in eval is read-only (#575)', () => {
       },
       onTick: ({ m }) => ({ m }),
     }));
-    const sim = simulate(Rom());
+    // Map methods in an eval run only on the interpreter.
+    const sim = simulate(Rom(), { engine: 'interpreter' });
     expect(sim.get('q')).toBe(1);
     sim.set({ addr: 1 });
     expect(sim.get('q')).toBe(42);
-    expect(() => simulate(Rom({ write: true }))).toThrow(/eval wrote to memory 'm'/);
+    expect(() => simulate(Rom({ write: true }), { engine: 'interpreter' })).toThrow(
+      /eval wrote to memory 'm'/,
+    );
   });
 });

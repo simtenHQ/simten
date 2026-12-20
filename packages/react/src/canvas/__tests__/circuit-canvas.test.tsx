@@ -166,7 +166,7 @@ const Pass = circuit('Pass', {
 })
 `;
 
-/** Compiles, then throws the first time the circuit settles. */
+/** Source that runs, then can't open: its eval throws, which can't compile to WebAssembly. */
 const THROWS = `
 const Boom = circuit('Boom', {
   inputs: { a: bit },
@@ -192,7 +192,9 @@ describe('CircuitCanvas when a circuit fails to open', () => {
         <Demo source={THROWS} />
       </SandboxProvider>,
     );
-    await waitFor(() => expect(seen.sim?.state.compileError?.message).toMatch(/boom on settle/));
+    await waitFor(() =>
+      expect(seen.sim?.state.compileError?.message).toMatch(/Can't compile a part:\n'.*' \(Boom\)/),
+    );
     expect(seen.sim?.state.error).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     await nodeShowing('Pass');

@@ -5,6 +5,7 @@
 import { bit, bus, mem } from '../circuit/bit-bus.js';
 import type { MemoryAccess } from '../circuit/builder-types.js';
 import { circuit } from '../circuit/circuit.js';
+import { bufferText, TEXT_BUFFER, type TextTick } from './text-buffer.js';
 
 /**
  * EtherType → protocol flags. Decodes the 16-bit EtherType field of an
@@ -176,6 +177,13 @@ export const MemBusMux = circuit('MemBusMux', {
   meta: { category: 'rv32i', icon: 'BUS', description: 'Memory bus multiplexer' },
 });
 
+/** What UART_TX's `onTick` reads: its bus pins and its text buffer. */
+interface UartTxTick extends Omit<TextTick, 'data' | 'we'> {
+  addr: number;
+  write_data: number;
+  mem_write: number;
+}
+
 /**
  * UART transmitter. Memory-mapped TX-only UART — a write to address 0
  * appends the low byte of `write_data` to the output text buffer (kept
@@ -188,16 +196,15 @@ export const MemBusMux = circuit('MemBusMux', {
 export const UART_TX = circuit('UART_TX', {
   inputs: { addr: bus(32), write_data: bus(32), mem_read: bit, mem_write: bit },
   outputs: { read_data: bus(32) },
-  state: { text: '' as string },
+  // The same ring of the last 4 KB as `Console` (see `bufferText`).
+  state: { text: mem(TEXT_BUFFER, 8), head: 0, length: 0 },
   eval: ({ mem_read }) => ({ read_data: mem_read ? 1 : 0 }),
-  onTick: ({ addr, write_data, mem_write, text }) => {
-    if (!mem_write) return { text };
-    const a = (addr as number) >>> 0;
-    if (a !== 0) return { text };
-    const char = String.fromCharCode((write_data as number) & 0xff);
-    const newText = ((text as string) ?? '') + char;
-    return { text: newText.length > 4096 ? newText.slice(-4096) : newText };
+  onTick: ({ addr, write_data, mem_write, text, head, length }: UartTxTick) => {
+    if (!mem_write || addr !== 0) return { text, head, length };
+    text[head] = write_data & 0xff;
+    return { text, head: (head + 1) & 4095, length: Math.min(length + 1, 4096) };
   },
+  view: bufferText,
   meta: { category: 'io', icon: 'TX', description: 'UART transmitter', synthesizable: false },
 });
 

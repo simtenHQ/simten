@@ -21,6 +21,8 @@ import type { ExportResult, VerilogExportOptions } from '@simten/core/verilog';
 export interface BehaviorSource {
   evalSource: string;
   onTickSource?: string;
+  /** The part's `view`, when it has one. */
+  viewSource?: string;
   inputNames: string[];
   outputNames: string[];
   stateKeys?: string[];
@@ -72,6 +74,8 @@ export type SessionRequest =
       history: number;
       /** Memory contents by node path, loaded before cycle 0 and kept by reset. */
       memory?: Record<string, MemoryContents>;
+      /** The engine; compiled when left out. `interpreter` is the off switch. */
+      engine?: 'compiled' | 'interpreter';
     }
   | {
       id: string;

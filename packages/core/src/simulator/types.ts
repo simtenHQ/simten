@@ -162,8 +162,9 @@ export interface InitOptions {
   /** Initial memory data for ROM/RAM components (nodeId -> address -> value) */
   initialMemory?: Map<string, Map<number, number>>;
   /**
-   * Which engine runs the circuit. `compiled` compiles it to WebAssembly
-   * (decision 0011); it is opt-in while it is checked against the interpreter.
+   * Which engine runs the circuit. `compiled`, the default, compiles it to
+   * WebAssembly (decision 0011). `interpreter` runs each part's JavaScript; it
+   * is the reference the compiled engine is tested against, and an off switch.
    */
   engine?: 'interpreter' | 'compiled';
 }
@@ -246,6 +247,8 @@ export interface SimulatorEngine {
   getOutput(nodeId: string, portName: string): BitValue | BusValue | undefined;
   getPortValues(): ReadonlyMap<string, BitValue | BusValue>;
   getState(): FlatSequentialState | null;
+  /** One node's state, without building every node's: what a canvas reads each frame. */
+  getNodeState(nodeId: string): PrimitiveState | undefined;
 
   // State management
   snapshot(): SimulatorSnapshot;

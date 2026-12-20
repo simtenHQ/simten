@@ -180,6 +180,7 @@ function behaviorSources(circuit: Circuit): Record<string, BehaviorSource> {
     sources[c.name] = {
       evalSource: behavior.evalFn.toString(),
       onTickSource: behavior.onTickFn?.toString(),
+      viewSource: behavior.view?.toString(),
       inputNames: behavior.inputNames,
       outputNames: behavior.outputNames,
       stateKeys: behavior.stateKeys,

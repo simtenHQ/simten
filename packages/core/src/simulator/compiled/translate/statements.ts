@@ -11,7 +11,7 @@ import type {
   UpdateExpression,
   VariableDeclaration,
 } from 'acorn';
-import { BLOCK_VOID, f64Const, Op, T, uleb } from '../wasm.js';
+import { BLOCK_VOID, f64Const, i32Const, Op, T, uleb } from '../wasm.js';
 import { foldBinary } from './fold.js';
 import { Objects } from './objects.js';
 import {
@@ -21,6 +21,7 @@ import {
   isVal,
   type Kind,
   kindType,
+  LOOP_LIMIT,
   type LocalBinding,
   locate,
   mayBeBool,
@@ -232,6 +233,18 @@ export abstract class Statements extends Objects {
     update: Expression | undefined,
   ): number[] {
     this.labels.push('break', 'loop');
+    // Count the turns: past LOOP_LIMIT the loop is taken to be endless.
+    const turns = this.local(T.i32);
+    const stop =
+      this.spec.loopGuard === undefined
+        ? [Op.unreachable]
+        : [Op.call, ...uleb(this.spec.loopGuard)];
+    // biome-ignore format: one WebAssembly instruction per row
+    const guard = [
+      Op.local_get, ...uleb(turns), ...i32Const(1), Op.i32_add, Op.local_tee, ...uleb(turns),
+      ...i32Const(LOOP_LIMIT), Op.i32_gt_u,
+      Op.if, BLOCK_VOID, ...stop, Op.end,
+    ];
     const testCode = test ? [...this.test(this.expr(test)), Op.i32_eqz, Op.br_if, ...uleb(1)] : [];
     this.labels.push('continue');
     this.branchDepth++;
@@ -242,10 +255,14 @@ export abstract class Statements extends Objects {
     this.labels.pop();
     this.labels.pop();
     return [
+      ...i32Const(0),
+      Op.local_set,
+      ...uleb(turns),
       Op.block,
       BLOCK_VOID,
       Op.loop,
       BLOCK_VOID,
+      ...guard,
       ...testCode,
       Op.block,
       BLOCK_VOID,

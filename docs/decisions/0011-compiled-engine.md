@@ -1,6 +1,6 @@
 # 0011. Circuits compile to WebAssembly; eval and onTick are a restricted language
 
-**Status:** Proposed. Amends 0001 and 0006. Steps 1 and 2 of the rollout are in the PR that adds this record.
+**Status:** Accepted. Amends 0001 and 0006. Rollout steps 1 to 3 are done.
 
 ## Context
 
@@ -35,11 +35,12 @@ RV32I matches CXXRTL (2.9 MHz). The NES is about 4x behind CXXRTL run as one mod
 
 ## Rollout
 
-1. The compiled engine in core behind `SimulatorEngine`, opt-in (`createEngine(flat, { engine: 'compiled' })`), with the side-by-side tests.
-2. Snapshot and restore, `getState`, `setNode`, reset, and errors from a failing part reported as they are now. Snapshots copy only the 4 KB memory pages written since the last one, so per-frame history stays cheap.
-3. In the sandbox: compile asynchronously, run on the interpreter until the module is ready, then switch.
-4. The checker as build errors and editor diagnostics; `Console`, `UART_TX` and `PaletteDisplay` on memory state.
-5. Compiled by default everywhere. Then delete the interpreter's run loop.
+1. The compiled engine in core behind `SimulatorEngine`, opt-in, with the side-by-side tests. Snapshot and restore, `getState`, `setNode` and reset as the interpreter has them; snapshots copy only the 4 KB memory pages written since the last one, so per-frame history stays cheap. (#657, with fixes in #658, #659, #664.)
+2. The translator covers every standard and Verilog-import part: loops with known bounds unrolled, a parameter taken whole, objects built field by field. A fuzzer checks it against JavaScript. (#662, #663, #665.)
+3. `Console`, `UART_TX` and `PaletteDisplay` on memory state, each with a `view` for what the canvas shows. The fallback removed, and compiled the default in core and the sandbox, with `engine: 'interpreter'` as the off switch.
+4. Deploy the sandbox. The module compiles in milliseconds, so the sandbox compiles before it runs; there is no interpreter warm-up to hand over from.
+5. The checker as editor diagnostics, and a docs page for the subset generated from the translator.
+6. Delete the interpreter's run loop, once the compiled engine has been the default for a while.
 
 Each step can be deployed and rolled back on its own.
 

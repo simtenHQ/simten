@@ -13,13 +13,10 @@
  * function; a loop of parts repeats until it settles. A tick is: settle if an
  * input changed, every onTick, then settle.
  *
- * A part whose eval or onTick doesn't translate still runs, through the
- * interpreter's own wrapper. That path is transitional: decision 0011 makes
- * untranslatable behavior an error once the text and screen parts keep their
- * contents in memory.
+ * Every eval and onTick must translate. One that doesn't is a CompileError
+ * naming the part, the reason and the line (decision 0011), not a slower path.
  */
 
-import { parse } from 'acorn';
 import { NO_EVAL } from '../../circuit/behavior.js';
 import type { ArgumentValue, BitValue, BusValue, MemoryType } from '../../ir/circuit-ir.js';
 import { getDefaultValue } from '../../ir/circuit-ir.js';
@@ -29,8 +26,6 @@ import {
   nodeMemories,
 } from '../compile-circuit.js';
 import { unknownNodeMessage } from '../engine.js';
-import type { EvalContext } from '../evaluators/types.js';
-import { NumericEventQueue } from '../numeric-event-queue.js';
 import type { NumericCircuit, NumericSequentialState } from '../numeric-types.js';
 import type { NumericPortValues } from '../numeric-values.js';
 import {
@@ -38,7 +33,6 @@ import {
   missingBehaviorMessage,
   propagateToTopLevelOutputs,
   toFlatPortValueMap,
-  updateNodeState,
 } from '../propagate.js';
 import { initializeFlatSequentialState } from '../sequential-init.js';
 import type {
@@ -54,6 +48,7 @@ import type {
   TickResult,
 } from '../types.js';
 import {
+  LOOP_LIMIT,
   type MemorySpec,
   NarrowFail,
   type Translated,
@@ -64,17 +59,16 @@ import {
 import { BLOCK_VOID, buildModule, type FuncDef, i32Const, memArg, Op, T, uleb } from './wasm.js';
 
 const PAGE = 4096;
-/** A memory bigger than this, in bytes, stays in JavaScript. */
+/** The largest memory a part can have, in bytes. */
 const MAX_COMPILED_MEMORY = 256 * 1024 * 1024;
 /** All of a circuit's compiled state together, in 64 KB WebAssembly pages: 2 GB. */
 const MAX_PAGES = 32768;
 /** The argument `setNode` writes on a node without state (Switch, Input, Constant). */
 const VALUE_ARG = 'value';
 
-const IMPORT_EVAL = 0;
-const IMPORT_TICK = 1;
-const IMPORT_UNSTABLE = 2;
-const IMPORTS = 3;
+const IMPORT_UNSTABLE = 0;
+const IMPORT_ENDLESS = 1;
+const IMPORTS = 2;
 
 interface Compiled {
   fn: number;
@@ -99,9 +93,6 @@ interface NodePlan {
   type: string;
   evalFn?: Compiled;
   tickFn?: Compiled;
-  /** Runs through the interpreter's wrapper (transitional). */
-  fallbackEval: boolean;
-  fallbackTick: boolean;
   /** State fields kept in WebAssembly memory: byte address of each scalar, and each memory. */
   scalars: Map<string, number>;
   memories: MemorySlot[];
@@ -116,10 +107,29 @@ interface NodePlan {
 /** What compiling found: how much compiled, and why anything didn't. */
 export interface CompileReport {
   nodes: number;
-  compiled: number;
-  fallback: { node: string; type: string; why: string }[];
   moduleBytes: number;
   compileMs: number;
+}
+
+/** A part whose eval or onTick can't compile: which node, its type, and why. */
+export interface CompileProblem {
+  node: string;
+  type: string;
+  why: string;
+}
+
+/** Parts that can't compile. The message names each kind of part once, with the reason. */
+export class CompileError extends Error {
+  constructor(readonly problems: CompileProblem[]) {
+    const byType = new Map<string, CompileProblem[]>();
+    for (const p of problems) byType.set(p.type, [...(byType.get(p.type) ?? []), p]);
+    const lines = [...byType.values()].map((ps) => {
+      const more = ps.length > 1 ? ` (and ${ps.length - 1} more like it)` : '';
+      return `'${ps[0].node}' (${ps[0].type})${more}: ${ps[0].why}`;
+    });
+    super(`Can't compile ${problems.length === 1 ? 'a part' : 'parts'}:\n${lines.join('\n')}`);
+    this.name = 'CompileError';
+  }
 }
 
 /** A snapshot: the interpreter's fields, built on first read, over a copy of the engine's memory. */
@@ -131,7 +141,8 @@ interface CompiledSnapshot extends SimulatorSnapshot {
     args: Float64Array;
     /** One entry per memory page; unchanged pages are shared with earlier snapshots. */
     pages: Uint8Array[];
-    fallbackState: (PrimitiveState | undefined)[];
+    /** State of parts with no state in WebAssembly, which only `setNode` changes. */
+    jsState: (PrimitiveState | undefined)[];
     /** An input or node was written after the last settle. */
     needsSettle: boolean;
   };
@@ -146,6 +157,10 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private plans: NodePlan[] = [];
   private nodesById = new Map<string, FlatNode>();
   private seq!: NumericSequentialState;
+  /** Clocks as `initializeFlatSequentialState` gives them; nothing changes them. */
+  private clocks: FlatSequentialState['clocks'] = new Map();
+  /** Each loop of parts, by the index `settle` reports it with. */
+  private loops: number[][] = [];
   private memory!: WebAssembly.Memory;
   private exports!: { settle: () => void; tick: () => void };
 
@@ -164,7 +179,6 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private dirty!: Uint8Array;
   /** The pages the last snapshot saw, shared by the next one where clean. */
   private lastPages: Uint8Array[] = [];
-  private fallbackStateful: number[] = [];
 
   private topLevelInputs = new Map<string, BitValue | BusValue>();
   private originalNodeValues = new Map<string, ArgumentValue | undefined>();
@@ -210,6 +224,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       this.options.library.definitions,
       this.options.initialMemory,
     );
+    this.clocks = flatState.clocks;
     return createNumericSequentialState(this.nc, flatState);
   }
 
@@ -218,13 +233,13 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     report: Omit<CompileReport, 'moduleBytes' | 'compileMs'>;
   } {
     const funcs: FuncDef[] = [];
-    const fallback: CompileReport['fallback'] = [];
+    const problems: CompileProblem[] = [];
     const translator = this.cachedTranslator(funcs);
-    this.fallbackStateful = [];
     const pending = this.planNodes();
     const placed = pending.map(({ plan, memories }) =>
-      this.translateNode(plan, memories, translator, fallback),
+      this.translateNode(plan, memories, translator, problems),
     );
+    if (problems.length > 0) throw new CompileError(problems);
     const totalBytes = this.placeMemories(placed);
     this.addDirtyPages(funcs);
 
@@ -249,15 +264,13 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     this.memory = new WebAssembly.Memory({ initial: pages });
     const bytes = buildModule(
       [
-        { module: 'env', name: 'evalNode', type: { params: [T.i32], results: [T.i32] } },
-        { module: 'env', name: 'tickNode', type: { params: [T.i32], results: [] } },
         { module: 'env', name: 'unstable', type: { params: [T.i32], results: [] } },
+        { module: 'env', name: 'endless', type: { params: [], results: [] } },
       ],
       funcs,
       pages,
     );
-    const compiled = this.plans.filter((p) => !p.fallbackEval && !p.fallbackTick).length;
-    return { bytes, report: { nodes: this.nc.nodeCount, compiled, fallback } };
+    return { bytes, report: { nodes: this.nc.nodeCount } };
   }
 
   /** Translate through a cache: parts with the same behavior, shape and arguments share one function. */
@@ -296,8 +309,6 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       const plan: NodePlan = {
         index: i,
         type,
-        fallbackEval: false,
-        fallbackTick: false,
         scalars: new Map(),
         memories: [],
         stateNames: blocks.map((b) => b.name),
@@ -332,15 +343,15 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   }
 
   /**
-   * Translate one node's eval and onTick. Its state lives in WebAssembly only
-   * when both translate; a node whose eval reads no state can still compile
-   * its eval when its onTick doesn't.
+   * Translate one node's eval and onTick, its state living in WebAssembly
+   * memory. Anything that doesn't translate, and state that isn't numbers,
+   * goes in `problems`.
    */
   private translateNode(
     plan: NodePlan,
     memories: MemorySpec[],
     translator: ReturnType<CompiledSimulatorEngine['cachedTranslator']>,
-    fallback: CompileReport['fallback'],
+    problems: CompileProblem[],
   ): { plan: NodePlan; mems: MemorySpec[]; inWasm: boolean } {
     const node = this.flat.nodes[plan.index];
     const behavior = this.options.library.behaviors.get(plan.type);
@@ -363,6 +374,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       scalarState,
       outputNames: node.outputs.map((p) => p.name),
       runtimeArgs,
+      loopGuard: IMPORT_ENDLESS,
     };
     const hasEval = behavior.evalFn !== NO_EVAL;
     const onTick = behavior.onTickFn;
@@ -393,49 +405,29 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       mems = mems.map((m) => ({ ...m, bytes: 8 }));
       ({ evalR, tickR } = translateBoth(mems));
     }
-    const stateOk =
-      mems.every((m) => m.depth * m.bytes <= MAX_COMPILED_MEMORY) &&
-      scalarState.every((k) => typeof this.stateField(plan.index, k) === 'number');
-    const evalOk = evalR === undefined || !(evalR instanceof Untranslatable);
-    const tickOk = tickR === undefined || !(tickR instanceof Untranslatable);
-    const inWasm = plan.stateNames.length > 0 && stateOk && evalOk && tickOk;
-    this.assignBehavior(plan, evalR, tickR, inWasm, hasEval);
-    if (plan.fallbackEval || plan.fallbackTick) {
-      const why =
-        evalR instanceof Untranslatable
-          ? `eval: ${evalR.message}`
-          : tickR instanceof Untranslatable
-            ? `onTick: ${tickR.message}`
-            : 'state is not numeric, or memory is too large';
-      fallback.push({ node: node.id, type: plan.type, why });
-    }
-    plan.reads = plan.fallbackEval
-      ? paramNames(behavior.evalFn, inputNames)
-      : new Set(plan.evalFn?.t.reads);
-    if (!inWasm) plan.scalars.clear();
+    const fail = (why: string) => {
+      problems.push({ node: node.id, type: plan.type, why });
+      return { plan, mems, inWasm: false };
+    };
+    if (evalR instanceof Untranslatable) return fail(`eval: ${evalR.message}`);
+    if (tickR instanceof Untranslatable) return fail(`onTick: ${tickR.message}`);
+    const stateWhy = this.stateProblem(plan, mems, scalarState);
+    if (stateWhy) return fail(stateWhy);
+    plan.evalFn = evalR;
+    plan.tickFn = tickR;
+    plan.reads = new Set(plan.evalFn?.t.reads);
+    const inWasm = plan.stateNames.length > 0;
     return { plan, mems, inWasm };
   }
 
-  private assignBehavior(
-    plan: NodePlan,
-    evalR: Compiled | Untranslatable | undefined,
-    tickR: Compiled | Untranslatable | undefined,
-    inWasm: boolean,
-    hasEval: boolean,
-  ): void {
-    const evalC = evalR instanceof Untranslatable ? undefined : evalR;
-    const tickC = tickR instanceof Untranslatable ? undefined : tickR;
-    const evalReadsState =
-      evalC?.t.params.some((p) => p.from === 'state' || p.from === 'memory') ?? false;
-    if (evalC && (inWasm || !evalReadsState)) plan.evalFn = evalC;
-    else plan.fallbackEval = hasEval;
-    if (tickR === undefined) return;
-    if (inWasm && tickC) {
-      plan.tickFn = tickC;
-    } else {
-      plan.fallbackTick = true;
-      this.fallbackStateful.push(plan.index);
-    }
+  /** Why a node's state can't live in WebAssembly memory, if it can't. */
+  private stateProblem(plan: NodePlan, mems: MemorySpec[], scalars: string[]): string | undefined {
+    const big = mems.find((m) => m.depth * m.bytes > MAX_COMPILED_MEMORY);
+    if (big) return `memory '${big.name}' (${big.depth} words) is larger than 256 MB`;
+    const odd = scalars.find((k) => typeof this.stateField(plan.index, k) !== 'number');
+    if (odd)
+      return `state '${odd}' must be a number, not ${typeof this.stateField(plan.index, odd)}`;
+    return undefined;
   }
 
   /** Place compiled memories, page-aligned, after the dirty bytes. Returns the bytes used. */
@@ -488,6 +480,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
 
   /** Every evaluated part once, in dependency order; a loop repeats until nothing changes. */
   private emitSettle(): { settle: number[]; locals: T[] } {
+    this.loops = [];
     const nc = this.nc;
     const maxOut = Math.max(1, ...Array.from(nc.nodeOutputCount));
     const locals: T[] = [...Array(maxOut).fill(T.i32), T.i32, T.i32];
@@ -503,6 +496,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
         continue;
       }
       const limit = Math.ceil(cap / comp.nodes.length);
+      const loop = this.loops.push(comp.nodes) - 1;
       // biome-ignore format: one WebAssembly instruction per row
       append(settle, [
         ...i32Const(0), Op.local_set, ...uleb(iter),
@@ -515,7 +509,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       append(settle, [
         Op.local_get, ...uleb(iter), ...i32Const(1), Op.i32_add, Op.local_tee, ...uleb(iter),
         ...i32Const(limit), Op.i32_gt_u,
-        Op.if, BLOCK_VOID, ...i32Const(comp.nodes[0]), Op.call, ...uleb(IMPORT_UNSTABLE), Op.end,
+        Op.if, BLOCK_VOID, ...i32Const(loop), Op.call, ...uleb(IMPORT_UNSTABLE), Op.end,
         Op.local_get, ...uleb(changed), Op.br_if, ...uleb(0),
         Op.end,
       ]);
@@ -527,10 +521,6 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private emitTick(): number[] {
     const tick: number[] = [];
     for (const plan of this.plans) {
-      if (plan.fallbackTick) {
-        tick.push(...i32Const(plan.index), Op.call, ...uleb(IMPORT_TICK));
-        continue;
-      }
       if (!plan.tickFn) continue;
       const keys = [...plan.scalars.keys()];
       tick.push(...this.pushParams(plan, plan.tickFn.t), Op.call, ...uleb(plan.tickFn.fn));
@@ -554,42 +544,21 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     this.scalars = new Float64Array(buffer, this.scalarBase, this.scalarBytes / 8);
     this.args = new Float64Array(buffer, this.argBase, this.argBytes / 8);
     this.dirty = new Uint8Array(buffer, this.dirtyBase, this.pageCount);
-    const vals = this.values.values;
-    const engine = this;
-    const ctx: EvalContext = {
-      circuit: nc,
-      values: this.values,
-      // The state is replaced on reset and restore; read the current one.
-      get state() {
-        return engine.seq;
-      },
-      queue: new NumericEventQueue(1),
-      nodeIndex: 0,
-      portStart: 0,
-      inputCount: 0,
-      outputCount: 0,
-    };
     const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), {
       env: {
         mem: this.memory,
-        evalNode: (i: number): number => {
-          const start = nc.nodePortStart[i] + nc.nodeInputCount[i];
-          const count = nc.nodeOutputCount[i];
-          const before = vals.slice(start, start + count);
-          ctx.nodeIndex = i;
-          ctx.portStart = nc.nodePortStart[i];
-          ctx.inputCount = nc.nodeInputCount[i];
-          ctx.outputCount = count;
-          nc.evaluators[nc.primitiveTypeIndex[i]]?.(ctx);
-          for (let k = 0; k < count; k++) if (vals[start + k] !== before[k]) return 1;
-          return 0;
-        },
-        tickNode: (i: number) => {
-          updateNodeState(nc, this.seq, ctx, i);
-        },
-        unstable: (i: number) => {
+        endless: () => {
           throw new Error(
-            `Propagation did not stabilize: a combinational loop through '${nc.indexToNodeId[i]}' is oscillating.`,
+            `A loop in an eval or onTick turned more than ${LOOP_LIMIT.toLocaleString('en')} times in one call; it looks endless.`,
+          );
+        },
+        // Worded as the interpreter words it, naming the loop's parts.
+        unstable: (loop: number) => {
+          const parts = this.loops[loop].map((i) => nc.indexToNodeId[i]);
+          const more = parts.length > 8 ? `, and ${parts.length - 8} more` : '';
+          throw new Error(
+            `Propagation did not stabilize after ${maxPropagationIterations(nc.nodeCount)} evaluations: ` +
+              `a combinational loop is oscillating. Still changing: ${parts.slice(0, 8).join(', ')}${more}.`,
           );
         },
       },
@@ -601,7 +570,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   /** Strongly connected groups of evaluated nodes, dependencies first. */
   private components(): { nodes: number[]; cyclic: boolean }[] {
     const nc = this.nc;
-    const evaluated = (i: number) => !!this.plans[i].evalFn || this.plans[i].fallbackEval;
+    const evaluated = (i: number) => !!this.plans[i].evalFn;
     const deps: number[][] = Array.from({ length: nc.nodeCount }, () => []);
     for (let i = 0; i < nc.nodeCount; i++) {
       if (!evaluated(i)) continue;
@@ -644,21 +613,8 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private emitEval(i: number, detect: boolean, changedLocal: number, locals: T[]): number[] {
     const plan = this.plans[i];
     const nc = this.nc;
-    if (!plan.evalFn) {
-      if (!plan.fallbackEval) return [];
-      const call = [...i32Const(i), Op.call, ...uleb(IMPORT_EVAL)];
-      return detect
-        ? [
-            ...call,
-            Op.local_get,
-            ...uleb(changedLocal),
-            Op.i32_or,
-            Op.local_set,
-            ...uleb(changedLocal),
-          ]
-        : [...call, Op.drop];
-    }
     const c = plan.evalFn;
+    if (!c) return [];
     if (!c.inline) {
       const base = locals.length;
       const t = translate({ ...c.spec, inlineBase: base });
@@ -906,10 +862,6 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     } catch (e) {
       throw this.asError(e);
     }
-    for (const i of this.fallbackStateful) {
-      const next = this.seq.nextState[i];
-      if (next !== undefined) this.seq.currentState[i] = next;
-    }
     this.cycleCount++;
     this.seq.cycleCount = this.cycleCount;
     this.runSettle();
@@ -976,11 +928,18 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       this.cachedState = {
         currentState,
         nextState: new Map(currentState),
-        clocks: new Map(),
+        clocks: new Map(this.clocks),
         cycleCount: this.cycleCount,
       };
     }
     return this.cachedState;
+  }
+
+  getNodeState(nodeId: string): PrimitiveState | undefined {
+    if (this.cachedState) return this.cachedState.currentState.get(nodeId);
+    const i = this.nc.nodeIdToIndex.get(nodeId);
+    if (i === undefined) return undefined;
+    return this.readState(this.plans[i], this.scalars, (m) => this.memoryView(m));
   }
 
   snapshot(): SimulatorSnapshot {
@@ -1004,7 +963,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       scalars: this.scalars.slice(),
       args: this.args.slice(),
       pages,
-      fallbackState: this.seq.currentState.slice(),
+      jsState: this.seq.currentState.slice(),
       needsSettle: this.needsSettle,
     };
     const nodeValues = new Map<string, ArgumentValue | undefined>();
@@ -1036,7 +995,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
         if (!sequentialState) {
           const currentState = new Map<string, PrimitiveState>();
           for (const plan of engine.plans) {
-            const fromJs = compiled.fallbackState[plan.index];
+            const fromJs = compiled.jsState[plan.index];
             if (fromJs === undefined && !plan.scalars.size && !plan.memories.length) continue;
             currentState.set(
               engine.nc.indexToNodeId[plan.index],
@@ -1050,7 +1009,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
           sequentialState = {
             currentState,
             nextState: new Map(currentState),
-            clocks: new Map(),
+            clocks: new Map(engine.clocks),
             cycleCount,
           };
         }
@@ -1087,8 +1046,8 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       this.args.set(saved.args);
       const all = new Uint8Array(this.memory.buffer);
       for (const [p, page] of saved.pages.entries()) all.set(page, this.memoriesBase + p * PAGE);
-      this.seq.currentState = saved.fallbackState.slice();
-      this.seq.nextState = saved.fallbackState.slice();
+      this.seq.currentState = saved.jsState.slice();
+      this.seq.nextState = saved.jsState.slice();
       this.dirty.fill(0);
       this.lastPages = saved.pages;
       this.cycleCount = snapshot.cycleCount;
@@ -1245,30 +1204,4 @@ function primitiveArgs(args: Record<string, unknown>): Record<string, unknown> {
     if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') out[k] = v;
   }
   return out;
-}
-
-/** The input names a function destructures, or undefined when it can't tell. */
-function paramNames(fn: unknown, inputNames: string[]): Set<string> | undefined {
-  try {
-    const program = parse(`(${String(fn)})`, { ecmaVersion: 'latest' });
-    const stmt = program.body[0];
-    if (stmt?.type !== 'ExpressionStatement') return undefined;
-    const f = stmt.expression;
-    if (f.type !== 'ArrowFunctionExpression' && f.type !== 'FunctionExpression') return undefined;
-    const p = f.params[0];
-    if (!p) return new Set();
-    if (p.type !== 'ObjectPattern') return undefined;
-    const names = new Set<string>();
-    for (const prop of p.properties) {
-      if (prop.type !== 'Property' || prop.computed) return undefined;
-      const key =
-        prop.key.type === 'Identifier'
-          ? prop.key.name
-          : String((prop.key as { value?: unknown }).value);
-      if (inputNames.includes(key)) names.add(key);
-    }
-    return names;
-  } catch {
-    return undefined;
-  }
 }
