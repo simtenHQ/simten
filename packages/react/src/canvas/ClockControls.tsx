@@ -158,12 +158,21 @@ interface ClockBarProps {
   pulseRun?: boolean;
 }
 
-/** Top of the speed slider. The engine does a few thousand cycles/s on an
- *  imported netlist and ~16k on a hand-written one, so this is roughly where
- *  asking for more stops buying anything. */
-const MAX_SPEED = 10_000;
+/** Top of the speed slider. The compiled engine does a few million cycles/s on
+ *  a CPU-sized circuit; the sandbox runs what fits in each frame, so asking for
+ *  more than the circuit can do just runs it flat out. */
+const MAX_SPEED = 10_000_000;
 
-/** The slider is logarithmic. Linear would be useless here: with a 10k ceiling
+/** A speed as it fits the bar: 950, 12k, 2.5M. */
+export function formatSpeed(speed: number): string {
+  const short = (n: number) => n.toFixed(1).replace(/\.0$/, '');
+  if (speed < 1000) return String(speed);
+  if (speed < 9950) return `${short(speed / 1000)}k`;
+  if (speed < 999_500) return `${Math.round(speed / 1000)}k`;
+  return `${short(speed / 1_000_000)}M`;
+}
+
+/** The slider is logarithmic. Linear would be useless here: with a 10M ceiling
  *  on an 80px track, everything under 100 tick/s — which is the whole range the
  *  game and any step-through debugging live in — lands in the first half-pixel.
  *  On a log track each decade gets an equal share. */
@@ -236,7 +245,7 @@ function ClockBar({
                 aria-label="Simulation speed"
               />
               <span className="min-w-[55px] text-[10px] text-muted-foreground font-mono tabular-nums">
-                {speed} tick/s
+                {formatSpeed(speed)} tick/s
               </span>
             </div>
           )}
