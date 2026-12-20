@@ -5,6 +5,8 @@ import type {
   BinaryExpression,
   CallExpression,
   Expression,
+  MemberExpression,
+  Super,
   TemplateLiteral,
   UnaryExpression,
   UpdateExpression,
@@ -14,6 +16,7 @@ import { TranslatorBase } from './base.js';
 import { bitwiseWidth, constKind, foldBinary, PURE_MATH, valW } from './fold.js';
 import {
   type Agg,
+  type Binding,
   type Elem,
   isAgg,
   isInt,
@@ -89,6 +92,11 @@ export abstract class Expressions extends TranslatorBase {
     if (name === 'undefined') return { c: true, v: undefined };
     const b = this.lookup(name);
     if (!b) return no(`unknown name '${name}'`);
+    return this.bindingVal(b);
+  }
+
+  /** A binding read as a value. Reading a parameter that holds a port counts as reading that input. */
+  protected bindingVal(b: Binding): Val {
     switch (b.t) {
       case 'const':
         return { c: true, v: b.v };
@@ -96,11 +104,40 @@ export abstract class Expressions extends TranslatorBase {
         return no('memory used as a value');
       case 'agg':
         return no('array or object used as a value');
+      case 'params':
+        return no('the parameter used as a value');
       case 'val':
         return b.v;
-      default:
+      case 'local':
+        if (b.input) this.inputsRead.add(b.input);
         return { c: false, k: b.k, code: [Op.local_get, ...uleb(b.idx)], w: b.w, u: b.u, b: b.b };
     }
+  }
+
+  /** What a name, or a field of the whole parameter (`io.key`, `io[key]`), refers to. */
+  protected ref(e: Expression | Super): Binding | undefined {
+    if (e.type === 'Identifier') return this.lookup(e.name);
+    if (e.type !== 'MemberExpression' || e.object.type !== 'Identifier') return undefined;
+    const obj = this.lookup(e.object.name);
+    if (obj?.t !== 'params') return undefined;
+    const key = this.keyOf(e);
+    // Inputs, state and memory are bound up front; any other name is an argument.
+    const name = `${obj.name}.${key}`;
+    const bound = this.lookup(name);
+    if (bound) return bound;
+    const arg: Binding = { t: 'const', v: this.argConst(key) };
+    this.scopes[0].set(name, arg);
+    return arg;
+  }
+
+  /** A member's key: `o.k`, or `o[expr]` with `expr` known when the circuit is built. */
+  protected keyOf(e: MemberExpression): string {
+    if (!e.computed) {
+      if (e.property.type !== 'Identifier') return no('property name');
+      return e.property.name;
+    }
+    const k = this.expr(e.property as Expression);
+    return k.c ? String(k.v) : no('a field name known only at run time');
   }
 
   /** A template literal of constants folds to a string (used for computed names). */
@@ -274,13 +311,18 @@ export abstract class Expressions extends TranslatorBase {
   protected remainder(a: Val, b: Val): Val {
     if (!this.isIntegral(a) || !this.isIntegral(b))
       return no('% of a value that may be fractional');
+    const x = this.local(T.f64);
     const y = this.local(T.f64);
     const toI64 = [0xfc, 6]; // i64.trunc_sat_f64_s
+    // The result takes the dividend's sign, so a zero from a negative dividend is -0.
     // biome-ignore format: one WebAssembly instruction per row
     const code = [
+      ...this.f64(a), Op.local_set, ...uleb(x),
       ...this.f64(b), Op.local_tee, ...uleb(y), ...f64Const(0), Op.f64_eq,
       Op.if, T.f64, ...f64Const(Number.NaN),
-      Op.else, ...this.f64(a), ...toI64, Op.local_get, ...uleb(y), ...toI64, Op.i64_rem_s, Op.f64_convert_i64_s,
+      Op.else,
+        Op.local_get, ...uleb(x), ...toI64, Op.local_get, ...uleb(y), ...toI64, Op.i64_rem_s, Op.f64_convert_i64_s,
+        Op.local_get, ...uleb(x), Op.f64_copysign,
       Op.end,
     ];
     return { c: false, k: 'f64', code };

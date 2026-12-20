@@ -57,11 +57,12 @@ export abstract class Objects extends MemoryAccess {
     }
   }
 
-  /** `memory[i]`, `arr[k]`, `obj.field`, or `arr[i]` picked at run time. */
+  /** `memory[i]`, `io.field`, `arr[k]`, `obj.field`, or `arr[i]` picked at run time. */
   protected memberElem(e: MemberExpression): Elem {
-    if (e.object.type === 'Identifier' && this.lookup(e.object.name)?.t === 'memory')
-      return this.memoryLoad(e);
     if (e.object.type === 'Super') return no('super');
+    if (this.ref(e.object)?.t === 'memory') return this.memoryLoad(e);
+    const field = this.ref(e);
+    if (field) return field.t === 'agg' ? field.value : this.bindingVal(field);
     const obj = this.elem(e.object);
     if (!isAgg(obj)) return no('property of a number');
     if (!e.computed) {

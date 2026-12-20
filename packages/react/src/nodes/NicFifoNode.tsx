@@ -8,12 +8,15 @@ interface NicFifoNodeProps {
 }
 
 export function NicFifoNode({ data, selected }: NicFifoNodeProps) {
-  // The FIFO's registers: write and read pointers, receive count, draining flag.
-  const registers = usePeripheral(data.path);
-  const read = (address: number) => (registers instanceof Map ? (registers.get(address) ?? 0) : 0);
-  const txCount = read(0x2000) - read(0x2001);
-  const rxCount = read(0x2012);
-  const draining = read(0x2004) !== 0;
+  // The FIFO's registers: words waiting to send, words received, and whether it is sending.
+  const state = usePeripheral(data.path) as unknown;
+  const read = (name: string): number => {
+    const value = (state as Record<string, unknown> | null)?.[name];
+    return typeof value === 'number' ? value : 0;
+  };
+  const txCount = read('txCount');
+  const rxCount = read('rxCount');
+  const draining = read('draining') !== 0;
 
   return (
     <BaseNode

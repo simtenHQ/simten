@@ -2,7 +2,8 @@
  * Standard Library — Networking / Ethernet Components
  */
 
-import { bit, bus } from '../circuit/bit-bus.js';
+import { bit, bus, mem } from '../circuit/bit-bus.js';
+import type { MemoryAccess } from '../circuit/builder-types.js';
 import { circuit } from '../circuit/circuit.js';
 
 /**
@@ -319,6 +320,27 @@ export const UART_RX = circuit(
   },
 );
 
+/** What NIC_FIFO's eval and onTick read: its pins, its queues and their registers. */
+interface NicTick {
+  tx_addr: number;
+  tx_write_data: number;
+  tx_mem_read: number;
+  tx_mem_write: number;
+  rx_addr: number;
+  rx_mem_read: number;
+  rx_mem_write: number;
+  net_rx_data: number;
+  net_rx_valid: number;
+  tx: MemoryAccess;
+  rx: MemoryAccess;
+  txCount: number;
+  drainPtr: number;
+  draining: number;
+  rxWp: number;
+  rxRp: number;
+  rxCount: number;
+}
+
 /**
  * Network interface FIFO. Memory-mapped Ethernet-style NIC with separate
  * TX and RX queues. Write bytes to the TX queue and trigger a drain to
@@ -350,37 +372,44 @@ export const NIC_FIFO = circuit('NIC_FIFO', {
     net_tx_valid: bit,
     net_tx_frame: bit,
   },
-  state: { memory: new Map<number, number>() },
-  eval: ({ tx_mem_read, rx_mem_read, tx_addr, rx_addr, memory }) => {
-    const state = (memory as Map<number, number>) ?? new Map();
+  // Two queues of words, each a memory with its pointers as registers. `txCount`
+  // words wait to send; a write to 0xc starts draining them onto the network, one
+  // a tick. Received words land at `rxWp`; the CPU reads at `rxRp`.
+  state: {
+    tx: mem(4096, 32),
+    rx: mem(4096, 32),
+    txCount: 0,
+    drainPtr: 0,
+    draining: 0,
+    rxWp: 0,
+    rxRp: 0,
+    rxCount: 0,
+  },
+  eval: ({
+    tx_mem_read,
+    rx_mem_read,
+    tx_addr,
+    rx_addr,
+    tx,
+    rx,
+    txCount,
+    drainPtr,
+    draining,
+    rxRp,
+    rxCount,
+  }: NicTick) => {
     let txReadData = 0;
-    if (tx_mem_read) {
-      const a = ((tx_addr as number) ?? 0) >>> 0;
-      if (a === 0x8) txReadData = (state.get(0x2000) ?? 0) - (state.get(0x2001) ?? 0);
-    }
+    if (tx_mem_read && tx_addr === 0x8) txReadData = txCount;
     let rxReadData = 0;
-    if (rx_mem_read) {
-      const a = ((rx_addr as number) ?? 0) >>> 0;
-      if (a === 0x0) rxReadData = (state.get(0x1000 + (state.get(0x2011) ?? 0)) ?? 0) >>> 0;
-      else if (a === 0x8) rxReadData = state.get(0x2012) ?? 0;
-    }
-    const draining = state.get(0x2004) ?? 0;
-    const txDrainPtr = state.get(0x2003) ?? 0;
-    const txWp = state.get(0x2000) ?? 0;
-    let netTxData = 0,
-      netTxValid = 0,
-      netTxFrame = 0;
-    if (draining && txDrainPtr < txWp) {
-      netTxData = (state.get(0x0000 + txDrainPtr) ?? 0) >>> 0;
-      netTxValid = 1;
-      netTxFrame = txDrainPtr + 1 >= txWp ? 1 : 0;
-    }
+    if (rx_mem_read && rx_addr === 0x0) rxReadData = rx[rxRp & 4095];
+    else if (rx_mem_read && rx_addr === 0x8) rxReadData = rxCount;
+    const sending = draining !== 0 && drainPtr < txCount;
     return {
       tx_read_data: txReadData,
       rx_read_data: rxReadData,
-      net_tx_data: netTxData,
-      net_tx_valid: netTxValid,
-      net_tx_frame: netTxFrame,
+      net_tx_data: sending ? tx[drainPtr & 4095] : 0,
+      net_tx_valid: sending ? 1 : 0,
+      net_tx_frame: sending && drainPtr + 1 >= txCount ? 1 : 0,
     };
   },
   onTick: ({
@@ -391,56 +420,46 @@ export const NIC_FIFO = circuit('NIC_FIFO', {
     rx_mem_write,
     net_rx_data,
     net_rx_valid,
-    memory,
-  }) => {
-    const state = (memory as Map<number, number>) ?? new Map();
-    const newState = new Map(state);
-    if (tx_mem_write) {
-      const a = ((tx_addr as number) ?? 0) >>> 0;
-      const d = ((tx_write_data as number) ?? 0) >>> 0;
-      if (a === 0x0) {
-        const wp = newState.get(0x2000) ?? 0;
-        newState.set(0x0000 + wp, d);
-        newState.set(0x2000, wp + 1);
-      } else if (a === 0xc) {
-        newState.set(0x2002, 1);
-        newState.set(0x2003, 0);
-        newState.set(0x2004, 1);
+    tx,
+    rx,
+    txCount,
+    drainPtr,
+    draining,
+    rxWp,
+    rxRp,
+    rxCount,
+  }: NicTick) => {
+    let count = txCount;
+    let ptr = drainPtr;
+    let drain = draining;
+    if (tx_mem_write && tx_addr === 0x0) {
+      tx[count & 4095] = tx_write_data;
+      count = count + 1;
+    } else if (tx_mem_write && tx_addr === 0xc) {
+      ptr = 0;
+      drain = 1;
+    }
+    // Draining as the tick began: send one word, and empty the queue after the last.
+    if (draining && ptr < count) {
+      ptr = ptr + 1;
+      if (ptr >= count) {
+        drain = 0;
+        count = 0;
       }
     }
-    const wasDraining = state.get(0x2004) ?? 0;
-    if (wasDraining) {
-      const dp = newState.get(0x2003) ?? 0,
-        wp = newState.get(0x2000) ?? 0;
-      if (dp < wp) {
-        newState.set(0x2003, dp + 1);
-        if (dp + 1 >= wp) {
-          newState.set(0x2004, 0);
-          newState.set(0x2000, 0);
-          newState.set(0x2001, 0);
-          newState.set(0x2002, 0);
-        }
-      }
-    }
+    let wp = rxWp;
+    let rp = rxRp;
+    let n = rxCount;
     if (net_rx_valid) {
-      const d = ((net_rx_data as number) ?? 0) >>> 0;
-      const wp = newState.get(0x2010) ?? 0;
-      newState.set(0x1000 + wp, d);
-      newState.set(0x2010, wp + 1);
-      newState.set(0x2012, (newState.get(0x2012) ?? 0) + 1);
+      rx[wp & 4095] = net_rx_data;
+      wp = wp + 1;
+      n = n + 1;
     }
-    if (rx_mem_write) {
-      const a = ((rx_addr as number) ?? 0) >>> 0;
-      if (a === 0x4) {
-        const rp = newState.get(0x2011) ?? 0,
-          cnt = newState.get(0x2012) ?? 0;
-        if (cnt > 0) {
-          newState.set(0x2011, rp + 1);
-          newState.set(0x2012, cnt - 1);
-        }
-      }
+    if (rx_mem_write && rx_addr === 0x4 && n > 0) {
+      rp = rp + 1;
+      n = n - 1;
     }
-    return { memory: newState };
+    return { tx, rx, txCount: count, drainPtr: ptr, draining: drain, rxWp: wp, rxRp: rp, rxCount: n };
   },
   meta: {
     category: 'networking',

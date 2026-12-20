@@ -3,13 +3,15 @@
  *
  * Each case is a random `eval` within the subset: arithmetic, bitwise and
  * comparison operators, `?:`, `&&` `||` `??`, `Math`, `let` and `const`,
- * `if`, `switch` and counting loops. It runs as JavaScript and as the
+ * `if`, `switch`, loops (unrolled when their bound is known, with `break`
+ * and `continue`), the parameter taken whole (`io.a`), and a result built
+ * field by field. It runs as JavaScript and as the
  * translated WebAssembly on random port values, and every output must match
  * bit for bit. Code the translator refuses is skipped; refusing is allowed,
  * a different answer is not.
  *
- * The seed is fixed, so a failure reproduces. Run more cases locally with
- * FUZZ_CASES=50000.
+ * The seed is fixed, so a failure reproduces. Hunt further locally with
+ * FUZZ_CASES=50000 and a new FUZZ_SEED.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -18,6 +20,7 @@ import { translate, Untranslatable } from '../compiled/translate.js';
 import { buildModule } from '../compiled/wasm.js';
 
 const CASES = Number(process.env.FUZZ_CASES ?? 1500);
+const SEED = Number(process.env.FUZZ_SEED ?? 20261219);
 const INPUTS_PER_CASE = 40;
 
 function mulberry32(seed: number) {
@@ -42,11 +45,14 @@ class Generator {
   private lines: string[] = [];
   private vars: { name: string; mutable: boolean }[] = [];
   private loops = 0;
+  private inLoop = 0;
   private count = 0;
 
+  /** `whole`: the function takes its parameter whole, `(io)`, and reads `io.a`. */
   constructor(
     private rand: () => number,
     private inputs: string[],
+    private whole: boolean,
   ) {}
 
   private pick<T>(xs: readonly T[]): T {
@@ -71,7 +77,11 @@ class Generator {
 
   private leaf(): string {
     const r = this.rand();
-    if (r < 0.45) return this.pick(this.inputs);
+    if (r < 0.45) {
+      const input = this.pick(this.inputs);
+      if (!this.whole) return input;
+      return this.rand() < 0.5 ? `io.${input}` : `io['${input}']`;
+    }
     if (r < 0.65 && this.vars.length) return this.pick(this.vars).name;
     if (r < 0.9) return this.pick(CONSTANTS);
     return this.pick(BIG);
@@ -116,15 +126,20 @@ class Generator {
       }
       this.lines.push(`${indent}}`);
     } else if (r < 0.9 && this.loops < 2) {
+      // A bound known when built is unrolled; one known only at run time stays a loop.
       const i = `i${this.loops++}`;
-      this.lines.push(
-        `${indent}for (let ${i} = 0; ${i} < ${1 + Math.floor(this.rand() * 6)}; ${i}++) {`,
-      );
+      const bound =
+        this.rand() < 0.5 ? String(1 + Math.floor(this.rand() * 6)) : `(${this.leaf()} & 3)`;
+      this.lines.push(`${indent}for (let ${i} = 0; ${i} < ${bound}; ${i}++) {`);
+      this.inLoop++;
       this.scoped(() => {
         this.vars.push({ name: i, mutable: false });
         this.block(depth - 1, `${indent}  `);
       });
+      this.inLoop--;
       this.lines.push(`${indent}}`);
+    } else if (r < 0.95 && this.inLoop > 0) {
+      this.lines.push(`${indent}if (${this.expr(1)}) ${this.pick(['break', 'continue'])};`);
     } else {
       this.lines.push(
         `${indent}if (${this.expr(1)}) return { out: ${this.expr(2)}, out2: ${this.expr(1)} };`,
@@ -140,13 +155,18 @@ class Generator {
 
   source(): string {
     this.block(3, '  ');
-    const params = this.inputs.join(', ');
-    return [
-      `({ ${params} }) => {`,
-      ...this.lines,
-      `  return { out: ${this.expr(3)}, out2: ${this.expr(2)} };`,
-      '}',
-    ].join('\n');
+    const head = this.whole ? '(io) => {' : `({ ${this.inputs.join(', ')} }) => {`;
+    // The result as a literal, or as an object built field by field.
+    const result =
+      this.rand() < 0.5
+        ? [`  return { out: ${this.expr(3)}, out2: ${this.expr(2)} };`]
+        : [
+            '  const r = {};',
+            `  r.out = ${this.expr(3)};`,
+            `  r['out2'] = ${this.expr(2)};`,
+            '  return r;',
+          ];
+    return [head, ...this.lines, ...result, '}'].join('\n');
   }
 }
 
@@ -163,12 +183,12 @@ function portValue(rand: () => number, width: number): number {
 
 describe('translator against JavaScript on generated code', () => {
   it(`${CASES} random evals give the same bits as JavaScript`, () => {
-    const rand = mulberry32(20261219);
+    const rand = mulberry32(SEED);
     let translated = 0;
     for (let n = 0; n < CASES; n++) {
       const inputs = ['a', 'b', 'c'];
       const widths = inputs.map(() => [1, 4, 8, 16, 31, 32][Math.floor(rand() * 6)]);
-      const src = new Generator(rand, inputs).source();
+      const src = new Generator(rand, inputs, rand() < 0.3).source();
       const fn = new Function(`return (${src})`)() as BehaviorFn;
       let t: ReturnType<typeof translate>;
       try {

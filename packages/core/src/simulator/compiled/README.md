@@ -35,6 +35,8 @@ Port values are the same slots the interpreter uses, so the canvas, history and 
 | `objects.ts` | Constant arrays and objects, `.map`, an element picked at run time |
 | `statements.ts` | Declarations, `if`, `switch`, loops, assignment, `return` |
 
+Everything is decided when the circuit is built. A `for` loop whose bounds are known then is unrolled, as synthesis unrolls a Verilog `for`, so names built from its counter (`` `bit${i}` ``) are constants. A parameter taken whole, `(io) =>`, has its inputs, state and memories bound up front, and any other field it reads is an argument. An object declared from a literal can gain fields outside branches, and be returned. The translator reports which inputs the code reads, and the engine orders parts by those.
+
 The rule throughout: JavaScript's semantics exactly, or `Untranslatable`. A value is an f64 unless JavaScript itself makes it a 32-bit integer (a bitwise result, a comparison, a port). `w` on a value records that it is a non-negative integer below 2^w, which is what lets memories stay narrow. `u` records that its NaN stands for undefined.
 
 For now, a part that doesn't translate runs through the interpreter's own wrapper. Decision 0011 makes that an error once the text and screen parts keep their contents in memory.
@@ -45,6 +47,7 @@ For now, a part that doesn't translate runs through the interpreter's own wrappe
 
 - every example on both engines, every port and all state compared after every tick;
 - each standard part's translated eval against its own JavaScript, on random inputs;
-- each standard part placed in a circuit, with default arguments and with an input left off;
+- each standard and Verilog-import part placed in a circuit, with an input left off too, ticked when it has state;
+- `translate-fuzz.test.ts`: random code within the subset, translated and run against JavaScript;
 - snapshot, restore, reset and `setNode`;
 - the JavaScript details that have broken before, one test each.

@@ -9,14 +9,42 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { type BehaviorFn, libraryOf } from '../../circuit/behavior.js';
+import { type BehaviorFn, type Library, libraryOf } from '../../circuit/behavior.js';
 import type { Circuit } from '../../circuit/builder-types.js';
 import { bus, circuit, mem } from '../../circuit/index.js';
 import { internalsOf } from '../../circuit/internals.js';
 import { EXAMPLES } from '../../examples/catalog.js';
+import {
+  Dlatch,
+  Mem,
+  Pmux,
+  RtlAdd,
+  RtlAnd,
+  RtlConcat2,
+  RtlGe,
+  RtlGt,
+  RtlLe,
+  RtlLogicAnd,
+  RtlLogicNot,
+  RtlLogicOr,
+  RtlLt,
+  RtlNe,
+  RtlNot,
+  RtlOr,
+  RtlReduceAnd,
+  RtlReduceBool,
+  RtlReduceOr,
+  RtlReduceXor,
+  RtlShl,
+  RtlShr,
+  RtlSlice,
+  RtlSshr,
+  RtlSub,
+  RtlXor,
+} from '../../import/primitives.js';
 import type { CircuitIR, MemoryType, PortType } from '../../ir/circuit-ir.js';
 import { executeCircuitCode } from '../../source/execute.js';
-import { Constant, DualPortRAM } from '../../std/index.js';
+import { Combiner, Constant, DualPortRAM, Splitter } from '../../std/index.js';
 import { getStdLibrary } from '../../std/library.js';
 import type { CompiledSimulatorEngine } from '../compiled/compiled-engine.js';
 import { translate, Untranslatable } from '../compiled/translate.js';
@@ -312,14 +340,65 @@ describe('each part in a circuit matches the interpreter', () => {
       implementation: { kind: 'composite' },
     } as CircuitIR;
   };
-  for (const [name] of lib.behaviors) {
-    const component = lib.definitions.resolveCircuit(name);
-    if (!component || component.state.length > 0 || component.inputs.length === 0) continue;
-    it(name, () => {
+  // The text and screen parts keep strings in state until they move to memory.
+  const STRING_STATE = new Set(['Console', 'UART_TX', 'PaletteDisplay']);
+  const cases: { name: string; args: Record<string, unknown>; library: Library }[] = [
+    ...[...lib.behaviors.keys()].map((name) => ({ name, args: {}, library: lib })),
+    ...[
+      Splitter({ width: 1 }),
+      Splitter({ width: 4 }),
+      Splitter({ width: 32 }),
+      Combiner({ width: 4 }),
+      Combiner({ width: 32 }),
+      Pmux({ width: 8, sWidth: 3 }),
+      Pmux({ width: 32, sWidth: 10 }),
+      Dlatch({ width: 8, enPolarity: 1 }),
+      Dlatch({ width: 4, enPolarity: 0 }),
+      Mem({ rdPorts: 2, wrPorts: 1, abits: 4, width: 8, size: 16 }),
+      Mem({ rdPorts: 1, wrPorts: 2, abits: 5, width: 32, size: 32 }),
+      RtlSlice({ inWidth: 16, offset: 3, width: 5 }),
+      RtlAdd({ aWidth: 8, bWidth: 4, yWidth: 9 }),
+      RtlSub({ aWidth: 8, bWidth: 8, yWidth: 8 }),
+      RtlAnd({ yWidth: 6 }),
+      RtlOr({ yWidth: 32, aWidth: 32, bWidth: 32 }),
+      RtlXor(),
+      RtlNot({ aWidth: 8, yWidth: 8 }),
+      RtlReduceOr(),
+      RtlReduceBool(),
+      RtlReduceAnd({ aWidth: 5 }),
+      RtlReduceXor({ aWidth: 32 }),
+      RtlLogicAnd(),
+      RtlLogicOr(),
+      RtlLogicNot(),
+      RtlLt({ aWidth: 8, bWidth: 8, aSigned: 1, bSigned: 1 }),
+      RtlLe({ aWidth: 32, bWidth: 32 }),
+      RtlGt({ aWidth: 6, bWidth: 4, aSigned: 1, bSigned: 0 }),
+      RtlGe(),
+      RtlNe({ aWidth: 16, bWidth: 16, aSigned: 1, bSigned: 1 }),
+      RtlShl({ aWidth: 8, bWidth: 6, yWidth: 16 }),
+      RtlShr({ aWidth: 32, bWidth: 6, yWidth: 32 }),
+      RtlSshr({ aWidth: 8, bWidth: 4, yWidth: 8 }),
+      RtlConcat2({ hiWidth: 3, loWidth: 5 }),
+    ].map((part) => {
+      const { ir, args } = internalsOf(part);
+      return { name: ir.name, args: args ?? {}, library: libraryOf(part) };
+    }),
+  ];
+  for (const { name, args, library } of cases) {
+    const component = library.definitions.resolveCircuit(name);
+    if (!component || (component.state.length === 0 && component.inputs.length === 0)) continue;
+    const stateful = component.state.length > 0;
+    it(`${name} ${JSON.stringify(args)}`, () => {
       for (const dropLast of [false, true]) {
-        const flat = () => elaborate(wrap(name, component, dropLast), lib.definitions);
-        const interp = createEngine(flat(), { library: lib, engine: 'interpreter' });
-        const compiled = createEngine(flat(), { library: lib, engine: 'compiled' });
+        const ir = wrap(name, component, dropLast);
+        ir.nodes[0].arguments = args as CircuitIR['nodes'][number]['arguments'];
+        const flat = () => elaborate(ir, library.definitions);
+        const interp = createEngine(flat(), { library, engine: 'interpreter' });
+        const compiled = createEngine(flat(), {
+          library,
+          engine: 'compiled',
+        }) as CompiledSimulatorEngine;
+        if (!STRING_STATE.has(name)) expect(compiled.report.fallback).toEqual([]);
         const random = rng(3);
         const inputs = dropLast ? component.inputs.slice(0, -1) : component.inputs;
         for (let n = 0; n < 200; n++) {
@@ -329,8 +408,13 @@ describe('each part in a circuit matches the interpreter', () => {
             interp.setInput(p.name, v);
             compiled.setInput(p.name, v);
           }
-          interp.runCombinational();
-          compiled.runCombinational();
+          if (stateful) {
+            interp.tick();
+            compiled.tick();
+          } else {
+            interp.runCombinational();
+            compiled.runCombinational();
+          }
           expectSame(interp, compiled, `${dropLast ? 'last input off, ' : ''}step ${n}`);
         }
       }
@@ -656,5 +740,91 @@ describe('translation errors', () => {
       ),
     );
     expect(e.line).toBe(3);
+  });
+});
+
+describe('translator rules for loops, the whole parameter and built objects', () => {
+  /** Translate `src` as an eval over inputs a and b, run it, and compare with JavaScript. */
+  const agree = (src: string, args: Record<string, unknown> = {}) => {
+    const fn = new Function(`return (${src})`)() as BehaviorFn;
+    const t = translate({
+      fn,
+      role: 'eval',
+      inputNames: ['a', 'b'],
+      inputWidths: { a: 8, b: 8 },
+      args,
+      scalarState: [],
+      memoryState: [],
+      outputNames: ['out'],
+    });
+    const mem = new WebAssembly.Memory({ initial: 1 });
+    const module = new WebAssembly.Module(buildModule([], [{ ...t.func, exportName: 'f' }], 1));
+    const f = new WebAssembly.Instance(module, { env: { mem } }).exports.f as (
+      ...xs: number[]
+    ) => number;
+    for (const [a, b] of [
+      [0, 0],
+      [1, 2],
+      [255, 7],
+      [170, 85],
+    ]) {
+      const want = (fn({ ...args, a, b }) as { out: number }).out | 0;
+      expect(f(...t.params.map((p) => (p.name === 'a' ? a : b))) | 0, `a=${a} b=${b}`).toBe(want);
+    }
+    return t;
+  };
+  const refuses = (src: string, why: RegExp) => expect(() => agree(src)).toThrow(why);
+
+  it('unrolls a counting loop, so names built from its counter fold', () => {
+    agree(
+      `(io) => { let s = 0; for (let i = 0; i < 8; i++) s += ((io.a >>> i) & 1) << (7 - i); return { out: s }; }`,
+    );
+  });
+
+  it('keeps break and continue inside an unrolled loop', () => {
+    agree(
+      `({ a }) => { let s = 0; for (let i = 0; i < 8; i++) { if (i === 2) continue; if ((a >>> i) === 0) break; s += i; } return { out: s }; }`,
+    );
+  });
+
+  it('leaves a loop with a bound known only at run time as a loop', () => {
+    agree(
+      `({ a, b }) => { let s = 0; for (let i = 0; i < (b & 15); i++) s += a; return { out: s }; }`,
+    );
+  });
+
+  it('reads inputs and arguments through the whole parameter', () => {
+    const t = agree(`(io) => ({ out: (io.a + io['b'] * (io.k ?? 3)) & 255 })`, { k: 2 });
+    expect([...t.reads].sort()).toEqual(['a', 'b']);
+  });
+
+  it('gives % the sign of its dividend, so a zero from a negative one is -0', () => {
+    // Found by the fuzzer: 1 / (-2 % 1) is -Infinity.
+    agree(`({ a, b }) => ({ out: 1 / (((a - 300) | 0) % ((b + 1) | 0)) < 0 ? 1 : 0 })`);
+  });
+
+  it('reports only the inputs the code reads', () => {
+    expect(agree(`({ a, b }) => ({ out: a })`).reads).toEqual(['a']);
+  });
+
+  it('builds an object field by field and returns it', () => {
+    agree(
+      `(io) => { const o = {}; for (let i = 0; i < 1; i++) o[\`ou\${'t'}\`] = io.a ^ io.b; return o; }`,
+    );
+  });
+
+  it('refuses a field first set inside a branch', () => {
+    refuses(
+      `({ a }) => { const o = {}; if (a) o.out = 1; return o; }`,
+      /first set inside a branch/,
+    );
+  });
+
+  it('refuses reassigning a field the object was declared with', () => {
+    refuses(`({ a }) => { const o = { out: 0 }; o.out = a; return o; }`, /declared with/);
+  });
+
+  it('refuses a field picked at run time from the parameter', () => {
+    refuses(`(io) => ({ out: io[io.a] })`, /known only at run time/);
   });
 });
