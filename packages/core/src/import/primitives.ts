@@ -146,9 +146,10 @@ export const RtlXor = bitwiseBin('RtlXor', '^', ({ a, b, yWidth: w = 8 }) => ({
 export const RtlNot = circuit('RtlNot', ({ aWidth = 8, yWidth = 8 }: UnOpts = {}) => ({
   inputs: { a: bus(aWidth) },
   outputs: { out: bus(yWidth) },
-  eval: ({ a, yWidth: yw = 8 }) => ({
-    out: (~((a as number) >>> 0) & ((yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1)) >>> 0,
-  }),
+  eval: ({ a, yWidth: yw = 8 }) => {
+    const m = (yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1;
+    return { out: (~((a as number) >>> 0) & m) >>> 0 };
+  },
   meta: { category: 'rtl-import', icon: '~', description: 'Bitwise NOT' },
 }));
 
@@ -230,31 +231,51 @@ const compare = (name: string, icon: string, evalFn: CmpEval) =>
     meta: { category: 'rtl-import', icon, description: name },
   }));
 
-export const RtlLt = compare('RtlLt', '<', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
-  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
-  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
-  return { out: av < bv ? 1 : 0 };
-});
-export const RtlLe = compare('RtlLe', '≤', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
-  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
-  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
-  return { out: av <= bv ? 1 : 0 };
-});
-export const RtlGt = compare('RtlGt', '>', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
-  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
-  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
-  return { out: av > bv ? 1 : 0 };
-});
-export const RtlGe = compare('RtlGe', '≥', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
-  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
-  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
-  return { out: av >= bv ? 1 : 0 };
-});
-export const RtlNe = compare('RtlNe', '≠', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
-  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
-  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
-  return { out: av !== bv ? 1 : 0 };
-});
+export const RtlLt = compare(
+  'RtlLt',
+  '<',
+  ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+    const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+    const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+    return { out: av < bv ? 1 : 0 };
+  },
+);
+export const RtlLe = compare(
+  'RtlLe',
+  '≤',
+  ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+    const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+    const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+    return { out: av <= bv ? 1 : 0 };
+  },
+);
+export const RtlGt = compare(
+  'RtlGt',
+  '>',
+  ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+    const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+    const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+    return { out: av > bv ? 1 : 0 };
+  },
+);
+export const RtlGe = compare(
+  'RtlGe',
+  '≥',
+  ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+    const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+    const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+    return { out: av >= bv ? 1 : 0 };
+  },
+);
+export const RtlNe = compare(
+  'RtlNe',
+  '≠',
+  ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+    const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+    const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+    return { out: av !== bv ? 1 : 0 };
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Shifts (dynamic amount b). yosys $shl/$shr (logical), $sshr (arithmetic).
@@ -263,25 +284,22 @@ export const RtlNe = compare('RtlNe', '≠', ({ a, b, aWidth = 8, bWidth = 8, aS
 export const RtlShl = circuit('RtlShl', ({ aWidth = 8, bWidth = 8, yWidth = 8 }: BinOpts = {}) => ({
   inputs: { a: bus(aWidth), b: bus(bWidth) },
   outputs: { out: bus(yWidth) },
-  // A shift of 32 or more leaves no bits in a 32-bit result.
-  eval: ({ a, b, yWidth: w = 8 }) => ({
-    out:
-      (b as number) >>> 0 >= 32
-        ? 0
-        : (((a as number) << (b as number)) & ((w as number) >= 32 ? 0xffffffff : (1 << (w as number)) - 1)) >>> 0,
-  }),
+  eval: ({ a, b, yWidth: yw = 8 }) => {
+    const m = (yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1;
+    // A shift of 32 or more leaves no bits in a 32-bit result.
+    if ((b as number) >>> 0 >= 32) return { out: 0 };
+    return { out: (((a as number) << (b as number)) & m) >>> 0 };
+  },
   meta: { category: 'rtl-import', icon: '≪', description: 'Logical shift left' },
 }));
 
 export const RtlShr = circuit('RtlShr', ({ aWidth = 8, bWidth = 8, yWidth = 8 }: BinOpts = {}) => ({
   inputs: { a: bus(aWidth), b: bus(bWidth) },
   outputs: { out: bus(yWidth) },
-  eval: ({ a, b, yWidth: yw = 8 }) => ({
-    out:
-      (((a as number) >>> ((b as number) >>> 0)) &
-        ((yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1)) >>>
-      0,
-  }),
+  eval: ({ a, b, yWidth: yw = 8 }) => {
+    const m = (yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1;
+    return { out: (((a as number) >>> ((b as number) >>> 0)) & m) >>> 0 };
+  },
   meta: { category: 'rtl-import', icon: '≫', description: 'Logical shift right' },
 }));
 

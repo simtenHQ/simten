@@ -459,7 +459,16 @@ export const NIC_FIFO = circuit('NIC_FIFO', {
       rp = rp + 1;
       n = n - 1;
     }
-    return { tx, rx, txCount: count, drainPtr: ptr, draining: drain, rxWp: wp, rxRp: rp, rxCount: n };
+    return {
+      tx,
+      rx,
+      txCount: count,
+      drainPtr: ptr,
+      draining: drain,
+      rxWp: wp,
+      rxRp: rp,
+      rxCount: n,
+    };
   },
   meta: {
     category: 'networking',
