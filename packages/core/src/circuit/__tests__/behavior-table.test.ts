@@ -83,9 +83,10 @@ describe('two compiles never share behavior', () => {
     };
     const plusOne = make((a) => a + 1);
     const timesTwo = make((a) => a * 2);
-    const first = simulate(plusOne);
+    // The eval calls a function from outside itself, which only the interpreter runs.
+    const first = simulate(plusOne, { engine: 'interpreter' });
     first.set({ a: 5 });
-    const second = simulate(timesTwo);
+    const second = simulate(timesTwo, { engine: 'interpreter' });
     second.set({ a: 5 });
     expect([first.get('y'), second.get('y')]).toEqual([6, 10]);
   });

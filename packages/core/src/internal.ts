@@ -15,6 +15,7 @@ export {
   type Library,
   libraryOf,
   type MutableLibrary,
+  type StateView,
 } from './circuit/behavior.js';
 export { buildFromIR } from './circuit/build-from-ir.js';
 export { type CircuitInternals, internalsOf, isCircuit } from './circuit/internals.js';
@@ -48,6 +49,5 @@ export {
   stripTypes,
 } from './source/execute.js';
 export { getStdCircuits, getStdLibrary } from './std/library.js';
-export { paletteFrame } from './std/palette.js';
 export { slugify } from './verify/test-name.js';
 export { exportVerilogFromIR } from './verilog/exporter.js';

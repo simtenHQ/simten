@@ -105,7 +105,15 @@ export interface TranslateSpec {
    * is set to 1, so a snapshot copies only the pages that changed.
    */
   dirtyPages?: { dirtyBase: number; memoriesBase: number };
+  /**
+   * The imported function a run-time loop calls when it has turned LOOP_LIMIT
+   * times in one call, which throws. Without it the loop traps.
+   */
+  loopGuard?: number;
 }
+
+/** Turns a loop known only at run time may make in one call before it counts as endless. */
+export const LOOP_LIMIT = 10_000_000;
 
 export interface Translated {
   /** What to pass for each param, in order. Inputs are i32, scalar state f64, memory a byte address. */

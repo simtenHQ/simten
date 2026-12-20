@@ -22,21 +22,18 @@ export const PALETTE_2C02: readonly number[] = Object.freeze([
 ]);
 
 /**
- * The colour index of every pixel of a `PaletteDisplay`, row by row, from the
- * string its state holds. Pixels never written are 0.
- *
- * The state is one character per pixel (its colour index as the char code),
- * `width * height` of them, followed by the pixels written in raster order
- * since: character `size + i` replaces pixel `i`. A write at the next raster
- * position is an append, which keeps a frame drawn pixel by pixel linear; the
- * display folds the tail back in once it covers the whole frame.
+ * `PaletteDisplay`'s view: the colour index of every pixel, row by row, from
+ * its framebuffer memory and its `width` and `height`. Pixels never written
+ * are 0. It reads nothing from outside itself, since a view, like an eval, may
+ * be rebuilt from its source text.
  */
-export function paletteFrame(pixels: string, width: number, height: number): Uint8Array {
+export function paletteFrame(pixels: unknown, args: Readonly<Record<string, unknown>>): Uint8Array {
+  const width = typeof args.width === 'number' ? args.width : 256;
+  const height = typeof args.height === 'number' ? args.height : 240;
   const size = width * height;
   const frame = new Uint8Array(size);
-  if (pixels.length < size) return frame;
-  const drawn = Math.min(pixels.length - size, size);
-  for (let i = 0; i < drawn; i++) frame[i] = pixels.charCodeAt(size + i);
-  for (let i = drawn; i < size; i++) frame[i] = pixels.charCodeAt(i);
+  if (!(pixels instanceof Map)) return frame;
+  for (const [at, color] of pixels as Map<number, number>)
+    if (at >= 0 && at < size) frame[at] = color & 0x3f;
   return frame;
 }

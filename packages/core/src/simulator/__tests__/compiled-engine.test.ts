@@ -340,8 +340,6 @@ describe('each part in a circuit matches the interpreter', () => {
       implementation: { kind: 'composite' },
     } as CircuitIR;
   };
-  // The text and screen parts keep strings in state until they move to memory.
-  const STRING_STATE = new Set(['Console', 'UART_TX', 'PaletteDisplay']);
   const cases: { name: string; args: Record<string, unknown>; library: Library }[] = [
     ...[...lib.behaviors.keys()].map((name) => ({ name, args: {}, library: lib })),
     ...[
@@ -398,7 +396,6 @@ describe('each part in a circuit matches the interpreter', () => {
           library,
           engine: 'compiled',
         }) as CompiledSimulatorEngine;
-        if (!STRING_STATE.has(name)) expect(compiled.report.fallback).toEqual([]);
         const random = rng(3);
         const inputs = dropLast ? component.inputs.slice(0, -1) : component.inputs;
         for (let n = 0; n < 200; n++) {
@@ -425,8 +422,15 @@ describe('each part in a circuit matches the interpreter', () => {
 describe('memory layout', () => {
   it('stores memories at their width', async () => {
     const { make } = await load('rv32i-computer');
-    const engine = make('compiled') as CompiledSimulatorEngine;
-    expect(engine.report.fallback.map((f) => f.type)).toEqual(['UART_TX']);
+    const engine = make('compiled') as unknown as {
+      plans: { type: string; memories: { name: string; bytes: number }[] }[];
+    };
+    const widths = Object.fromEntries(
+      engine.plans.flatMap((p) => p.memories.map((m) => [`${p.type}.${m.name}`, m.bytes])),
+    );
+    // Bytes and 32-bit registers at their width; nothing falls back to 8 bytes a word.
+    expect(Object.values(widths).every((b) => b <= 4)).toBe(true);
+    expect(widths['RV32I_RegisterFile.memory']).toBe(4);
   });
 
   it('memory state types are what the examples declare', () => {
@@ -508,7 +512,7 @@ describe('JavaScript semantics the translator has to keep', () => {
     expectSame(interp, compiled, 'unset');
   });
 
-  it('a let holding a boolean, then a number, still compares with true', () => {
+  it('refuses === on a let that holds both booleans and numbers', () => {
     const Mixed = circuit('Mixed', {
       inputs: { a: bus(32) },
       outputs: { out: bus(32) },
@@ -519,17 +523,11 @@ describe('JavaScript semantics the translator has to keep', () => {
         return { out: hit === true ? 1 : 0 };
       },
     });
-    const { interp, compiled } = both(wrapped(Mixed));
-    for (const v of [0, 1, 2, 3]) {
-      interp.setInput('a', v);
-      compiled.setInput('a', v);
-      interp.runCombinational();
-      compiled.runCombinational();
-      expectSame(interp, compiled, `a = ${v}`);
-    }
+    // JavaScript tells true from 1 here, and an f64 can't: refused, not guessed.
+    expect(() => both(wrapped(Mixed))).toThrow(/=== on a value that may be a boolean/);
   });
 
-  it('a let that starts as a boolean is still one until a number is assigned', () => {
+  it('refuses === on a let that starts as a boolean and later holds a number', () => {
     // Found by the fuzzer: 0 === false is false, though the let became an f64.
     const Late = circuit('Late', {
       inputs: { a: bus(32) },
@@ -541,14 +539,8 @@ describe('JavaScript semantics the translator has to keep', () => {
         return { out: before };
       },
     });
-    const { interp, compiled } = both(wrapped(Late));
-    for (const v of [0, 1, 2, 5]) {
-      interp.setInput('a', v);
-      compiled.setInput('a', v);
-      interp.runCombinational();
-      compiled.runCombinational();
-      expectSame(interp, compiled, `a = ${v}`);
-    }
+    // JavaScript tells true from 1 here, and an f64 can't: refused, not guessed.
+    expect(() => both(wrapped(Late))).toThrow(/=== on a value that may be a boolean/);
   });
 
   it("a write past a memory's last word is dropped, on both engines", () => {
@@ -613,6 +605,25 @@ describe('JavaScript semantics the translator has to keep', () => {
       [5, 5],
       [0x1fff, 0xff],
     ]);
+  });
+
+  it('stops a loop that never ends with an error, not a hung tab', () => {
+    const Forever = circuit('Forever', {
+      inputs: { a: bus(32) },
+      outputs: { out: bus(32) },
+      eval: ({ a }) => {
+        let n = 0;
+        while (a >= 0) n = n + 1;
+        return { out: n };
+      },
+    });
+    const library = libraryOf(wrapped(Forever));
+    const compiled = () =>
+      createEngine(elaborate(internalsOf(wrapped(Forever)).ir, library.definitions), {
+        library,
+        engine: 'compiled',
+      });
+    expect(compiled).toThrow(/turned more than 10,000,000 times in one call; it looks endless/);
   });
 
   it('a memory write takes its index before its value', () => {
@@ -801,6 +812,10 @@ describe('translator rules for loops, the whole parameter and built objects', ()
   it('gives % the sign of its dividend, so a zero from a negative one is -0', () => {
     // Found by the fuzzer: 1 / (-2 % 1) is -Infinity.
     agree(`({ a, b }) => ({ out: 1 / (((a - 300) | 0) % ((b + 1) | 0)) < 0 ? 1 : 0 })`);
+  });
+
+  it('compares with undefined: false for a port, which is never undefined', () => {
+    agree(`({ a, b }) => ({ out: a === undefined ? 7 : b !== undefined ? a : 9 })`);
   });
 
   it('reports only the inputs the code reads', () => {

@@ -183,7 +183,9 @@ describe('useSimulation', () => {
     })`;
     hook.rerender({ source: { source: throws }, options: undefined });
     await waitFor(() =>
-      expect(hook.result.current.state.compileError?.message).toMatch(/boom on settle/),
+      expect(hook.result.current.state.compileError?.message).toMatch(
+        /Can't compile a part:\n'.*' \(Boom\)/,
+      ),
     );
     expect(hook.result.current.state.error).toBeNull();
     expect(hook.result.current.state.circuitName).toBe('Counter');

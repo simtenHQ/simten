@@ -1160,6 +1160,7 @@ function behaviorFor(config: AnyCircuitConfig, circuitIR: CircuitIR): Behavior {
     evalFn: (config.eval as BehaviorFn | undefined) ?? NO_EVAL,
     stateKeys: config.state ? Object.keys(config.state) : undefined,
     onTickFn: config.onTick as BehaviorFn | undefined,
+    ...(config.view ? { view: config.view } : {}),
   };
 }
 

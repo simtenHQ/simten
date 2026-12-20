@@ -331,7 +331,7 @@ export function updateSequentialStates(
 }
 
 /** Run one stateful node's onTick, storing its next state. */
-export function updateNodeState(
+function updateNodeState(
   circuit: NumericCircuit,
   seqState: NumericSequentialState,
   ctx: EvalContext,

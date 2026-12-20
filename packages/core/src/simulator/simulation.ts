@@ -15,7 +15,7 @@
 import type { Library } from '../circuit/behavior.js';
 import type { PortMap } from '../circuit/builder-types.js';
 import { isSequentialCircuit } from '../circuit/is-sequential.js';
-import type { CircuitDefinitions, CircuitIR, MemoryContents, PortType } from '../ir/circuit-ir.js';
+import type { CircuitIR, MemoryContents, PortType } from '../ir/circuit-ir.js';
 import { memoryContentsShapeError, memoryContentsToMap } from '../ir/memory-contents.js';
 import { elaborate } from './elaboration.js';
 import { createEngine } from './engine.js';
@@ -41,6 +41,12 @@ export interface SimulateOptions {
    * They survive `reset`, as flash does. A new program is a new simulation.
    */
   memory?: Record<string, MemoryContents>;
+  /**
+   * The engine that runs it. `compiled`, the default, compiles the circuit to
+   * WebAssembly; `interpreter` runs each part's JavaScript as it is, which can
+   * be anything, at a fraction of the speed.
+   */
+  engine?: 'compiled' | 'interpreter';
 }
 
 /**
@@ -98,8 +104,14 @@ export interface Simulation<
 // Internal node access
 // ============================================================================
 
-/** State of a peripheral-bus node: a register value, console text or memory contents. */
-export type PeripheralValue = number | string | ReadonlyMap<number, number>;
+/**
+ * State of a peripheral-bus node, as its part's `view` shows it: a register
+ * value, memory contents, a console's text, or a screen's frame.
+ */
+export type PeripheralValue = number | string | ReadonlyMap<number, number> | Uint8Array;
+
+/** How one node's state reads as a `PeripheralValue`. */
+type PeripheralView = (state: unknown) => PeripheralValue | undefined;
 
 /** The flat, untyped view of a simulation. For the sandbox, the canvas and tests. */
 export interface SimulationNodes {
@@ -138,14 +150,14 @@ export function createSimulation(
   options?: SimulateOptions,
 ): Simulation {
   const flat = elaborate(circuit, library.definitions);
-  const engine = createEngine(flat, { library });
+  const engine = createEngine(flat, { library, engine: options?.engine });
   const simulation = new EngineSimulation(engine, {
     isSequential: isSequentialCircuit(circuit, library.definitions.resolveCircuit),
     historySize: Math.max(0, Math.floor(options?.history ?? 0)),
     circuitName: circuit.name,
     inputNames: circuit.inputs.map((p) => p.name),
     outputNames: circuit.outputs.map((p) => p.name),
-    peripheralNodes: () => peripheralBusNodes(flat, library.definitions),
+    peripheralNodes: () => peripheralBusNodes(flat, library),
     primitiveTypes: () => new Map(flat.nodes.map((n) => [n.id, n.primitiveType])),
     isControl: (type) => isControlType(type, library.definitions),
     portWidths: () => portWidthsOf(flat),
@@ -184,7 +196,7 @@ interface EngineSimulationOptions {
   circuitName: string;
   inputNames: readonly string[];
   outputNames: readonly string[];
-  peripheralNodes: () => ReadonlySet<string>;
+  peripheralNodes: () => ReadonlyMap<string, PeripheralView>;
   primitiveTypes: () => ReadonlyMap<string, string>;
   /** Whether nodes of this primitive type are Switches or Inputs. */
   isControl: (primitiveType: string) => boolean;
@@ -200,8 +212,8 @@ class EngineSimulation implements Simulation {
   private readonly inputNames: ReadonlySet<string>;
   private readonly outputNames: readonly string[];
   private readonly outputNameSet: ReadonlySet<string>;
-  private readonly findPeripheralNodes: () => ReadonlySet<string>;
-  private peripheralNodes: ReadonlySet<string> | null = null;
+  private readonly findPeripheralNodes: () => ReadonlyMap<string, PeripheralView>;
+  private peripheralNodes: ReadonlyMap<string, PeripheralView> | null = null;
   private readonly findPrimitiveTypes: () => ReadonlyMap<string, string>;
   private primitiveTypes: ReadonlyMap<string, string> | null = null;
   /** What the names `set` and `get` take refer to. */
@@ -404,10 +416,8 @@ class EngineSimulation implements Simulation {
     this.peripheralNodes ??= this.findPeripheralNodes();
     const result = new Map<string, PeripheralValue>();
     if (this.peripheralNodes.size === 0) return result;
-    const state = this.engine.getState();
-    if (!state) return result;
-    for (const id of this.peripheralNodes) {
-      const value = state.currentState.get(id);
+    for (const [id, view] of this.peripheralNodes) {
+      const value = view(this.engine.getNodeState(id));
       if (value !== undefined) result.set(id, value);
     }
     return result;
@@ -420,7 +430,8 @@ class EngineSimulation implements Simulation {
  * themselves. Models memory-mapped I/O: a RAM wired to a Screen is
  * observable, a register with no peripheral connection stays internal.
  */
-function peripheralBusNodes(flat: FlatCircuit, definitions: CircuitDefinitions): Set<string> {
+function peripheralBusNodes(flat: FlatCircuit, library: Library): Map<string, PeripheralView> {
+  const { definitions, behaviors } = library;
   const isPeripheral = (primitiveType: string | undefined): boolean =>
     primitiveType !== undefined &&
     definitions.resolveCircuit(primitiveType)?.metadata?.synthesizable === false;
@@ -438,5 +449,14 @@ function peripheralBusNodes(flat: FlatCircuit, definitions: CircuitDefinitions):
       exposed.add(conn.target.nodeId);
     }
   }
-  return exposed;
+  // Each through its part's view, when the part has one.
+  const nodes = new Map(flat.nodes.map((n) => [n.id, n]));
+  return new Map(
+    [...exposed].map((id): [string, PeripheralView] => {
+      const node = nodes.get(id);
+      const view = node && behaviors.get(node.primitiveType)?.view;
+      if (!node || !view) return [id, (state) => state as PeripheralValue | undefined];
+      return [id, (state) => view(state, node.arguments)];
+    }),
+  );
 }

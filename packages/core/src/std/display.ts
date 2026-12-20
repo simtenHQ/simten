@@ -2,8 +2,11 @@
  * Standard Library — Display Components
  */
 
-import { bit, bus } from '../circuit/bit-bus.js';
+import { bit, bus, mem } from '../circuit/bit-bus.js';
+import type { MemoryAccess } from '../circuit/builder-types.js';
 import { circuit } from '../circuit/circuit.js';
+import { paletteFrame } from './palette.js';
+import { bufferText, TEXT_BUFFER, type TextTick } from './text-buffer.js';
 
 // All components in this file model simulation-only peripherals. They're tagged
 // `meta.synthesizable: false` so the synth checker skips their eval bodies and
@@ -127,7 +130,7 @@ interface PaletteTick {
   y: number;
   color: number;
   we: number;
-  pixels: string;
+  pixels: MemoryAccess;
   width?: number;
   height?: number;
 }
@@ -140,9 +143,7 @@ const bitsFor = (count: number): number => Math.max(1, Math.ceil(Math.log2(count
  * (a 6-bit palette index) to pixel (`x`, `y`); writes outside the screen are
  * ignored. The canvas draws the framebuffer through `palette`. Built for a
  * video chip that outputs one pixel per dot: drive `x`/`y` from its dot and
- * line counters and `we` from its visible-area signal. Pixels written in
- * raster order cost O(1) each; out-of-order writes cost O(width × height).
- * Simulation-only peripheral — not synthesizable to Verilog.
+ * line counters and `we` from its visible-area signal. Simulation-only peripheral — not synthesizable to Verilog.
  *
  * **Inputs:** `x` — `bus(⌈log2 width⌉)`; `y` — `bus(⌈log2 height⌉)`;
  * `color` — `bus(6)`; `we` — `bit`
@@ -176,24 +177,14 @@ export const PaletteDisplay = circuit(
     palette?: readonly number[];
   } = {}) => ({
     inputs: { x: bus(bitsFor(width)), y: bus(bitsFor(height)), color: bus(6), we: bit },
-    // One char per pixel, then the pixels drawn in raster order since (see
-    // `paletteFrame`). A string is immutable, so history keeps every frame
-    // without a copy, and appending a pixel doesn't copy the frame.
-    state: { pixels: '' as string },
+    // The framebuffer: one colour index per pixel, row by row.
+    state: { pixels: mem(width * height, 6) },
     onTick: ({ x, y, color, we, pixels, width = 256, height = 240 }: PaletteTick) => {
-      const size = width * height;
-      const frame = pixels.length >= size ? pixels : '\0'.repeat(size);
-      if (!we || x >= width || y >= height) return { pixels: frame };
-      const at = y * width + x;
-      const pixel = String.fromCharCode(color & 0x3f);
-      const drawn = frame.length - size;
-      if (at === drawn) {
-        const next = frame + pixel;
-        return { pixels: next.length === 2 * size ? next.slice(size) : next };
-      }
-      const flat = frame.slice(size) + frame.slice(drawn, size);
-      return { pixels: flat.slice(0, at) + pixel + flat.slice(at + 1) };
+      if (we && x < width && y < height) pixels[y * width + x] = color & 0x3f;
+      return { pixels };
     },
+    // The canvas gets the frame, one colour index per pixel, not the memory.
+    view: paletteFrame,
     meta: {
       category: 'display',
       icon: '🎨',
@@ -225,18 +216,21 @@ export const PaletteDisplay = circuit(
  */
 export const Console = circuit('Console', {
   inputs: { data: bus(8), we: bit },
-  state: { text: '' as string },
-  onTick: ({ data, we, text }) => {
-    if (!we) return { text };
-    const byte = (data as number) & 0xff;
+  // The last 4 KB written, as a ring: `head` is where the next byte goes and
+  // `length` how many are held. The canvas reads it back with `bufferText`.
+  state: { text: mem(TEXT_BUFFER, 8), head: 0, length: 0 },
+  onTick: ({ data, we, text, head, length }: TextTick) => {
+    if (!we) return { text, head, length };
+    const byte = data & 0xff;
     // ASCII control bytes that don't append a printable character:
-    //   0  (NUL) — no-op, lets ROMs use 0 as a safe filler
-    //   12 (FF)  — form feed, clears the terminal (one-shot redraw pattern)
-    if (byte === 0) return { text };
-    if (byte === 12) return { text: '' };
-    const next = ((text as string) ?? '') + String.fromCharCode(byte);
-    return { text: next.length > 4096 ? next.slice(-4096) : next };
+    //   0  (NUL): no-op, lets ROMs use 0 as a safe filler
+    //   12 (FF):  form feed, clears the terminal (one-shot redraw pattern)
+    if (byte === 0) return { text, head, length };
+    if (byte === 12) return { text, head: 0, length: 0 };
+    text[head] = byte;
+    return { text, head: (head + 1) & 4095, length: Math.min(length + 1, 4096) };
   },
+  view: bufferText,
   meta: {
     category: 'display',
     icon: '📟',

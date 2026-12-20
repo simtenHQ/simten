@@ -275,7 +275,8 @@ describe('snapshot/restore — memory', () => {
   });
 
   it('a read-only memory is never rewritten across ticks', () => {
-    const sim = simulate(Scratchpad);
+    // The interpreter's copy-on-write; the compiled engine's snapshots share unchanged pages.
+    const sim = simulate(Scratchpad, { engine: 'interpreter' });
     sim.set({ address: 3, writeData: 77, writeEnable: 1 });
     sim.tick();
 

@@ -6,31 +6,31 @@
       "fingerprint": "34be5eda287d8dc4",
       "evalsPerTick": 49.4,
       "compileMs": 2.7,
-      "ticksPerSec": 117447
+      "ticksPerSec": 203220
     },
     "hack-alu": {
       "fingerprint": "6128f8d348b081e5",
       "evalsPerTick": 20,
       "compileMs": 1.1,
-      "ticksPerSec": 174847
+      "ticksPerSec": 309367
     },
     "snake": {
       "fingerprint": "ecd86a1842dacd52",
       "evalsPerTick": 100.8,
-      "compileMs": 4.5,
-      "ticksPerSec": 28918
+      "compileMs": 5.4,
+      "ticksPerSec": 54021
     },
     "rv32i-computer": {
-      "fingerprint": "fa2e0c115a23e4d3",
+      "fingerprint": "56a4db3ab9eb9471",
       "evalsPerTick": 213.4,
-      "compileMs": 4.4,
-      "ticksPerSec": 14061
+      "compileMs": 4.6,
+      "ticksPerSec": 22087
     },
     "6502-computer": {
-      "fingerprint": "83c697dcce387d16",
+      "fingerprint": "29031e50a2b6668a",
       "evalsPerTick": 114.4,
-      "compileMs": 4.8,
-      "ticksPerSec": 30472
+      "compileMs": 2.4,
+      "ticksPerSec": 44349
     }
   }
 }

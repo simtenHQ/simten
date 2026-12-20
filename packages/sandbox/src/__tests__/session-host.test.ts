@@ -191,7 +191,15 @@ const SlowCounter = circuit('SlowCounter', {
     (globalThis as { slowClock?: unknown }).slowClock = slowClock;
     const { call, messages } = startHost({ clock });
     await call({ type: 'compile', compile: 'c1', source: SLOW });
-    await call({ type: 'open', session: 's1', compile: 'c1', circuit: 'SlowCounter', history: 10 });
+    // `Slow` counts its calls on a clock outside itself, which only the interpreter runs.
+    await call({
+      type: 'open',
+      session: 's1',
+      compile: 'c1',
+      circuit: 'SlowCounter',
+      history: 10,
+      engine: 'interpreter',
+    });
     yieldTimes = [];
     const start = slowClock.now;
     const res = expectType(await call({ type: 'tick', session: 's1', count: 3000 }), 'updated');

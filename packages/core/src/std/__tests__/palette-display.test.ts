@@ -5,7 +5,6 @@ import { simulate } from '../../simulator/simulate.js';
 import { nodesOf, type Simulation } from '../../simulator/simulation.js';
 import { exportVerilog } from '../../verilog/index.js';
 import { Constant, PALETTE_2C02, PaletteDisplay } from '../index.js';
-import { paletteFrame } from '../palette.js';
 
 /** A display driven straight from the circuit's inputs. */
 const Small = circuit('SmallPaletteScreen', {
@@ -19,9 +18,12 @@ const Small = circuit('SmallPaletteScreen', {
   ],
 });
 
+/** The frame the canvas gets: one colour index per pixel, from the display's view. */
 function frameOf(sim: Simulation, path: string, width: number, height: number): number[] {
-  const pixels = nodesOf(sim).peripherals().get(path);
-  return Array.from(paletteFrame(typeof pixels === 'string' ? pixels : '', width, height));
+  const frame = nodesOf(sim).peripherals().get(path);
+  expect(frame).toBeInstanceOf(Uint8Array);
+  expect((frame as Uint8Array).length).toBe(width * height);
+  return Array.from(frame as Uint8Array);
 }
 
 function write(sim: Simulation, x: number, y: number, color: number): void {
@@ -68,13 +70,11 @@ describe('PaletteDisplay', () => {
     expect(frameOf(sim, 'tv', 4, 3)).toEqual(new Array(12).fill(0));
   });
 
-  it('keeps a frame drawn in raster order, over and over, without growing', () => {
+  it('keeps a frame drawn in raster order, over and over', () => {
     const sim = simulate(Small);
     for (let frame = 0; frame < 3; frame++) {
       for (let i = 0; i < 12; i++) write(sim, i % 4, Math.floor(i / 4), (i + frame) & 0x3f);
       expect(frameOf(sim, 'tv', 4, 3)).toEqual(Array.from({ length: 12 }, (_, i) => i + frame));
-      const pixels = nodesOf(sim).peripherals().get('tv');
-      expect(typeof pixels === 'string' && pixels.length).toBe(12);
     }
     // Half a frame: the new top half over the old bottom half.
     for (let i = 0; i < 6; i++) write(sim, i % 4, Math.floor(i / 4), 40);
@@ -156,7 +156,7 @@ describe('PaletteDisplay test pattern', () => {
     ]) {
       expect(frame[y * 256 + x]).toBe(x >> 2);
     }
-    // Linear in pixels: a frame-copy per write would take tens of seconds.
+    // A pixel is one word of memory: a frame-copy per write would take tens of seconds.
     expect(elapsed).toBeLessThan(10_000);
   });
 });

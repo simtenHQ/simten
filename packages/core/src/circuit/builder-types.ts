@@ -11,6 +11,7 @@
  */
 
 import type { BitType, BusType, PortType } from '../ir/circuit-ir.js';
+import type { StateView } from './behavior.js';
 
 // ============================================================================
 // Port types
@@ -404,6 +405,12 @@ export interface CircuitConfig<
    *  next state. Runs once per clock tick. Sequential components (registers,
    *  memories, counters) use this in tandem with `state`. */
   onTick?: (inputsAndState: PortValues<Ins> & ResolvedState<S>) => ResolvedStateReturn<S>;
+  /**
+   * What the canvas shows of this part's state, when that isn't the state
+   * itself: `Console` keeps a ring of bytes and shows the text. Runs where the
+   * simulation runs, given the state and the node's arguments; never in a tick.
+   */
+  view?: StateView;
   /** Component metadata — category, description, icon, etc. Used by the
    *  canvas component picker and by tooling. See `CircuitMeta` for fields. */
   meta?: CircuitMeta;

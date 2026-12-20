@@ -32,7 +32,8 @@ const Dut = circuit('DebugFlagDut', {
 
 function tickCapturingLogs(): string[] {
   const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const h = simulate(Dut);
+  // Tracing is the interpreter's: it logs its event queue.
+  const h = simulate(Dut, { engine: 'interpreter' });
   try {
     h.set({ d: 1, we: 1 });
     h.tick();

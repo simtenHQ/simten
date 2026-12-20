@@ -367,6 +367,10 @@ class DefaultSimulatorEngine implements SimulatorEngine {
     return this.cachedFlatSeqState;
   }
 
+  getNodeState(nodeId: string): PrimitiveState | undefined {
+    return this.getState()?.currentState.get(nodeId);
+  }
+
   snapshot(): SimulatorSnapshot {
     if (!this.numericSeqState || !this.numericCircuit || !this.numericValues) {
       throw new Error('No sequential state to snapshot');
@@ -478,7 +482,7 @@ class DefaultSimulatorEngine implements SimulatorEngine {
  */
 export function createEngine(circuit: FlatCircuit, options: InitOptions): SimulatorEngine {
   const engine: SimulatorEngine =
-    options.engine === 'compiled' ? new CompiledSimulatorEngine() : new DefaultSimulatorEngine();
+    options.engine === 'interpreter' ? new DefaultSimulatorEngine() : new CompiledSimulatorEngine();
   engine.initialize(circuit, options);
   return engine;
 }
