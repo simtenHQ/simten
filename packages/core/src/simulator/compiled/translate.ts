@@ -98,9 +98,9 @@ class FnTranslator extends Statements {
 
     const body: number[] = [
       ...prologue,
-      ...(fn.body.type === 'BlockStatement'
-        ? [...this.block(fn.body.body), Op.unreachable]
-        : this.returnValue(fn.body)),
+      // Every path returns; the end is never reached, which `unreachable` tells the validator.
+      ...(fn.body.type === 'BlockStatement' ? this.block(fn.body.body) : this.returnValue(fn.body)),
+      Op.unreachable,
     ];
 
     return {
