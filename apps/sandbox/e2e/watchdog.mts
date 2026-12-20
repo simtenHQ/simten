@@ -104,6 +104,10 @@ const Top = circuit('BothTop', {
 })
 `;
 
+// The stuck, hanging and slow circuits below test the watchdog, which guards
+// the page against code that never returns. The compiled engine (the default)
+// stops an endless loop itself and can't read the clock, so their sessions ask
+// for the interpreter, the off switch the watchdog still protects.
 const STUCK = `
 const Stuck = circuit('Stuck', {
   inputs: { a: bit },
@@ -269,6 +273,7 @@ try {
         compile: 'stuck',
         circuit: 'Stuck',
         history: 0,
+        engine: 'interpreter',
       });
       // Queued behind the stuck request in the same worker.
       const collateral = w.send({ type: 'tick', session: 'fib-1', count: 1 });
@@ -297,6 +302,19 @@ try {
     'queued request is failed as restarted',
     stuck.other.type === 'failed' && stuck.other.code === 'restarted',
     show(stuck.other),
+  );
+  // On the compiled engine the same loop stops itself, with no restart.
+  const endless = await send({
+    type: 'open',
+    session: 'stuck-2',
+    compile: 'stuck',
+    circuit: 'Stuck',
+    history: 0,
+  });
+  check(
+    'the compiled engine stops an endless loop itself',
+    endless.type === 'failed' && /looks endless/.test(endless.error ?? ''),
+    show(endless),
   );
 
   // Requests sent during the restart wait for the replay, so this one sees
@@ -370,6 +388,7 @@ try {
     compile: 'slow',
     circuit: 'SlowCounter',
     history: 10,
+    engine: 'interpreter',
   });
   // The old set-input is gone: it fails, and the worker keeps answering.
   const oldSetInput = await send({ type: 'set-input', session: 'fib-1', values: { reg_a: 1 } });
@@ -462,7 +481,14 @@ try {
     'compile a circuit that hangs at 50',
     (await send({ type: 'compile', compile: 'hang', source: HANGS_AT_50 })).type === 'compiled',
   );
-  await send({ type: 'open', session: 'run-1', compile: 'hang', circuit: 'Runner', history: 10 });
+  await send({
+    type: 'open',
+    session: 'run-1',
+    compile: 'hang',
+    circuit: 'Runner',
+    history: 10,
+    engine: 'interpreter',
+  });
   const started = await send({ type: 'run', session: 'run-1', speed: 100, frameRate: 30 });
   check('run starts', started.state?.isRunning === true, show(started));
   let restarted: Response | undefined;
