@@ -30,7 +30,9 @@ interface GateShapeProps {
   opens?: NodeData;
 }
 
-const STROKE = 'var(--embed-text-secondary)';
+// The box nodes' border and shadow, so a gate sits on the canvas like they do.
+const STROKE = 'var(--embed-border-node)';
+const SHADOW = 'drop-shadow(0 2px 3px rgb(0 0 0 / 0.1))';
 const SELECTED_STROKE = '#3b82f6';
 
 /**
@@ -71,7 +73,7 @@ export function GateShape({
 
       <svg
         className="absolute left-0 overflow-visible"
-        style={{ top: GATE_LABEL_HEIGHT }}
+        style={{ top: GATE_LABEL_HEIGHT, filter: SHADOW }}
         width={GATE_WIDTH}
         height={height}
         viewBox={`0 0 ${GATE_WIDTH} ${height}`}
