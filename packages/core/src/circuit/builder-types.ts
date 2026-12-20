@@ -205,7 +205,7 @@ export type StateShape = Record<string, StateFieldValue>;
  * ROM costs nothing per tick. Indexed reads return 0 for unset addresses
  * rather than `undefined`, matching the Proxy's `?? 0`.
  */
-type MemoryAccess = Map<number, number> & Record<number, number>;
+export type MemoryAccess = Map<number, number> & Record<number, number>;
 
 type ResolvedStateValue<T> = T extends import('./bit-bus.js').RegDecl
   ? number

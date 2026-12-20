@@ -1,5 +1,6 @@
 /** The translator's shared types: values, bindings, the spec it takes and what it returns. */
 
+import type { Expression } from 'acorn';
 import type { BehaviorFn } from '../../../circuit/behavior.js';
 import { type FuncDef, T } from '../wasm.js';
 
@@ -51,10 +52,22 @@ export type Val =
 
 export type Binding =
   | { t: 'const'; v: JsConst }
-  | { t: 'local'; idx: number; k: Kind; decl?: number; w?: number; u?: boolean; b?: boolean }
+  /** `input`: the port a parameter holds, so reading it counts as reading that input. */
+  | {
+      t: 'local';
+      idx: number;
+      k: Kind;
+      decl?: number;
+      w?: number;
+      u?: boolean;
+      b?: boolean;
+      input?: string;
+    }
   | ({ t: 'memory'; local: number; name: string } & MemorySpec)
   | { t: 'agg'; value: Agg }
-  | { t: 'val'; v: Val };
+  | { t: 'val'; v: Val }
+  /** The parameter taken whole, `(io) => ...`: its fields are read as `io.name` or `io[name]`. */
+  | { t: 'params'; name: string };
 
 /** A constant-shaped array or object whose leaves are values; `select` is one picked at runtime. */
 export type Agg =
@@ -63,6 +76,8 @@ export type Agg =
   | { agg: 'select'; idx: Val; options: Elem[] };
 export type Elem = Val | Agg;
 export const isAgg = (e: Elem): e is Agg => 'agg' in e;
+/** A value already translated, as opposed to source still to translate. */
+export const isVal = (e: Expression | Val): e is Val => 'c' in e;
 
 export interface ParamSource {
   /** `arg`: an argument that can change while running (a Switch's `value`), passed as an f64. */
@@ -99,6 +114,8 @@ export interface Translated {
   func: FuncDef;
   /** With `inlineBase`: the body to wrap in a block, the caller's locals it uses from the base, and where results land. */
   inline?: { body: number[]; locals: T[]; results: number[] };
+  /** The inputs the code reads. The engine orders parts by these. */
+  reads: string[];
 }
 
 export const kindType = (k: Kind): T => (k === 'f64' ? T.f64 : T.i32);

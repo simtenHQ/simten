@@ -411,7 +411,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     }
     plan.reads = plan.fallbackEval
       ? paramNames(behavior.evalFn, inputNames)
-      : new Set(plan.evalFn?.t.params.filter((p) => p.from === 'input').map((p) => p.name) ?? []);
+      : new Set(plan.evalFn?.t.reads);
     if (!inWasm) plan.scalars.clear();
     return { plan, mems, inWasm };
   }

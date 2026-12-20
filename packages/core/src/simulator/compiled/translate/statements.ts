@@ -5,16 +5,20 @@ import type {
   Expression,
   ForStatement,
   IfStatement,
+  MemberExpression,
   Statement,
   SwitchStatement,
   UpdateExpression,
   VariableDeclaration,
 } from 'acorn';
 import { BLOCK_VOID, f64Const, Op, T, uleb } from '../wasm.js';
+import { foldBinary } from './fold.js';
 import { Objects } from './objects.js';
 import {
+  type Agg,
   type Elem,
   isAgg,
+  isVal,
   type Kind,
   kindType,
   type LocalBinding,
@@ -26,6 +30,9 @@ import {
 } from './types.js';
 
 export abstract class Statements extends Objects {
+  /** Objects declared from a literal in this function, with the fields added since. */
+  private built = new Map<Agg, Map<string, LocalBinding>>();
+
   protected block(stmts: readonly Statement[]): number[] {
     this.scopes.push(new Map());
     const out = stmts.flatMap((s) => this.stmt(s));
@@ -79,12 +86,31 @@ export abstract class Statements extends Objects {
     for (const d of s.declarations) {
       if (d.id.type !== 'Identifier') return no('destructuring declaration');
       const name = d.id.name;
+      const aliased = d.init ? this.ref(d.init) : undefined;
+      if (aliased?.t === 'memory') {
+        // `const store = io.store`: another name for the same memory.
+        if (s.kind !== 'const') return no(`memory '${aliased.name}' named by a let`);
+        scope.set(name, aliased);
+        continue;
+      }
       const init: Elem = d.init ? this.elem(d.init) : { c: true, v: undefined };
-      if (isAgg(init)) scope.set(name, { t: 'agg', value: this.pin(init, out) });
+      if (isAgg(init)) scope.set(name, { t: 'agg', value: this.declareAgg(init, d.init, out) });
       else if (init.c && s.kind === 'const') scope.set(name, { t: 'const', v: init.v });
       else scope.set(name, this.declareLocal(name, init, s.kind === 'const', d.start, out));
     }
     return out;
+  }
+
+  /**
+   * An array or object given a name. An object declared from a literal here
+   * can have fields added later (see `fieldStore`); naming one again, `const
+   * a = obj`, is the same object, as in JavaScript.
+   */
+  private declareAgg(init: Agg, source: Expression | null | undefined, out: number[]): Agg {
+    if (this.built.has(init)) return init;
+    const value = this.pin(init, out);
+    if (source?.type === 'ObjectExpression') this.built.set(value, new Map());
+    return value;
   }
 
   /** A variable held in a local: a `let`, or a `const` known only at run time. */
@@ -113,20 +139,57 @@ export abstract class Statements extends Objects {
   protected ifStmt(s: IfStatement): number[] {
     const test = this.test(this.expr(s.test));
     this.labels.push('if');
+    this.branchDepth++;
     const cons = this.stmt(s.consequent);
     const alt = s.alternate ? this.stmt(s.alternate) : [];
+    this.branchDepth--;
     this.labels.pop();
     const elseCode = alt.length ? [Op.else, ...alt] : [];
     return [...test, Op.if, BLOCK_VOID, ...cons, ...elseCode, Op.end];
   }
 
   protected forStmt(s: ForStatement): number[] {
+    const unrolled = this.unrolled(s);
+    if (unrolled) return unrolled;
     this.scopes.push(new Map());
     let init: number[] = [];
     if (s.init)
       init = s.init.type === 'VariableDeclaration' ? this.stmt(s.init) : this.effect(s.init);
     const out = [...init, ...this.loop(s.test ?? undefined, s.body, s.update ?? undefined)];
     this.scopes.pop();
+    return out;
+  }
+
+  /**
+   * `for (let i = a; i < b; i++)` with `a` and `b` known when the circuit is
+   * built, at most MAX_UNROLL turns, and nothing in the body assigning `i`:
+   * one copy of the body per value of `i`, with `i` a constant in each, as
+   * synthesis unrolls a Verilog `for`. Names built from `i` then fold.
+   */
+  private unrolled(s: ForStatement): number[] | undefined {
+    const loop = countingLoop(s);
+    if (!loop) return undefined;
+    const start = this.expr(loop.start);
+    const bound = this.expr(loop.bound);
+    if (!start.c || !bound.c || typeof start.v !== 'number' || typeof bound.v !== 'number')
+      return undefined;
+    const values: number[] = [];
+    for (let v = start.v; foldBinary(loop.test, v, bound.v); v += loop.step) {
+      if (values.length === MAX_UNROLL) return undefined;
+      values.push(v);
+    }
+    // One block to break out of; inside it, one per turn to continue out of.
+    this.labels.push('break');
+    const out: number[] = [Op.block, BLOCK_VOID];
+    for (const v of values) {
+      this.scopes.push(new Map([[loop.name, { t: 'const', v }]]));
+      this.labels.push('continue');
+      out.push(Op.block, BLOCK_VOID, ...this.stmt(s.body), Op.end);
+      this.labels.pop();
+      this.scopes.pop();
+    }
+    this.labels.pop();
+    out.push(Op.end);
     return out;
   }
 
@@ -145,9 +208,11 @@ export abstract class Statements extends Objects {
     this.labels.push('break', 'loop');
     const testCode = test ? [...this.test(this.expr(test)), Op.i32_eqz, Op.br_if, ...uleb(1)] : [];
     this.labels.push('continue');
+    this.branchDepth++;
     const bodyCode = this.stmt(body);
     this.labels.pop();
     const updateCode = update ? this.effect(update) : [];
+    this.branchDepth--;
     this.labels.pop();
     this.labels.pop();
     return [
@@ -201,11 +266,13 @@ export abstract class Statements extends Objects {
     for (let i = 0; i < n; i++) out.push(Op.block, BLOCK_VOID);
     out.push(...dispatch);
     this.scopes.push(new Map());
+    this.branchDepth++;
     for (let i = 0; i < n; i++) {
       out.push(Op.end);
       this.labels.pop();
       for (const st of s.cases[i].consequent) out.push(...this.stmt(st));
     }
+    this.branchDepth--;
     this.scopes.pop();
     out.push(Op.end);
     this.labels.pop();
@@ -213,9 +280,7 @@ export abstract class Statements extends Objects {
   }
 
   protected returnValue(arg: Expression): number[] {
-    if (arg.type !== 'ObjectExpression')
-      return no('returns something other than an object literal');
-    const props = this.objectProps(arg);
+    const props = this.returned(arg);
     const out = this.spec.role === 'eval' ? this.evalResults(props) : this.tickResults(props);
     if (this.spec.inlineBase === undefined) {
       out.push(Op.return);
@@ -227,12 +292,21 @@ export abstract class Statements extends Objects {
     return out;
   }
 
+  /** What a return gives, field by field: an object literal, or an object built here. */
+  private returned(arg: Expression): [string, Expression | Val][] {
+    if (arg.type === 'ObjectExpression') return this.objectProps(arg);
+    const b = arg.type === 'Identifier' ? this.lookup(arg.name) : undefined;
+    if (b?.t !== 'agg' || b.value.agg !== 'object')
+      return no('returns something other than an object');
+    return [...b.value.fields].map(([k, v]) => [k, isAgg(v) ? no(`'${k}' is not a number`) : v]);
+  }
+
   /** eval's outputs, evaluated in source order and returned in output order. */
-  protected evalResults(props: [string, Expression][]): number[] {
+  protected evalResults(props: [string, Expression | Val][]): number[] {
     const out: number[] = [];
     const temps = new Map<string, number>();
     for (const [key, value] of props) {
-      const v = this.expr(value);
+      const v = isVal(value) ? value : this.expr(value);
       const idx = this.local(T.i32);
       out.push(...this.bits(v), Op.local_set, ...uleb(idx));
       temps.set(key, idx);
@@ -246,17 +320,17 @@ export abstract class Statements extends Objects {
   }
 
   /** onTick's next scalar state; memory must come back as the memory it was given. */
-  protected tickResults(props: [string, Expression][]): number[] {
+  protected tickResults(props: [string, Expression | Val][]): number[] {
     for (const [key, value] of props) {
       if (!this.spec.memoryState.some((m) => m.name === key)) continue;
-      const b = value.type === 'Identifier' ? this.lookup(value.name) : undefined;
+      const b = isVal(value) ? undefined : this.ref(value);
       if (b?.t !== 'memory' || b.name !== key) return no(`returns a new value for memory '${key}'`);
     }
     const out: number[] = [];
     const temps = new Map<string, number>();
     for (const [key, value] of props) {
       if (!this.spec.scalarState.includes(key)) continue;
-      const v = this.expr(value);
+      const v = isVal(value) ? value : this.expr(value);
       // JavaScript would keep `true` as the state; an f64 can only hold 1.
       if (mayBeBool(v)) return no(`returns a value that may be a boolean for state '${key}'`);
       const idx = this.local(T.f64);
@@ -290,7 +364,11 @@ export abstract class Statements extends Objects {
 
   protected assign(e: AssignmentExpression, keep: boolean): { code: number[]; val?: Val } {
     const target = e.left;
-    if (target.type === 'MemberExpression') return this.memoryStore(target, e, keep);
+    if (target.type === 'MemberExpression') {
+      if (target.object.type !== 'Super' && this.ref(target.object)?.t === 'memory')
+        return this.memoryStore(target, e, keep);
+      return this.fieldStore(target, e, keep);
+    }
     if (target.type !== 'Identifier') return no('assignment target');
     const b = this.lookup(target.name);
     if (b?.t !== 'local')
@@ -305,6 +383,51 @@ export abstract class Statements extends Objects {
             rhs,
           );
     return this.storeLocal(b, value, keep);
+  }
+
+  /**
+   * `obj.key = value` on an object declared from a literal in this function.
+   * A field is added where it is first set, which must not be inside a branch
+   * or a loop run at run time (it could be read there while still unset); a
+   * field the literal declared can't be reassigned.
+   */
+  private fieldStore(target: MemberExpression, e: AssignmentExpression, keep: boolean) {
+    if (keep) return no('a field assignment used as a value');
+    const b = target.object.type === 'Identifier' ? this.lookup(target.object.name) : undefined;
+    const fields = b?.t === 'agg' ? this.built.get(b.value) : undefined;
+    if (!fields || b?.t !== 'agg' || b.value.agg !== 'object')
+      return no('assigns a field of something other than an object declared here');
+    const key = this.keyOf(target);
+    const rhs = this.expr(e.right);
+    let field = fields.get(key);
+    if (!field) {
+      if (b.value.fields.has(key))
+        return no(`reassigns '${key}', which the object was declared with`);
+      if (e.operator !== '=') return no(`'${key}' is updated before it is set`);
+      if (this.branchDepth > 0) return no(`'${key}' is first set inside a branch or a loop`);
+      field = this.addField(b.value, fields, key, rhs, e.start);
+      return this.storeLocal(field, rhs, false);
+    }
+    const value =
+      e.operator === '=' ? rhs : this.binary(e.operator.slice(0, -1), this.bindingVal(field), rhs);
+    return this.storeLocal(field, value, false);
+  }
+
+  /** A new field of a built object: a local of the kind its first value has, widened like a let. */
+  private addField(
+    obj: Extract<Agg, { agg: 'object' }>,
+    fields: Map<string, LocalBinding>,
+    key: string,
+    first: Val,
+    decl: number,
+  ): LocalBinding {
+    const given: Kind = first.c ? (typeof first.v === 'boolean' ? 'bool' : 'f64') : first.k;
+    const k = this.widened.has(decl) ? 'f64' : given;
+    const b = k === 'f64' && (this.mixed.has(decl) || mayBeBool(first));
+    const field: LocalBinding = { t: 'local', idx: this.local(kindType(k)), k, decl, b };
+    fields.set(key, field);
+    obj.fields.set(key, { c: false, k, b, code: [Op.local_get, ...uleb(field.idx)] });
+    return field;
   }
 
   protected storeLocal(b: LocalBinding, value: Val, keep: boolean) {
@@ -356,4 +479,76 @@ function kindMisfit(b: LocalBinding, value: Val): 'wider' | 'boolean' | undefine
         Number.isInteger(v) &&
         (b.k === 'i32' ? (v | 0) === v : v >>> 0 === v);
   return fits ? undefined : 'wider';
+}
+
+/** A counting loop this long or shorter, with its bounds known when the circuit is built, is unrolled. */
+const MAX_UNROLL = 64;
+
+/** `for (let i = start; i < bound; i += step)`: its counter, bounds, comparison and step. */
+function countingLoop(
+  s: ForStatement,
+): { name: string; start: Expression; bound: Expression; test: string; step: number } | undefined {
+  const init = s.init;
+  if (init?.type !== 'VariableDeclaration' || init.kind === 'const') return undefined;
+  if (init.declarations.length !== 1) return undefined;
+  const [d] = init.declarations;
+  if (d.id.type !== 'Identifier' || !d.init) return undefined;
+  const name = d.id.name;
+  const test = s.test;
+  if (test?.type !== 'BinaryExpression' || test.left.type !== 'Identifier') return undefined;
+  if (test.left.name !== name || !['<', '<=', '>', '>=', '!=='].includes(test.operator))
+    return undefined;
+  const step = stepOf(s.update, name);
+  if (step === undefined || mentions(test.right, name) || assigns(s.body, name)) return undefined;
+  return { name, start: d.init, bound: test.right, test: test.operator, step };
+}
+
+/** `i++`, `i--`, `i += n`, `i -= n`: how much each turn adds. */
+function stepOf(u: Expression | null | undefined, name: string): number | undefined {
+  if (
+    u?.type === 'UpdateExpression' &&
+    u.argument.type === 'Identifier' &&
+    u.argument.name === name
+  )
+    return u.operator === '++' ? 1 : -1;
+  if (
+    u?.type !== 'AssignmentExpression' ||
+    u.left.type !== 'Identifier' ||
+    u.left.name !== name ||
+    u.right.type !== 'Literal' ||
+    typeof u.right.value !== 'number' ||
+    u.right.value === 0
+  )
+    return undefined;
+  if (u.operator === '+=') return u.right.value;
+  if (u.operator === '-=') return -u.right.value;
+  return undefined;
+}
+
+/** Whether the name appears anywhere in `node`. */
+function mentions(node: unknown, name: string): boolean {
+  return someNode(node, (n) => n.type === 'Identifier' && n.name === name);
+}
+
+/** Whether `node` assigns or updates the name anywhere. */
+function assigns(node: unknown, name: string): boolean {
+  return someNode(node, (n) => {
+    const target =
+      n.type === 'AssignmentExpression'
+        ? n.left
+        : n.type === 'UpdateExpression'
+          ? n.argument
+          : undefined;
+    return target?.type === 'Identifier' && target.name === name;
+  });
+}
+
+type AnyNode = { type: string; name?: string; left?: AnyNode; argument?: AnyNode };
+
+function someNode(node: unknown, test: (n: AnyNode) => boolean): boolean {
+  if (Array.isArray(node)) return node.some((n) => someNode(n, test));
+  if (node === null || typeof node !== 'object') return false;
+  const n = node as AnyNode;
+  if (typeof n.type === 'string' && test(n)) return true;
+  return Object.values(node).some((v) => typeof v === 'object' && someNode(v, test));
 }

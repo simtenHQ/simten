@@ -78,6 +78,7 @@ export const Op = {
   f64_div: 0xa3,
   f64_min: 0xa4,
   f64_max: 0xa5,
+  f64_copysign: 0xa6,
   i32_wrap_i64: 0xa7,
   f64_convert_i32_s: 0xb7,
   f64_convert_i32_u: 0xb8,

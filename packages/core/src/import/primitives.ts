@@ -27,20 +27,12 @@ import { withArgs } from '../circuit/internals.js';
  *  (Mux/Constant) so 1-bit nets stay `bit` end to end. */
 const portOf = (width: number) => (width === 1 ? bit : bus(width));
 
-const maskOf = (w: number) => (w >= 32 ? 0xffffffff : (1 << w) - 1) >>> 0;
-
 // `withArgs` gives a source-compiled node its shape args in `node.arguments`
 // (the eval reads its shape from `io`, which merges node.arguments). The
 // object-config circuits below (Pmux/Dlatch/Mem) record no options the way the
 // factory form does, so without this a recompiled `Pmux({ width, sWidth })`
 // would have empty arguments and its sandbox-rebuilt eval couldn't recover the
 // shape (surfaces in the editor as "sWidth is not defined").
-
-/** Interpret an unsigned w-bit value as two's-complement signed. */
-const sext = (v: number, w: number): number => {
-  const u = v >>> 0;
-  return u >= 2 ** (w - 1) ? u - 2 ** w : u;
-};
 
 /**
  * Bus sub-range extract. `out = (in >> offset) & ((1<<width)-1)`.
@@ -56,7 +48,8 @@ export const RtlSlice = circuit(
     eval: ({ in: v, offset: off = 0, width: w = 1 }) => {
       const off2 = (off as number) | 0;
       const w2 = (w as number) | 0;
-      return { out: (((v as number) >>> off2) & maskOf(w2)) >>> 0 };
+      const mask = w2 >= 32 ? 0xffffffff : (1 << w2) - 1;
+      return { out: (((v as number) >>> off2) & mask) >>> 0 };
     },
     meta: { category: 'rtl-import', icon: '⊂', description: 'Bus sub-range extract' },
   }),
@@ -83,7 +76,7 @@ export const RtlAdd = circuit(
     inputs: { a: bus(aWidth), b: bus(bWidth) },
     outputs: { out: bus(yWidth) },
     eval: ({ a, b, yWidth: yw = 8 }) => {
-      const m = maskOf(yw as number);
+      const m = (yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1;
       return { out: ((((a as number) >>> 0) + ((b as number) >>> 0)) & m) >>> 0 };
     },
     meta: { category: 'rtl-import', icon: '+', description: 'Unsigned add (independent widths)' },
@@ -108,7 +101,7 @@ export const RtlSub = circuit(
     inputs: { a: bus(aWidth), b: bus(bWidth) },
     outputs: { out: bus(yWidth) },
     eval: ({ a, b, yWidth: yw = 8 }) => {
-      const m = maskOf(yw as number);
+      const m = (yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1;
       return { out: ((((a as number) >>> 0) - ((b as number) >>> 0)) & m) >>> 0 };
     },
     meta: {
@@ -128,25 +121,33 @@ type BinOpts = { aWidth?: number; bWidth?: number; yWidth?: number };
 type UnOpts = { aWidth?: number; yWidth?: number };
 type CmpOpts = { aWidth?: number; bWidth?: number; aSigned?: number; bSigned?: number };
 
-const bitwiseBin = (name: string, icon: string, op: (a: number, b: number) => number) =>
+// Each operator's eval is its own function: an eval runs from its source text,
+// so it can't call a helper or an operator passed in.
+type BinEval = (io: { a: number; b: number; yWidth?: number }) => { out: number };
+
+const bitwiseBin = (name: string, icon: string, evalFn: BinEval) =>
   circuit(name, ({ aWidth = 8, bWidth = 8, yWidth = 8 }: BinOpts = {}) => ({
     inputs: { a: bus(aWidth), b: bus(bWidth) },
     outputs: { out: bus(yWidth) },
-    eval: ({ a, b, yWidth: yw = 8 }) => ({
-      out: (op((a as number) >>> 0, (b as number) >>> 0) & maskOf(yw as number)) >>> 0,
-    }),
+    eval: evalFn,
     meta: { category: 'rtl-import', icon, description: `Bitwise ${name}` },
   }));
 
-export const RtlAnd = bitwiseBin('RtlAnd', '&', (a, b) => a & b);
-export const RtlOr = bitwiseBin('RtlOr', '|', (a, b) => a | b);
-export const RtlXor = bitwiseBin('RtlXor', '^', (a, b) => a ^ b);
+export const RtlAnd = bitwiseBin('RtlAnd', '&', ({ a, b, yWidth: w = 8 }) => ({
+  out: ((a >>> 0) & (b >>> 0) & (w >= 32 ? 0xffffffff : (1 << w) - 1)) >>> 0,
+}));
+export const RtlOr = bitwiseBin('RtlOr', '|', ({ a, b, yWidth: w = 8 }) => ({
+  out: (((a >>> 0) | (b >>> 0)) & (w >= 32 ? 0xffffffff : (1 << w) - 1)) >>> 0,
+}));
+export const RtlXor = bitwiseBin('RtlXor', '^', ({ a, b, yWidth: w = 8 }) => ({
+  out: (((a >>> 0) ^ (b >>> 0)) & (w >= 32 ? 0xffffffff : (1 << w) - 1)) >>> 0,
+}));
 
 export const RtlNot = circuit('RtlNot', ({ aWidth = 8, yWidth = 8 }: UnOpts = {}) => ({
   inputs: { a: bus(aWidth) },
   outputs: { out: bus(yWidth) },
   eval: ({ a, yWidth: yw = 8 }) => ({
-    out: (~((a as number) >>> 0) & maskOf(yw as number)) >>> 0,
+    out: (~((a as number) >>> 0) & ((yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1)) >>> 0,
   }),
   meta: { category: 'rtl-import', icon: '~', description: 'Bitwise NOT' },
 }));
@@ -155,37 +156,49 @@ export const RtlNot = circuit('RtlNot', ({ aWidth = 8, yWidth = 8 }: UnOpts = {}
 // Reductions (unary → 1 bit). yosys $reduce_or/_and/_xor/_bool.
 // ---------------------------------------------------------------------------
 
-const reduce = (name: string, icon: string, fn: (v: number, w: number) => number) =>
+type ReduceEval = (io: { a: number; aWidth?: number }) => { out: number };
+
+const reduce = (name: string, icon: string, evalFn: ReduceEval) =>
   circuit(name, ({ aWidth = 8 }: { aWidth?: number } = {}) => ({
     inputs: { a: bus(aWidth) },
     outputs: { out: bit },
-    eval: ({ a, aWidth: aw = 8 }) => ({ out: fn((a as number) >>> 0, aw as number) }),
+    eval: evalFn,
     meta: { category: 'rtl-import', icon, description: name },
   }));
 
-export const RtlReduceOr = reduce('RtlReduceOr', '|', (v) => (v !== 0 ? 1 : 0));
-export const RtlReduceBool = reduce('RtlReduceBool', '≠0', (v) => (v !== 0 ? 1 : 0));
-export const RtlReduceAnd = reduce('RtlReduceAnd', '&', (v, w) => (v === maskOf(w) ? 1 : 0));
-export const RtlReduceXor = reduce('RtlReduceXor', '^', (v) => {
+export const RtlReduceOr = reduce('RtlReduceOr', '|', ({ a }) => ({ out: a >>> 0 !== 0 ? 1 : 0 }));
+export const RtlReduceBool = reduce('RtlReduceBool', '≠0', ({ a }) => ({
+  out: a >>> 0 !== 0 ? 1 : 0,
+}));
+export const RtlReduceAnd = reduce('RtlReduceAnd', '&', ({ a, aWidth: w = 8 }) => ({
+  out: a >>> 0 === (w >= 32 ? 0xffffffff : (1 << w) - 1) >>> 0 ? 1 : 0,
+}));
+export const RtlReduceXor = reduce('RtlReduceXor', '^', ({ a }) => {
   let p = 0;
-  for (let x = v; x; x >>>= 1) p ^= x & 1;
-  return p;
+  for (let x = a >>> 0; x; x >>>= 1) p ^= x & 1;
+  return { out: p };
 });
 
 // ---------------------------------------------------------------------------
 // Logical (→ 1 bit). yosys $logic_and/$logic_or (binary), $logic_not (unary).
 // ---------------------------------------------------------------------------
 
-const logicBin = (name: string, icon: string, op: (a: boolean, b: boolean) => boolean) =>
+type LogicEval = (io: { a: number; b: number }) => { out: number };
+
+const logicBin = (name: string, icon: string, evalFn: LogicEval) =>
   circuit(name, ({ aWidth = 8, bWidth = 8 }: { aWidth?: number; bWidth?: number } = {}) => ({
     inputs: { a: bus(aWidth), b: bus(bWidth) },
     outputs: { out: bit },
-    eval: ({ a, b }) => ({ out: op((a as number) >>> 0 !== 0, (b as number) >>> 0 !== 0) ? 1 : 0 }),
+    eval: evalFn,
     meta: { category: 'rtl-import', icon, description: name },
   }));
 
-export const RtlLogicAnd = logicBin('RtlLogicAnd', '&&', (a, b) => a && b);
-export const RtlLogicOr = logicBin('RtlLogicOr', '||', (a, b) => a || b);
+export const RtlLogicAnd = logicBin('RtlLogicAnd', '&&', ({ a, b }) => ({
+  out: a >>> 0 !== 0 && b >>> 0 !== 0 ? 1 : 0,
+}));
+export const RtlLogicOr = logicBin('RtlLogicOr', '||', ({ a, b }) => ({
+  out: a >>> 0 !== 0 || b >>> 0 !== 0 ? 1 : 0,
+}));
 
 export const RtlLogicNot = circuit('RtlLogicNot', ({ aWidth = 8 }: { aWidth?: number } = {}) => ({
   inputs: { a: bus(aWidth) },
@@ -198,23 +211,50 @@ export const RtlLogicNot = circuit('RtlLogicNot', ({ aWidth = 8 }: { aWidth?: nu
 // Comparisons (→ 1 bit), signedness via numeric args. yosys $lt/$ge/$ne/…
 // ---------------------------------------------------------------------------
 
-const compare = (name: string, icon: string, cmp: (a: number, b: number) => boolean) =>
+// A signed operand is sign-extended from its width: `(x << s) >> s` with
+// `s = 32 - width`, as hardware does it.
+type CmpEval = (io: {
+  a: number;
+  b: number;
+  aWidth?: number;
+  bWidth?: number;
+  aSigned?: number;
+  bSigned?: number;
+}) => { out: number };
+
+const compare = (name: string, icon: string, evalFn: CmpEval) =>
   circuit(name, ({ aWidth = 8, bWidth = 8 }: CmpOpts = {}) => ({
     inputs: { a: bus(aWidth), b: bus(bWidth) },
     outputs: { out: bit },
-    eval: ({ a, b, aWidth: aw = 8, bWidth: bw = 8, aSigned = 0, bSigned = 0 }) => {
-      const av = aSigned ? sext((a as number) >>> 0, aw as number) : (a as number) >>> 0;
-      const bv = bSigned ? sext((b as number) >>> 0, bw as number) : (b as number) >>> 0;
-      return { out: cmp(av, bv) ? 1 : 0 };
-    },
+    eval: evalFn,
     meta: { category: 'rtl-import', icon, description: name },
   }));
 
-export const RtlLt = compare('RtlLt', '<', (a, b) => a < b);
-export const RtlLe = compare('RtlLe', '≤', (a, b) => a <= b);
-export const RtlGt = compare('RtlGt', '>', (a, b) => a > b);
-export const RtlGe = compare('RtlGe', '≥', (a, b) => a >= b);
-export const RtlNe = compare('RtlNe', '≠', (a, b) => a !== b);
+export const RtlLt = compare('RtlLt', '<', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+  return { out: av < bv ? 1 : 0 };
+});
+export const RtlLe = compare('RtlLe', '≤', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+  return { out: av <= bv ? 1 : 0 };
+});
+export const RtlGt = compare('RtlGt', '>', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+  return { out: av > bv ? 1 : 0 };
+});
+export const RtlGe = compare('RtlGe', '≥', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+  return { out: av >= bv ? 1 : 0 };
+});
+export const RtlNe = compare('RtlNe', '≠', ({ a, b, aWidth = 8, bWidth = 8, aSigned = 0, bSigned = 0 }) => {
+  const av = aSigned ? (a << (32 - aWidth)) >> (32 - aWidth) : a >>> 0;
+  const bv = bSigned ? (b << (32 - bWidth)) >> (32 - bWidth) : b >>> 0;
+  return { out: av !== bv ? 1 : 0 };
+});
 
 // ---------------------------------------------------------------------------
 // Shifts (dynamic amount b). yosys $shl/$shr (logical), $sshr (arithmetic).
@@ -223,8 +263,12 @@ export const RtlNe = compare('RtlNe', '≠', (a, b) => a !== b);
 export const RtlShl = circuit('RtlShl', ({ aWidth = 8, bWidth = 8, yWidth = 8 }: BinOpts = {}) => ({
   inputs: { a: bus(aWidth), b: bus(bWidth) },
   outputs: { out: bus(yWidth) },
-  eval: ({ a, b, yWidth: yw = 8 }) => ({
-    out: ((((a as number) >>> 0) * 2 ** ((b as number) >>> 0)) & maskOf(yw as number)) >>> 0,
+  // A shift of 32 or more leaves no bits in a 32-bit result.
+  eval: ({ a, b, yWidth: w = 8 }) => ({
+    out:
+      (b as number) >>> 0 >= 32
+        ? 0
+        : (((a as number) << (b as number)) & ((w as number) >= 32 ? 0xffffffff : (1 << (w as number)) - 1)) >>> 0,
   }),
   meta: { category: 'rtl-import', icon: '≪', description: 'Logical shift left' },
 }));
@@ -233,7 +277,10 @@ export const RtlShr = circuit('RtlShr', ({ aWidth = 8, bWidth = 8, yWidth = 8 }:
   inputs: { a: bus(aWidth), b: bus(bWidth) },
   outputs: { out: bus(yWidth) },
   eval: ({ a, b, yWidth: yw = 8 }) => ({
-    out: (((a as number) >>> ((b as number) >>> 0)) & maskOf(yw as number)) >>> 0,
+    out:
+      (((a as number) >>> ((b as number) >>> 0)) &
+        ((yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1)) >>>
+      0,
   }),
   meta: { category: 'rtl-import', icon: '≫', description: 'Logical shift right' },
 }));
@@ -244,8 +291,10 @@ export const RtlSshr = circuit(
     inputs: { a: bus(aWidth), b: bus(bWidth) },
     outputs: { out: bus(yWidth) },
     eval: ({ a, b, aWidth: aw = 8, yWidth: yw = 8 }) => {
-      const sv = sext((a as number) >>> 0, aw as number);
-      return { out: ((sv >> ((b as number) >>> 0)) & maskOf(yw as number)) >>> 0 };
+      const s = 32 - (aw as number);
+      const sv = ((a as number) << s) >> s;
+      const m = (yw as number) >= 32 ? 0xffffffff : (1 << (yw as number)) - 1;
+      return { out: ((sv >> ((b as number) >>> 0)) & m) >>> 0 };
     },
     meta: { category: 'rtl-import', icon: '≫ₛ', description: 'Arithmetic shift right' },
   }),
@@ -275,7 +324,7 @@ export function Pmux(opts: { width: number; sWidth: number }): Circuit {
         // factory value as fallback for direct use. The editor sandbox rebuilds evals
         // via new Function(fn.toString()), dropping closures — but imported nodes
         // always carry these args, so `??` short-circuits to io before the lost
-        // closure is referenced. Mask inlined (module-scope maskOf isn't in scope).
+        // closure is referenced. The mask is written out for the same reason.
         const sw = (io.sWidth ?? sWidth) as number;
         const w = (io.width ?? width) as number;
         const mask = w >= 32 ? 0xffffffff : ((1 << w) - 1) >>> 0;
@@ -328,7 +377,7 @@ export function Dlatch(opts: { width: number; enPolarity: number }): Circuit {
       state: { hold: 0 },
       // Shape read from io first, factory value as fallback for direct use — the
       // editor sandbox rebuilds evals via new Function(fn.toString()), dropping
-      // closures (and maskOf), so io (present on imported nodes) is what works there.
+      // closures, so io (present on imported nodes) is what works there.
       // biome-ignore lint/suspicious/noExplicitAny: dynamic state access
       eval: (io: any) => {
         const w = (io.width ?? width) as number;
@@ -410,7 +459,7 @@ export function Mem(opts: {
       state: { store: mem(depth, width) },
       // Shape read from io first, factory values as fallback for direct use — the
       // editor sandbox rebuilds evals via new Function(fn.toString()), dropping
-      // closures (and maskOf), so io (present on imported nodes) is what works there.
+      // closures, so io (present on imported nodes) is what works there.
       // Address mask is depth-1 (memory wraps to its allocated depth); depth is
       // recomputed from size inline so nothing closure-scoped is referenced.
       // biome-ignore lint/suspicious/noExplicitAny: dynamic per-lane port access

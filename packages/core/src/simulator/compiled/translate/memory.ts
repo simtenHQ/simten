@@ -35,9 +35,9 @@ const loadOp = (bytes: MemorySpec['bytes']): number =>
 
 export abstract class MemoryAccess extends Expressions {
   protected memoryOf(m: MemberExpression): Extract<Binding, { t: 'memory' }> {
-    if (!m.computed || m.object.type !== 'Identifier') return no('property access');
-    const b = this.lookup(m.object.name);
-    if (b?.t !== 'memory') return no(`indexes '${m.object.name}', which is not a memory`);
+    if (!m.computed || m.object.type === 'Super') return no('property access');
+    const b = this.ref(m.object);
+    if (b?.t !== 'memory') return no('indexes something that is not a memory');
     return b;
   }
 
@@ -56,7 +56,7 @@ export abstract class MemoryAccess extends Expressions {
       loadOp(mem.bytes),
       ...memArg(shift, 0),
     ];
-    if (!idx.c && idx.k === 'u32') {
+    if (isUnsigned(idx)) {
       // An unsigned index: inside the memory reads the word, past it reads 0.
       const a = this.local(T.i32);
       const t = narrow ? T.i32 : T.f64;
@@ -173,7 +173,7 @@ export abstract class MemoryAccess extends Expressions {
     ];
     const write = [Op.local_get, ...uleb(val), store, ...memArg(shift, 0), ...mark];
     // The index first, then the value, as JavaScript evaluates them.
-    if (!idx.c && idx.k === 'u32') {
+    if (isUnsigned(idx)) {
       const a = this.local(T.i32);
       return {
         code: [
@@ -228,4 +228,9 @@ export abstract class MemoryAccess extends Expressions {
       ],
     };
   }
+}
+
+/** A runtime integer known to be non-negative: u32, or i32 with a known width below 32. */
+function isUnsigned(v: Val): v is Extract<Val, { c: false }> {
+  return !v.c && (v.k === 'u32' || (v.k === 'i32' && v.w !== undefined && v.w < 32));
 }

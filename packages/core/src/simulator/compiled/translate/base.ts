@@ -3,6 +3,7 @@
 import { f64Const, i32Const, Op, T, truncSmallF64ToI32, uleb } from '../wasm.js';
 import {
   type Binding,
+  type JsConst,
   type Kind,
   type Label,
   no,
@@ -19,6 +20,10 @@ export abstract class TranslatorBase {
   protected scopes: Map<string, Binding>[] = [];
   protected labels: Label[] = [];
   protected params: ParamSource[] = [];
+  /** Inputs read so far. */
+  protected inputsRead = new Set<string>();
+  /** Inside an `if`, a `switch` or a loop that runs at run time. */
+  protected branchDepth = 0;
 
   constructor(
     protected spec: TranslateSpec,
@@ -32,6 +37,14 @@ export abstract class TranslatorBase {
   protected local(t: T): number {
     this.locals.push(t);
     return this.base + this.nParams + this.locals.length - 1;
+  }
+
+  /** A node's argument as a constant: undefined when the node doesn't set it. */
+  protected argConst(key: string): JsConst {
+    const arg = this.spec.args[key];
+    if (arg === undefined || typeof arg === 'number' || typeof arg === 'boolean') return arg;
+    if (typeof arg === 'string') return arg;
+    return no(`argument '${key}' is not a number`);
   }
 
   protected lookup(name: string): Binding | undefined {

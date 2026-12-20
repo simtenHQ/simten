@@ -105,6 +105,7 @@ class FnTranslator extends Statements {
 
     return {
       params: this.params,
+      reads: [...this.inputsRead],
       func: { type: { params: paramTypes, results }, locals: this.locals, body },
       inline:
         this.spec.inlineBase === undefined
@@ -113,14 +114,31 @@ class FnTranslator extends Statements {
     };
   }
 
-  /** The destructured parameter, `{ a, b, width: w = 8 }`: one binding per name. */
+  /**
+   * The parameter: destructured, `{ a, b, width: w = 8 }`, one binding per
+   * name; or taken whole, `io`, with every input, state field and memory bound
+   * as `io.name` (any other field it reads is an argument, bound when read).
+   */
   protected bindParams(
     fn: FunctionNode,
     into: { top: Map<string, Binding>; paramTypes: T[]; prologue: number[] },
   ): void {
     const param = fn.params[0];
     if (!param) return;
-    if (param.type !== 'ObjectPattern') throw new Untranslatable('parameter is not destructured');
+    if (param.type === 'Identifier') {
+      into.top.set(param.name, { t: 'params', name: param.name });
+      const { memoryState, scalarState, inputNames, runtimeArgs = [] } = this.spec;
+      const keys = new Set([
+        ...memoryState.map((m) => m.name),
+        ...scalarState,
+        ...inputNames,
+        ...runtimeArgs,
+      ]);
+      for (const key of keys) this.bindParam(key, `${param.name}.${key}`, undefined, into);
+      return;
+    }
+    if (param.type !== 'ObjectPattern')
+      throw new Untranslatable('the parameter is neither destructured nor one name');
     for (const p of param.properties) {
       if (p.type !== 'Property' || p.computed)
         throw new Untranslatable('rest or computed parameter');
@@ -161,7 +179,7 @@ class FnTranslator extends Statements {
     } else if (this.spec.inputNames.includes(key)) {
       // A port wins over an argument of the same name, as in the interpreter.
       const w = this.spec.inputWidths?.[key];
-      top.set(name, { t: 'local', idx: addParam(T.i32, 'input'), k: 'u32', w });
+      top.set(name, { t: 'local', idx: addParam(T.i32, 'input'), k: 'u32', w, input: key });
     } else if (this.spec.runtimeArgs?.includes(key)) {
       const idx = addParam(T.f64, 'arg');
       // Unset, it arrives as NaN; a default replaces that, so only without one can it be undefined.
@@ -190,14 +208,10 @@ class FnTranslator extends Statements {
     fallback: Expression | undefined,
     top: Map<string, Binding>,
   ): JsConst {
-    const arg = this.spec.args[key];
-    if (arg === undefined) {
-      if (!fallback) return undefined;
-      this.scopes = [top];
-      const d = this.expr(fallback);
-      return d.c ? d.v : no('non-constant default');
-    }
-    if (typeof arg === 'number' || typeof arg === 'boolean' || typeof arg === 'string') return arg;
-    return no(`argument '${key}' is not a number`);
+    const arg = this.argConst(key);
+    if (arg !== undefined || !fallback) return arg;
+    this.scopes = [top];
+    const d = this.expr(fallback);
+    return d.c ? d.v : no('non-constant default');
   }
 }

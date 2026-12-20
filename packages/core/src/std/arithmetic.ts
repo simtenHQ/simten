@@ -305,15 +305,12 @@ export const SignedModulo = circuit('SignedModulo', ({ width = 8 }: { width?: nu
     description: 'Signed integer remainder (a % b, sign of dividend)',
   },
   eval: ({ a, b, width: w = 8 }) => {
-    // Sign interpretation inlined — see SignedDivider (sandbox __name issue).
     const wn = w as number;
     const m = wn >= 32 ? 0xffffffff : (1 << wn) - 1;
-    const half = 2 ** (wn - 1);
-    const full = 2 ** wn;
-    const ua = ((a as number) >>> 0) & m;
-    const ub = ((b as number) >>> 0) & m;
-    const sa = ua >= half ? ua - full : ua;
-    const sb = ub >= half ? ub - full : ub;
+    // Sign-extend from bit wn - 1: shift it to bit 31, then back arithmetically.
+    const s = 32 - wn;
+    const sa = ((a as number) << s) >> s;
+    const sb = ((b as number) << s) >> s;
     return { out: ((sb === 0 ? sa : sa % sb) >>> 0) & m };
   },
 }));
@@ -443,12 +440,12 @@ export const SignedRightShifter = circuit(
     eval: ({ value, shift, width: w = 8 }) => {
       const wn = w as number;
       const mask = wn >= 32 ? 0xffffffff : (1 << wn) - 1;
-      const half = 2 ** (wn - 1);
-      const u = (value as number) >>> 0;
-      const signed = u >= half ? u - 2 ** wn : u; // interpret as two's-complement
+      // Sign-extend from bit wn - 1: shift it to bit 31, then back arithmetically.
+      const s = 32 - wn;
+      const signed = ((value as number) << s) >> s;
       const sn = shift as number;
-      // arithmetic shift; saturates to the sign fill once shift ≥ width
-      const shifted = sn >= wn ? (signed < 0 ? -1 : 0) : Math.floor(signed / 2 ** sn);
+      // Arithmetic shift; saturates to the sign fill once shift ≥ width.
+      const shifted = sn >= wn ? signed >> 31 : signed >> sn;
       return { result: (shifted & mask) >>> 0 };
     },
   }),
@@ -528,15 +525,10 @@ export const SignedComparator = circuit(
     meta: { category: 'arithmetic', icon: '±⋚', description: 'Signed comparator' },
     // width read from the bag so per-instance widths sign-extend correctly.
     eval: ({ a, b, width: w = 8 }) => {
-      const wn = w as number;
-      const half = 2 ** (wn - 1);
-      const whole = 2 ** wn;
-      const sgn = (v: number) => {
-        const u = wn >= 32 ? v >>> 0 : (v >>> 0) & (whole - 1);
-        return u >= half ? u - whole : u;
-      };
-      const as = sgn(a as number);
-      const bs = sgn(b as number);
+      // Sign-extend from bit w - 1: shift it to bit 31, then back arithmetically.
+      const s = 32 - (w as number);
+      const as = ((a as number) << s) >> s;
+      const bs = ((b as number) << s) >> s;
       return {
         eq: as === bs ? 1 : 0,
         ne: as !== bs ? 1 : 0,
