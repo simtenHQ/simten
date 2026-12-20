@@ -38,10 +38,11 @@ export abstract class Statements extends Objects {
   protected block(stmts: readonly Statement[]): number[] {
     // A let nothing in its block assigns again holds its first value, as a
     // const does (minifiers write const as let).
+    const assigned = assignedNames(stmts);
     for (const st of stmts) {
       if (st.type !== 'VariableDeclaration' || st.kind !== 'let') continue;
       for (const d of st.declarations)
-        if (d.id.type === 'Identifier' && !assigns(stmts, d.id.name)) this.fixed.add(d.start);
+        if (d.id.type === 'Identifier' && !assigned.has(d.id.name)) this.fixed.add(d.start);
     }
     this.scopes.push(new Map());
     const out = stmts.flatMap((s) => this.stmt(s));
@@ -576,7 +577,15 @@ function kindMisfit(b: LocalBinding, value: Val): 'wider' | 'boolean' | undefine
 const MAX_UNROLL = 64;
 
 /** `for (let i = start; i < bound; i += step)`: its counter, bounds, comparison and step. */
-function countingLoop(s: ForStatement):
+/** Each for statement's counting shape, worked out once (an unrolled loop's copies ask again). */
+const shapes = new WeakMap<ForStatement, ReturnType<typeof loopShape>>();
+
+function countingLoop(s: ForStatement): ReturnType<typeof loopShape> {
+  if (!shapes.has(s)) shapes.set(s, loopShape(s));
+  return shapes.get(s);
+}
+
+function loopShape(s: ForStatement):
   | {
       name: string;
       start: Expression;
@@ -603,8 +612,8 @@ function countingLoop(s: ForStatement):
   if (test.left.name !== name || !['<', '<=', '>', '>=', '!=='].includes(test.operator))
     return undefined;
   const step = stepOf(s.update, name);
-  if (step === undefined || mentions(test.right, name) || assigns(s.body, name)) return undefined;
-  if (assigns(more, name)) return undefined;
+  if (step === undefined || mentions(test.right, name)) return undefined;
+  if (assignedNames([s.body]).has(name) || assignedNames(more).has(name)) return undefined;
   return { name, start: d.init, bound: test.right, test: test.operator, step, more };
 }
 
@@ -635,41 +644,60 @@ function mentions(node: unknown, name: string): boolean {
   return someNode(node, (n) => n.type === 'Identifier' && n.name === name);
 }
 
+/** Names assigned in each list of statements, worked out once per list. */
+const assignedIn = new WeakMap<object, Set<string>>();
+
 /**
- * Whether `node` assigns or updates the name, outside any block or loop that
- * declares its own (a minifier reuses short names for nested loops).
+ * The names `nodes` assign or update, other than inside a block or loop that
+ * declares its own (a minifier reuses short names for nested loops): one walk,
+ * kept for the next time the same statements are asked about.
  */
-function assigns(node: unknown, name: string): boolean {
-  return someNode(
-    node,
-    (n) => {
-      const target =
-        n.type === 'AssignmentExpression'
-          ? n.left
-          : n.type === 'UpdateExpression'
-            ? n.argument
-            : undefined;
-      return target?.type === 'Identifier' && target.name === name;
-    },
-    (n) => declares(n, name),
-  );
+function assignedNames(nodes: readonly unknown[]): Set<string> {
+  const known = assignedIn.get(nodes);
+  if (known) return known;
+  const found = new Set<string>();
+  const walk = (node: unknown, shadowed: ReadonlySet<string>): void => {
+    if (Array.isArray(node)) {
+      for (const n of node) walk(n, shadowed);
+      return;
+    }
+    if (node === null || typeof node !== 'object') return;
+    const n = node as AnyNode;
+    const own = declaredBy(n);
+    const inner = own.length ? new Set([...shadowed, ...own]) : shadowed;
+    const target =
+      n.type === 'AssignmentExpression'
+        ? n.left
+        : n.type === 'UpdateExpression'
+          ? n.argument
+          : undefined;
+    if (target?.type === 'Identifier' && target.name && !inner.has(target.name))
+      found.add(target.name);
+    for (const key in n) {
+      const v = (n as Record<string, unknown>)[key];
+      if (v !== null && typeof v === 'object') walk(v, inner);
+    }
+  };
+  walk(nodes, new Set());
+  assignedIn.set(nodes, found);
+  return found;
 }
 
-/** Whether `n` starts a scope with its own `let` or `const` of the name. */
-function declares(n: AnyNode, name: string): boolean {
-  const declared = (stmts: unknown) =>
-    Array.isArray(stmts) &&
-    stmts.some(
-      (st: AnyNode | null | undefined) =>
-        st?.type === 'VariableDeclaration' &&
-        st.kind !== 'var' &&
-        (st.declarations ?? []).some((d) => d.id?.name === name),
-    );
+/** The names a block, loop or switch declares with its own `let` or `const`. */
+function declaredBy(n: AnyNode): string[] {
+  const names = (stmts: unknown): string[] =>
+    Array.isArray(stmts)
+      ? stmts.flatMap((st: AnyNode | null | undefined) =>
+          st?.type === 'VariableDeclaration' && st.kind !== 'var'
+            ? (st.declarations ?? []).flatMap((d) => (d.id?.name ? [d.id.name] : []))
+            : [],
+        )
+      : [];
   if (n.type === 'ForStatement' || n.type === 'ForOfStatement' || n.type === 'ForInStatement')
-    return declared([n.init ?? n.left]);
-  if (n.type === 'BlockStatement') return declared(n.body);
-  if (n.type === 'SwitchStatement') return (n.cases ?? []).some((c) => declared(c.consequent));
-  return false;
+    return names([n.init ?? n.left]);
+  if (n.type === 'BlockStatement') return names(n.body);
+  if (n.type === 'SwitchStatement') return (n.cases ?? []).flatMap((c) => names(c.consequent));
+  return [];
 }
 
 type AnyNode = {
@@ -684,18 +712,11 @@ type AnyNode = {
   declarations?: { id?: { name?: string } }[];
 };
 
-/** Whether `test` holds for any node in `node`, not looking inside nodes `skip` holds for. */
-function someNode(
-  node: unknown,
-  test: (n: AnyNode) => boolean,
-  skip: (n: AnyNode) => boolean = () => false,
-): boolean {
-  if (Array.isArray(node)) return node.some((n) => someNode(n, test, skip));
+/** Whether `test` holds for any node in `node`. */
+function someNode(node: unknown, test: (n: AnyNode) => boolean): boolean {
+  if (Array.isArray(node)) return node.some((n) => someNode(n, test));
   if (node === null || typeof node !== 'object') return false;
   const n = node as AnyNode;
-  if (typeof n.type === 'string') {
-    if (skip(n)) return false;
-    if (test(n)) return true;
-  }
-  return Object.values(node).some((v) => typeof v === 'object' && someNode(v, test, skip));
+  if (typeof n.type === 'string' && test(n)) return true;
+  return Object.values(node).some((v) => typeof v === 'object' && someNode(v, test));
 }
