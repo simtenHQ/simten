@@ -40,7 +40,7 @@ const PROXY_TO_MAP = new WeakMap<object, { current: Map<number, number>; copied:
  * Maps by reference (`toFlatSequentialState`), so mutating one in place would
  * rewrite history. Every mutating path here must go through `ensureCopy`.
  */
-function wrapMapForOnTick(map: Map<number, number>): Map<number, number> {
+function wrapMapForOnTick(map: Map<number, number>, depth = Infinity): Map<number, number> {
   const holder = { current: map, copied: false };
   const ensureCopy = (): Map<number, number> => {
     if (!holder.copied) {
@@ -63,7 +63,8 @@ function wrapMapForOnTick(map: Map<number, number>): Map<number, number> {
     },
     set(_target, prop, value) {
       if (typeof prop === 'string' && /^\d+$/.test(prop)) {
-        ensureCopy().set(Number(prop), value);
+        // Past the memory's last word: dropped, as a fixed-size memory would.
+        if (Number(prop) < depth) ensureCopy().set(Number(prop), value);
         return true;
       }
       return false;
@@ -354,7 +355,12 @@ export function updateNodeState(
   for (let i = 0; i < inputCount; i++) {
     obj[circuit.inputPortNames[portStart + i]] = readInput(ctx, i);
   }
-  bindOnTickState(obj, seqState.currentState[nodeIdx], onTick.stateKeys);
+  bindOnTickState(
+    obj,
+    seqState.currentState[nodeIdx],
+    onTick.stateKeys,
+    circuit.memoryDepths[nodeIdx],
+  );
   const result = onTick.fn(obj);
   seqState.nextState[nodeIdx] =
     onTick.stateKeys.length === 1
@@ -367,16 +373,22 @@ export function updateNodeState(
  * field, gets the copy-on-write wrapper, so an in-place write can't reach the
  * committed Map that snapshots alias.
  */
-function bindOnTickState(obj: BehaviorValues, state: PrimitiveState, stateKeys: string[]): void {
+function bindOnTickState(
+  obj: BehaviorValues,
+  state: PrimitiveState,
+  stateKeys: string[],
+  depths: ReadonlyMap<string, number> | undefined,
+): void {
   if (state == null) return;
   if (typeof state === 'object' && !(state instanceof Map)) {
     const fields = state as Record<string, unknown>;
     for (const key of stateKeys) {
       const field = fields[key];
-      obj[key] = field instanceof Map ? wrapMapForOnTick(field) : field;
+      obj[key] = field instanceof Map ? wrapMapForOnTick(field, depths?.get(key)) : field;
     }
   } else if (stateKeys.length === 1) {
-    obj[stateKeys[0]] = state instanceof Map ? wrapMapForOnTick(state) : state;
+    const key = stateKeys[0];
+    obj[key] = state instanceof Map ? wrapMapForOnTick(state, depths?.get(key)) : state;
   }
 }
 

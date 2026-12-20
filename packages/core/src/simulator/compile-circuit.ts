@@ -6,7 +6,7 @@
  */
 
 import type { Library } from '../circuit/behavior.js';
-import type { CircuitIR, PortType } from '../ir/circuit-ir.js';
+import type { CircuitDefinitions, CircuitIR, MemoryType, PortType } from '../ir/circuit-ir.js';
 import { createDispatchTables, typeIndexFor } from './eval-bridge.js';
 import type { NumericCircuit, NumericSequentialState } from './numeric-types.js';
 import type { FlatCircuit, FlatNode, PrimitiveState } from './types.js';
@@ -156,6 +156,14 @@ export function compileForSimulation(flatCircuit: FlatCircuit, library: Library)
   for (let i = 0; i < nodeCount; i++) {
     primitiveTypeIndex[i] = typeIndexFor(dispatch, flatCircuit.nodes[i].primitiveType, behaviors);
   }
+  // A write past a memory's last word is dropped, as Verilog drops a write
+  // outside an array and the compiled engine does.
+  const memoryDepths = flatCircuit.nodes.map((node) => {
+    const memories = nodeMemories(node, library.definitions);
+    return memories.size > 0
+      ? new Map([...memories].map(([name, m]) => [name, 2 ** m.addressWidth]))
+      : undefined;
+  });
 
   // ============================================================================
   // Step 5: Convert string dependents to numeric
@@ -256,6 +264,7 @@ export function compileForSimulation(flatCircuit: FlatCircuit, library: Library)
     primitiveTypeNames: dispatch.typeNames,
     evaluators: dispatch.evaluators,
     onTicks: dispatch.onTicks,
+    memoryDepths,
     nodePortStart,
     nodeInputCount,
     nodeOutputCount,
@@ -407,4 +416,20 @@ function copyClocks(clocks: ClockMap): ClockMap {
   const copy: ClockMap = new Map();
   for (const [key, state] of clocks) copy.set(key, { ...state });
   return copy;
+}
+
+/**
+ * A node's memories and their sizes: the instance's own, recorded when its
+ * parent was built, or else its component's.
+ */
+export function nodeMemories(
+  node: FlatNode,
+  definitions: CircuitDefinitions,
+): Map<string, MemoryType> {
+  const out = new Map<string, MemoryType>();
+  for (const block of definitions.resolveCircuit(node.primitiveType)?.state ?? []) {
+    if (block.stateType.kind !== 'memory') continue;
+    out.set(block.name, node.memories?.[block.name] ?? block.stateType);
+  }
+  return out;
 }

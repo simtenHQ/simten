@@ -13,6 +13,7 @@ import type {
   BitValue,
   BusValue,
   ClockInstance,
+  MemoryType,
   PortDescriptor,
   PortInstance,
   PortPath,
@@ -65,6 +66,8 @@ export interface FlatNode {
   id: string;
   primitiveType: string;
   arguments: Record<string, ArgumentValue>;
+  /** This instance's memory sizes, when they were recorded (see `Node.memories`). */
+  memories?: Record<string, MemoryType>;
   inputs: PortInstance[];
   outputs: PortInstance[];
   clocks: ClockInstance[];
