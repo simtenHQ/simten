@@ -182,7 +182,11 @@ describe('MOS6502_Core RDY', () => {
     expect(Object.keys(MOS6502_Core({ rdy: true }).inputs)).toContain('rdy');
   });
 
-  it('halting on any read cycle repeats that read and shifts the trace', () => {
+  // Builds a fresh core for every read cycle, twice: some 200 simulations, each
+  // compiled to WebAssembly before it runs a few dozen cycles.
+  it('halting on any read cycle repeats that read and shifts the trace', {
+    timeout: 30_000,
+  }, () => {
     const ref = boot({ rdy: true });
     trace(ref, N);
     const reads = base.flatMap((c, i) => (c.kind === 'read' ? [i] : []));
