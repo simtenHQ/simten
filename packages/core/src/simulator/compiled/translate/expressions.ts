@@ -6,6 +6,8 @@ import type {
   CallExpression,
   Expression,
   MemberExpression,
+  PrivateIdentifier,
+  SequenceExpression,
   Super,
   TemplateLiteral,
   UnaryExpression,
@@ -35,6 +37,7 @@ export abstract class Expressions extends TranslatorBase {
   protected abstract selectVal(a: Agg): Val;
   protected abstract assign(e: AssignmentExpression, keep: boolean): { code: number[]; val?: Val };
   protected abstract update(e: UpdateExpression, keep: boolean): { code: number[]; val?: Val };
+  protected abstract effect(e: Expression): number[];
 
   protected expr(e: Expression): Val {
     try {
@@ -65,6 +68,8 @@ export abstract class Expressions extends TranslatorBase {
         return this.typeofTest(e) ?? this.binary(e.operator, this.expr(e.left), this.expr(e.right));
       case 'LogicalExpression':
         return this.logical(e.operator, e.left, e.right);
+      case 'SequenceExpression':
+        return this.sequence(e);
       case 'ConditionalExpression': {
         const t = this.expr(e.test);
         if (t.c) return this.expr(t.v ? e.consequent : e.alternate);
@@ -88,10 +93,40 @@ export abstract class Expressions extends TranslatorBase {
     }
   }
 
+  /** `a, b, c`: every part but the last for its effect, then the last's value. */
+  private sequence(e: SequenceExpression): Val {
+    const lead = e.expressions.slice(0, -1).flatMap((x) => this.effect(x));
+    const last = this.expr(e.expressions[e.expressions.length - 1]);
+    if (lead.length === 0) return last;
+    if (!last.c) return { ...last, code: [...lead, ...last.code] };
+    // A constant after effects keeps its kind: a boolean, an integer, or else an f64.
+    const v = last.v;
+    const k: Kind =
+      typeof v === 'boolean'
+        ? 'bool'
+        : typeof v !== 'number' || Object.is(v, -0)
+          ? 'f64'
+          : v >>> 0 === v
+            ? 'u32'
+            : (v | 0) === v
+              ? 'i32'
+              : 'f64';
+    return {
+      c: false,
+      k,
+      w: k === 'u32' ? valW(last) : undefined,
+      code: [...lead, ...this.as(last, k)],
+    };
+  }
+
   protected identifier(name: string): Val {
-    if (name === 'undefined') return { c: true, v: undefined };
     const b = this.lookup(name);
-    if (!b) return no(`unknown name '${name}'`);
+    // The global constants, which minifiers write for what they fold.
+    if (!b && name in GLOBAL_CONSTANTS) return { c: true, v: GLOBAL_CONSTANTS[name] };
+    if (!b)
+      return no(
+        `unknown name '${name}': an eval or onTick sees only its argument, so destructure '${name}' from it`,
+      );
     return this.bindingVal(b);
   }
 
@@ -212,16 +247,16 @@ export abstract class Expressions extends TranslatorBase {
     if (!['===', '!==', '==', '!='].includes(e.operator)) return undefined;
     const sides = [e.left, e.right];
     const t = sides.findIndex((x) => x.type === 'UnaryExpression' && x.operator === 'typeof');
-    const lit = sides[1 - t];
-    if (t < 0 || lit.type !== 'Literal' || typeof lit.value !== 'string') return undefined;
+    const text = t < 0 ? undefined : stringLiteral(sides[1 - t]);
+    if (text === undefined) return undefined;
     const x = this.expr((sides[t] as UnaryExpression).argument);
     if (x.c || !x.u) return undefined;
     const negate = e.operator.startsWith('!');
-    if (lit.value !== 'number' && lit.value !== 'undefined') return { c: true, v: negate };
+    if (text !== 'number' && text !== 'undefined') return { c: true, v: negate };
     const t1 = this.local(T.f64);
     // x === x: a number. Compared with 'undefined', the reverse.
     const isNumber = [...x.code, Op.local_tee, ...uleb(t1), Op.local_get, ...uleb(t1), Op.f64_eq];
-    const wantNumber = (lit.value === 'number') !== negate;
+    const wantNumber = (text === 'number') !== negate;
     return { c: false, k: 'bool', code: wantNumber ? isNumber : [...isNumber, Op.i32_eqz] };
   }
 
@@ -249,6 +284,9 @@ export abstract class Expressions extends TranslatorBase {
       case '-':
         return { c: false, k: 'f64', code: [...this.f64(a), Op.f64_neg] };
       case '+':
+        // A boolean or an integer is already the number `+` gives (minifiers write `+!x`).
+        if (a.k === 'bool') return { c: false, k: 'i32', code: a.code, w: 1 };
+        if (a.k !== 'f64') return a;
         return { c: false, k: 'f64', code: this.f64(a) };
       case '~':
         return { c: false, k: 'i32', code: [...this.bits(a), ...i32Const(-1), Op.i32_xor] };
@@ -342,6 +380,8 @@ export abstract class Expressions extends TranslatorBase {
   }
 
   protected equality(op: '===' | '!==' | '==' | '!=', a: Val, b: Val): Val {
+    const against = this.undefinedTest(op, a, b) ?? this.undefinedTest(op, b, a);
+    if (against) return against;
     const ka = a.c ? constKind(a.v) : a.k;
     const kb = b.c ? constKind(b.v) : b.k;
     if (ka === 'other' || kb === 'other') return no('equality with a string or undefined');
@@ -349,17 +389,28 @@ export abstract class Expressions extends TranslatorBase {
       return no('compares a value that may be undefined with another value known only at run time');
     if (op.length === 3 && ((!a.c && a.b) || (!b.c && b.b)))
       return no('=== on a value that may be a boolean or a number');
-    if (op.length === 3 && (ka === 'bool') !== (kb === 'bool')) {
-      // An f64 may hold a boolean (a let given both); only a known number is never === a boolean.
-      if (ka === 'f64' && !a.c) return no('compares a boolean with a value that may be one');
-      if (kb === 'f64' && !b.c) return no('compares a boolean with a value that may be one');
-      return { c: true, v: op === '!==' };
-    }
+    // A boolean is never === a number. (An f64 that may hold a boolean, `b`, was refused above.)
+    if (op.length === 3 && (ka === 'bool') !== (kb === 'bool')) return { c: true, v: op === '!==' };
     return this.compare(op.startsWith('!') ? '!=' : '==', a, b);
   }
 
+  /**
+   * `x === undefined` with `x` known only at run time: false for a value that
+   * can't be undefined (a port, any integer), and whether it is NaN for one
+   * whose NaN stands for undefined.
+   */
+  private undefinedTest(op: string, x: Val, other: Val): Val | undefined {
+    if (x.c || !other.c || other.v !== undefined) return undefined;
+    const negate = op.startsWith('!');
+    if (!x.u) return { c: true, v: negate };
+    const t = this.local(T.f64);
+    const isUndefined = [...x.code, Op.local_tee, ...uleb(t), Op.local_get, ...uleb(t), Op.f64_ne];
+    return { c: false, k: 'bool', code: negate ? [...isUndefined, Op.i32_eqz] : isUndefined };
+  }
+
   protected isIntegral(v: Val): boolean {
-    return v.c ? typeof v.v === 'number' && Number.isInteger(v.v) : isInt(v.k);
+    if (v.c) return typeof v.v === 'boolean' || (typeof v.v === 'number' && Number.isInteger(v.v));
+    return isInt(v.k);
   }
 
   protected compare(op: string, a: Val, b: Val): Val {
@@ -471,4 +522,18 @@ export abstract class Expressions extends TranslatorBase {
     const u = (x: JsConst) => typeof x === 'number' && Number.isInteger(x) && x >>> 0 === x;
     return u(a) && u(b) ? 'u32' : 'f64';
   }
+}
+
+const GLOBAL_CONSTANTS: Record<string, JsConst> = {
+  undefined: undefined,
+  NaN: Number.NaN,
+  Infinity: Number.POSITIVE_INFINITY,
+};
+
+/** A string written as a literal: `'number'`, or a template with nothing in it, `` `number` ``. */
+function stringLiteral(e: Expression | PrivateIdentifier): string | undefined {
+  if (e.type === 'Literal') return typeof e.value === 'string' ? e.value : undefined;
+  if (e.type === 'TemplateLiteral' && e.expressions.length === 0)
+    return e.quasis[0].value.cooked ?? undefined;
+  return undefined;
 }

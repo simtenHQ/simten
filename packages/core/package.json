@@ -82,6 +82,7 @@
   "devDependencies": {
     "@noble/hashes": "^2.2.0",
     "@types/node": "^20",
+    "rolldown": "1.2.15",
     "rollup": "^4.60.3",
     "rollup-plugin-dts": "^6.4.1",
     "typescript": "^5",

@@ -14,8 +14,10 @@
  * FUZZ_CASES=50000 and a new FUZZ_SEED.
  */
 
+import { minifySync } from 'rolldown/experimental';
 import { describe, expect, it } from 'vitest';
 import type { BehaviorFn } from '../../circuit/behavior.js';
+import { getStdLibrary } from '../../std/library.js';
 import { translate, Untranslatable } from '../compiled/translate.js';
 import { buildModule } from '../compiled/wasm.js';
 
@@ -138,6 +140,19 @@ class Generator {
       });
       this.inLoop--;
       this.lines.push(`${indent}}`);
+    } else if (r < 0.92 && this.loops < 2 && this.vars.some((v) => v.mutable)) {
+      // A loop with no declaration, as a minifier writes `while`. The shift is in
+      // the update, so a `continue` in the body can't skip it: at most 8 turns.
+      const counter = this.pick(this.vars.filter((x) => x.mutable));
+      const v = counter.name;
+      this.lines.push(`${indent}for (${v} = ${v} & 0xff; ${v}; ${v} >>>= 1) {`);
+      // The body mustn't assign it, or the loop could run forever.
+      counter.mutable = false;
+      this.inLoop++;
+      this.scoped(() => this.block(depth - 1, `${indent}  `));
+      this.inLoop--;
+      counter.mutable = true;
+      this.lines.push(`${indent}}`);
     } else if (r < 0.95 && this.inLoop > 0) {
       this.lines.push(`${indent}if (${this.expr(1)}) ${this.pick(['break', 'continue'])};`);
     } else {
@@ -181,52 +196,130 @@ function portValue(rand: () => number, width: number): number {
   return Math.floor(rand() * (max + 1));
 }
 
+/** The function as Vite's minifier (oxc, through rolldown) leaves it. */
+function minified(src: string): string {
+  const { code } = minifySync('case.js', `export const f = ${src};`, {
+    compress: true,
+    mangle: true,
+  });
+  const body = code
+    .trim()
+    .replace(/^export const f=/, '')
+    .replace(/;$/, '');
+  return body;
+}
+
+/**
+ * Translate `src` and run it on each of `values` against JavaScript. True,
+ * or why the translator refuses it; a different answer fails the test.
+ */
+function agrees(
+  src: string,
+  spec: Omit<Parameters<typeof translate>[0], 'fn'>,
+  values: Record<string, number>[],
+  label: string,
+): true | string {
+  const fn = new Function(`return (${src})`)() as BehaviorFn;
+  let t: ReturnType<typeof translate>;
+  try {
+    t = translate({ ...spec, fn });
+  } catch (e) {
+    if (e instanceof Untranslatable) return e.message;
+    throw new Error(`${label} threw while translating:\n${src}\n${e}`);
+  }
+  const mem = new WebAssembly.Memory({ initial: 1 });
+  const module = new WebAssembly.Module(buildModule([], [{ ...t.func, exportName: 'f' }], 1));
+  const f = new WebAssembly.Instance(module, { env: { mem } }).exports.f as (
+    ...xs: number[]
+  ) => number[];
+  for (const v of values) {
+    const want = fn(v) as Record<string, unknown>;
+    const got = f(...t.params.map((p) => v[p.name]));
+    for (const [i, out] of spec.outputNames.entries()) {
+      if ((Number(want[out]) | 0) !== (got[i] | 0)) {
+        expect.fail(
+          `${label}, ${out}: JavaScript ${String(want[out])}, WebAssembly ${got[i] | 0}\n` +
+            `inputs ${JSON.stringify(v)}\n${src}`,
+        );
+      }
+    }
+  }
+  return true;
+}
+
 describe('translator against JavaScript on generated code', () => {
-  it(`${CASES} random evals give the same bits as JavaScript`, () => {
-    const rand = mulberry32(SEED);
-    let translated = 0;
-    for (let n = 0; n < CASES; n++) {
-      const inputs = ['a', 'b', 'c'];
-      const widths = inputs.map(() => [1, 4, 8, 16, 31, 32][Math.floor(rand() * 6)]);
-      const src = new Generator(rand, inputs, rand() < 0.3).source();
-      const fn = new Function(`return (${src})`)() as BehaviorFn;
-      let t: ReturnType<typeof translate>;
-      try {
-        t = translate({
-          fn,
-          role: 'eval',
+  it(
+    `${CASES} random evals give the same bits as JavaScript`,
+    () => {
+      const rand = mulberry32(SEED);
+      let translated = 0;
+      for (let n = 0; n < CASES; n++) {
+        const inputs = ['a', 'b', 'c'];
+        const widths = inputs.map(() => [1, 4, 8, 16, 31, 32][Math.floor(rand() * 6)]);
+        const src = new Generator(rand, inputs, rand() < 0.3).source();
+        const spec = {
+          role: 'eval' as const,
           inputNames: inputs,
           inputWidths: Object.fromEntries(inputs.map((x, k) => [x, widths[k]])),
           args: {},
           scalarState: [],
           memoryState: [],
           outputNames: ['out', 'out2'],
-        });
-      } catch (e) {
-        if (e instanceof Untranslatable) continue;
-        throw new Error(`case ${n} threw while translating:\n${src}\n${e}`);
+        };
+        const values = Array.from({ length: INPUTS_PER_CASE }, () =>
+          Object.fromEntries(inputs.map((x, i) => [x, portValue(rand, widths[i])])),
+        );
+        if (agrees(src, spec, values, `case ${n}`) !== true) continue;
+        translated++;
+        // The same code as a page's bundle ships it: what the sandbox gets for a circuit built there.
+        const small = minified(src);
+        const why = agrees(small, spec, values, `case ${n}, minified`);
+        if (why !== true)
+          expect.fail(`case ${n} translates, but not once minified (${why}):\n${small}`);
       }
-      translated++;
-      const mem = new WebAssembly.Memory({ initial: 1 });
-      const module = new WebAssembly.Module(buildModule([], [{ ...t.func, exportName: 'f' }], 1));
-      const f = new WebAssembly.Instance(module, { env: { mem } }).exports.f as (
-        ...xs: number[]
-      ) => number[];
-      for (let k = 0; k < INPUTS_PER_CASE; k++) {
-        const values = Object.fromEntries(inputs.map((x, i) => [x, portValue(rand, widths[i])]));
-        const want = fn(values) as Record<string, unknown>;
-        const got = f(...t.params.map((p) => values[p.name]));
-        for (const [i, out] of ['out', 'out2'].entries()) {
-          if ((Number(want[out]) | 0) !== (got[i] | 0)) {
-            expect.fail(
-              `case ${n}, ${out}: JavaScript ${String(want[out])}, WebAssembly ${got[i] | 0}\n` +
-                `inputs ${JSON.stringify(values)} (widths ${widths})\n${src}`,
-            );
-          }
+      // Most generated code is inside the subset; a drop here means the generator drifted.
+      expect(translated / CASES).toBeGreaterThan(0.5);
+    },
+    Math.max(120_000, CASES * 20),
+  );
+});
+
+describe('the standard parts, as a page bundle ships them', () => {
+  // A circuit built on a page reaches the sandbox as minified source.
+  const lib = getStdLibrary();
+  for (const [name, behavior] of lib.behaviors) {
+    const component = lib.definitions.resolveCircuit(name);
+    for (const [role, fn] of [
+      ['eval', behavior.evalFn],
+      ['onTick', behavior.onTickFn],
+    ] as const) {
+      if (!fn || String(fn) === '() => ({})') continue;
+      const spec = {
+        role,
+        inputNames: behavior.inputNames,
+        args: { width: 8 },
+        scalarState: (component?.state ?? [])
+          .filter((b) => b.stateType.kind !== 'memory')
+          .map((b) => b.name),
+        memoryState: (component?.state ?? [])
+          .filter((b) => b.stateType.kind === 'memory')
+          .map((b) => ({ name: b.name, depth: 256, width: 8, bytes: 8 as const })),
+        outputNames: behavior.outputNames,
+      };
+      const translates = (f: BehaviorFn) => {
+        try {
+          translate({ ...spec, fn: f });
+          return true;
+        } catch (e) {
+          if (e instanceof Untranslatable) return e.message;
+          throw e;
         }
-      }
+      };
+      if (translates(fn) !== true) continue;
+      it(`${name} ${role}`, () => {
+        const small = new Function(`return (${minified(String(fn))})`)() as BehaviorFn;
+        expect(translates(small)).toBe(true);
+      });
     }
-    // Most generated code is inside the subset; a drop here means the generator drifted.
-    expect(translated / CASES).toBeGreaterThan(0.5);
-  }, 120_000);
+  }
 });

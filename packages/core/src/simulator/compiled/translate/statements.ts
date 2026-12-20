@@ -30,10 +30,19 @@ import {
 } from './types.js';
 
 export abstract class Statements extends Objects {
+  /** Lets, by where they are declared, that nothing assigns after their initializer. */
+  private fixed = new Set<number>();
   /** Objects declared from a literal in this function, with the fields added since. */
   private built = new Map<Agg, Map<string, LocalBinding>>();
 
   protected block(stmts: readonly Statement[]): number[] {
+    // A let nothing in its block assigns again holds its first value, as a
+    // const does (minifiers write const as let).
+    for (const st of stmts) {
+      if (st.type !== 'VariableDeclaration' || st.kind !== 'let') continue;
+      for (const d of st.declarations)
+        if (d.id.type === 'Identifier' && !assigns(stmts, d.id.name)) this.fixed.add(d.start);
+    }
     this.scopes.push(new Map());
     const out = stmts.flatMap((s) => this.stmt(s));
     this.scopes.pop();
@@ -95,8 +104,11 @@ export abstract class Statements extends Objects {
       }
       const init: Elem = d.init ? this.elem(d.init) : { c: true, v: undefined };
       if (isAgg(init)) scope.set(name, { t: 'agg', value: this.declareAgg(init, d.init, out) });
-      else if (init.c && s.kind === 'const') scope.set(name, { t: 'const', v: init.v });
-      else scope.set(name, this.declareLocal(name, init, s.kind === 'const', d.start, out));
+      else {
+        const isConst = s.kind === 'const' || this.fixed.has(d.start);
+        if (init.c && isConst) scope.set(name, { t: 'const', v: init.v });
+        else scope.set(name, this.declareLocal(name, init, isConst, d.start, out));
+      }
     }
     return out;
   }
@@ -184,7 +196,20 @@ export abstract class Statements extends Objects {
     for (const v of values) {
       this.scopes.push(new Map([[loop.name, { t: 'const', v }]]));
       this.labels.push('continue');
-      out.push(Op.block, BLOCK_VOID, ...this.stmt(s.body), Op.end);
+      // `i < n && a && b`: the rest of the test, checked in order before each turn.
+      const stop: number[] = [];
+      let ends = false;
+      for (const x of loop.more) {
+        const more = this.expr(x);
+        if (more.c && !more.v) {
+          ends = true;
+          break;
+        }
+        if (!more.c)
+          stop.push(...this.test(more), Op.i32_eqz, Op.br_if, ...uleb(this.depthOf('break')));
+      }
+      if (ends) stop.push(Op.br, ...uleb(this.depthOf('break')));
+      out.push(Op.block, BLOCK_VOID, ...stop, ...this.stmt(s.body), Op.end);
       this.labels.pop();
       this.scopes.pop();
     }
@@ -280,6 +305,20 @@ export abstract class Statements extends Objects {
   }
 
   protected returnValue(arg: Expression): number[] {
+    // `return x = 1, {…}` and `return c ? {…} : {…}`, as minifiers write them.
+    if (arg.type === 'SequenceExpression') {
+      const lead = arg.expressions.slice(0, -1).flatMap((x) => this.effect(x));
+      return [...lead, ...this.returnValue(arg.expressions[arg.expressions.length - 1])];
+    }
+    if (arg.type === 'ConditionalExpression') {
+      const t = this.expr(arg.test);
+      if (t.c) return this.returnValue(t.v ? arg.consequent : arg.alternate);
+      this.labels.push('if');
+      const yes = this.returnValue(arg.consequent);
+      const no_ = this.returnValue(arg.alternate);
+      this.labels.pop();
+      return [...this.test(t), Op.if, BLOCK_VOID, ...yes, Op.else, ...no_, Op.end];
+    }
     const props = this.returned(arg);
     const out = this.spec.role === 'eval' ? this.evalResults(props) : this.tickResults(props);
     if (this.spec.inlineBase === undefined) {
@@ -356,13 +395,49 @@ export abstract class Statements extends Objects {
 
   /** An expression evaluated for its effect: assignments and updates. */
   protected effect(e: Expression): number[] {
-    if (e.type === 'AssignmentExpression') return this.assign(e, false).code;
-    if (e.type === 'UpdateExpression') return this.update(e, false).code;
+    switch (e.type) {
+      case 'AssignmentExpression':
+        return this.assign(e, false).code;
+      case 'UpdateExpression':
+        return this.update(e, false).code;
+      case 'SequenceExpression':
+        return e.expressions.flatMap((x) => this.effect(x));
+      // `a && (x = 1)` and `c ? f() : g()` as statements, as minifiers write `if`.
+      case 'LogicalExpression':
+        if (e.operator === '??') break;
+        return this.when(e.left, e.operator === '||', e.right, undefined);
+      case 'ConditionalExpression':
+        return this.when(e.test, false, e.consequent, e.alternate);
+    }
     const v = this.expr(e);
     return v.c ? [] : [...v.code, Op.drop];
   }
 
+  /** `then` for its effect when `test` is truthy (falsy with `unless`), else `otherwise`. */
+  private when(
+    test: Expression,
+    unless: boolean,
+    then: Expression,
+    otherwise: Expression | undefined,
+  ): number[] {
+    const t = this.expr(test);
+    if (t.c) {
+      const pick = Boolean(t.v) !== unless ? then : otherwise;
+      return pick ? this.effect(pick) : [];
+    }
+    this.labels.push('if');
+    this.branchDepth++;
+    const yes = this.effect(then);
+    const no_ = otherwise ? this.effect(otherwise) : [];
+    this.branchDepth--;
+    this.labels.pop();
+    const cond = unless ? [...this.test(t), Op.i32_eqz] : this.test(t);
+    return [...cond, Op.if, BLOCK_VOID, ...yes, ...(no_.length ? [Op.else, ...no_] : []), Op.end];
+  }
+
   protected assign(e: AssignmentExpression, keep: boolean): { code: number[]; val?: Val } {
+    if (e.operator === '&&=' || e.operator === '||=' || e.operator === '??=')
+      return this.logicalAssign(e, keep);
     const target = e.left;
     if (target.type === 'MemberExpression') {
       if (target.object.type !== 'Super' && this.ref(target.object)?.t === 'memory')
@@ -383,6 +458,22 @@ export abstract class Statements extends Objects {
             rhs,
           );
     return this.storeLocal(b, value, keep);
+  }
+
+  /**
+   * `x &&= y`, `x ||= y`, `x ??= y`: the assignment when `x` is truthy, falsy
+   * or nullish, as minifiers write `if (x) x = y`.
+   */
+  private logicalAssign(e: AssignmentExpression, keep: boolean): { code: number[]; val?: Val } {
+    if (keep) return no('a logical assignment used as a value');
+    const current = e.left as Expression;
+    const plain: AssignmentExpression = { ...e, operator: '=' };
+    if (e.operator !== '??=')
+      return { code: this.when(current, e.operator === '||=', plain, undefined) };
+    // Assigns only when `x` is null or undefined, which a value known not to be never is.
+    const now = this.expr(current);
+    if (now.c ? now.v !== undefined : !now.u) return { code: [] };
+    return no('??= on a value that may be undefined');
   }
 
   /**
@@ -485,22 +576,36 @@ function kindMisfit(b: LocalBinding, value: Val): 'wider' | 'boolean' | undefine
 const MAX_UNROLL = 64;
 
 /** `for (let i = start; i < bound; i += step)`: its counter, bounds, comparison and step. */
-function countingLoop(
-  s: ForStatement,
-): { name: string; start: Expression; bound: Expression; test: string; step: number } | undefined {
+function countingLoop(s: ForStatement):
+  | {
+      name: string;
+      start: Expression;
+      bound: Expression;
+      test: string;
+      step: number;
+      more: Expression[];
+    }
+  | undefined {
   const init = s.init;
   if (init?.type !== 'VariableDeclaration' || init.kind === 'const') return undefined;
   if (init.declarations.length !== 1) return undefined;
   const [d] = init.declarations;
   if (d.id.type !== 'Identifier' || !d.init) return undefined;
   const name = d.id.name;
-  const test = s.test;
+  // `i < n`, or `i < n && a && b` (a minifier moves early `break`s into the test).
+  const more: Expression[] = [];
+  let test = s.test;
+  while (test?.type === 'LogicalExpression' && test.operator === '&&') {
+    more.unshift(test.right);
+    test = test.left;
+  }
   if (test?.type !== 'BinaryExpression' || test.left.type !== 'Identifier') return undefined;
   if (test.left.name !== name || !['<', '<=', '>', '>=', '!=='].includes(test.operator))
     return undefined;
   const step = stepOf(s.update, name);
   if (step === undefined || mentions(test.right, name) || assigns(s.body, name)) return undefined;
-  return { name, start: d.init, bound: test.right, test: test.operator, step };
+  if (assigns(more, name)) return undefined;
+  return { name, start: d.init, bound: test.right, test: test.operator, step, more };
 }
 
 /** `i++`, `i--`, `i += n`, `i -= n`: how much each turn adds. */
@@ -530,25 +635,67 @@ function mentions(node: unknown, name: string): boolean {
   return someNode(node, (n) => n.type === 'Identifier' && n.name === name);
 }
 
-/** Whether `node` assigns or updates the name anywhere. */
+/**
+ * Whether `node` assigns or updates the name, outside any block or loop that
+ * declares its own (a minifier reuses short names for nested loops).
+ */
 function assigns(node: unknown, name: string): boolean {
-  return someNode(node, (n) => {
-    const target =
-      n.type === 'AssignmentExpression'
-        ? n.left
-        : n.type === 'UpdateExpression'
-          ? n.argument
-          : undefined;
-    return target?.type === 'Identifier' && target.name === name;
-  });
+  return someNode(
+    node,
+    (n) => {
+      const target =
+        n.type === 'AssignmentExpression'
+          ? n.left
+          : n.type === 'UpdateExpression'
+            ? n.argument
+            : undefined;
+      return target?.type === 'Identifier' && target.name === name;
+    },
+    (n) => declares(n, name),
+  );
 }
 
-type AnyNode = { type: string; name?: string; left?: AnyNode; argument?: AnyNode };
+/** Whether `n` starts a scope with its own `let` or `const` of the name. */
+function declares(n: AnyNode, name: string): boolean {
+  const declared = (stmts: unknown) =>
+    Array.isArray(stmts) &&
+    stmts.some(
+      (st: AnyNode | null | undefined) =>
+        st?.type === 'VariableDeclaration' &&
+        st.kind !== 'var' &&
+        (st.declarations ?? []).some((d) => d.id?.name === name),
+    );
+  if (n.type === 'ForStatement' || n.type === 'ForOfStatement' || n.type === 'ForInStatement')
+    return declared([n.init ?? n.left]);
+  if (n.type === 'BlockStatement') return declared(n.body);
+  if (n.type === 'SwitchStatement') return (n.cases ?? []).some((c) => declared(c.consequent));
+  return false;
+}
 
-function someNode(node: unknown, test: (n: AnyNode) => boolean): boolean {
-  if (Array.isArray(node)) return node.some((n) => someNode(n, test));
+type AnyNode = {
+  type: string;
+  name?: string;
+  kind?: string;
+  left?: AnyNode;
+  argument?: AnyNode;
+  init?: AnyNode | null;
+  body?: unknown;
+  cases?: { consequent: unknown }[];
+  declarations?: { id?: { name?: string } }[];
+};
+
+/** Whether `test` holds for any node in `node`, not looking inside nodes `skip` holds for. */
+function someNode(
+  node: unknown,
+  test: (n: AnyNode) => boolean,
+  skip: (n: AnyNode) => boolean = () => false,
+): boolean {
+  if (Array.isArray(node)) return node.some((n) => someNode(n, test, skip));
   if (node === null || typeof node !== 'object') return false;
   const n = node as AnyNode;
-  if (typeof n.type === 'string' && test(n)) return true;
-  return Object.values(node).some((v) => typeof v === 'object' && someNode(v, test));
+  if (typeof n.type === 'string') {
+    if (skip(n)) return false;
+    if (test(n)) return true;
+  }
+  return Object.values(node).some((v) => typeof v === 'object' && someNode(v, test, skip));
 }
