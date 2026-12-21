@@ -158,7 +158,7 @@ function settled(view: HTMLElement): Promise<void> {
  * mounted to reuse (a part got ready, a level gone back to), so the next zoom
  * starts from that unless it's cleared.
  */
-function clearZooms(...elements: (HTMLElement | null | undefined)[]) {
+export function clearZooms(...elements: (HTMLElement | null | undefined)[]) {
   for (const el of elements)
     for (const animation of el?.getAnimations?.() ?? []) animation.cancel();
 }
