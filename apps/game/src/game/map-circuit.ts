@@ -109,8 +109,12 @@ export function simulateMap(solved: ReadonlySet<string> = new Set()): MapState {
   const built = buildMapCircuit();
 
   const library = libraryOf(built);
+  // The interpreter, not the compiled engine: the map is also drawn while the
+  // page renders on the server, a Cloudflare Worker, which can't compile
+  // WebAssembly at run time. A few dozen gates settled once need no compiling.
   const engine = createEngine(elaborate(internalsOf(built).ir, library.definitions), {
     library,
+    engine: 'interpreter',
   });
 
   const levelIds = MAP_ROWS.flat();

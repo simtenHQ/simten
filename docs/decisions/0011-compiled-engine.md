@@ -40,7 +40,7 @@ RV32I matches CXXRTL (2.9 MHz). The NES is about 4x behind CXXRTL run as one mod
 3. `Console`, `UART_TX` and `PaletteDisplay` on memory state, each with a `view` for what the canvas shows. The fallback removed, and compiled the default in core and the sandbox, with `engine: 'interpreter'` as the off switch.
 4. Deploy the sandbox. The module compiles in milliseconds, so the sandbox compiles before it runs; there is no interpreter warm-up to hand over from.
 5. The checker as editor diagnostics, and a docs page for the subset generated from the translator.
-6. Delete the interpreter's run loop, once the compiled engine has been the default for a while.
+6. Delete the interpreter's run loop, once the compiled engine has been the default for a while. The game's level map runs on it while the page renders on the server, a Cloudflare Worker, which can't compile WebAssembly at run time; that needs another way first.
 
 Each step can be deployed and rolled back on its own.
 
