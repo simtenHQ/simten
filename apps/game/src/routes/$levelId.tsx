@@ -218,12 +218,11 @@ function PlayLevel({ level }: { level: Level }) {
   const [completeDismissed, setCompleteDismissed] = useState(false);
 
   // This visit to the level, for analytics: when it opened, how many
-  // submissions, whether its code has drawn a circuit yet, whether the player
-  // has changed the code, and whether they've passed or left.
+  // submissions, whether the player has changed the code, and whether
+  // they've passed or left.
   const visit = useRef({
     opened: 0,
     attempts: 0,
-    drawn: false,
     edited: false,
     passed: false,
     left: false,
@@ -232,7 +231,6 @@ function PlayLevel({ level }: { level: Level }) {
     visit.current = {
       opened: performance.now(),
       attempts: 0,
-      drawn: false,
       edited: false,
       passed: false,
       left: false,
@@ -371,11 +369,6 @@ function PlayLevel({ level }: { level: Level }) {
 
   // A compile error counts as finished too.
   const simulated = (state.portValues?.size ?? 0) > 0 || previewError !== null;
-  useEffect(() => {
-    if (!state.circuit || previewError !== null || visit.current.drawn) return;
-    visit.current.drawn = true;
-    track('level_first_circuit', { level: level.id, seconds: secondsSince(visit.current.opened) });
-  });
   useEffect(() => {
     if (simulated) setCanvasReady(true);
   }, [simulated]);
@@ -546,7 +539,6 @@ function PlayLevel({ level }: { level: Level }) {
             type="button"
             onClick={() => {
               setSpecOpen(!specOpen);
-              track('spec_toggled', { level: level.id, open: !specOpen });
             }}
             // Fixed width so the label change doesn't shift the buttons beside it.
             className="min-w-[5.5rem] whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-medium"

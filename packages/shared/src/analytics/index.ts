@@ -32,8 +32,6 @@ export type App = 'game' | 'web';
 export interface Events {
   /** A level page opened, fresh or with code saved from before, and how many levels are solved. */
   level_opened: { level: string; saved: boolean; solved: number };
-  /** The first time a level's code compiles and draws, this visit. */
-  level_first_circuit: { level: string; seconds: number };
   /** The player's first change to a level's code, this visit. */
   level_edited: { level: string; seconds: number };
   /**
@@ -60,9 +58,11 @@ export interface Events {
   tour_finished: { level: string; replay: boolean };
   /** The player closed it early, on card `step` of `steps`. */
   tour_skipped: { level: string; replay: boolean; step: number; steps: number };
-  spec_toggled: { level: string; open: boolean };
-  /** A level's circuit opened from its badge on the map. */
-  level_inspected: { level: string };
+  /**
+   * A level's circuit looked at from its badge on the map, without playing it:
+   * the player's own circuit, or the answer for a level never opened.
+   */
+  level_previewed: { level: string };
   /**
    * A part's insides opened in a canvas's drill-down. `component` is the
    * component's name only when the standard library has it; a component the

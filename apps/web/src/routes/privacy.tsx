@@ -59,14 +59,14 @@ function PrivacyPage() {
         <ul>
           <li>page views</li>
           <li>
-            in the game: a level opened (with how many levels you&apos;ve solved), its first working
-            circuit, your first change to its code (how long after opening it), leaving a level
-            without passing it (how long you stayed, whether you&apos;d changed the code, how many
-            times you&apos;d submitted), the notice that the game needs a bigger screen, a
-            submission (passed or failed, the grader&apos;s reason, such as a wrong output, which
-            attempt it was and the time on the level), a level passed (attempts, time taken, gate
-            count), a level reset, the spec shown or hidden, the page tour started and finished or
-            closed early (at which card), a level&apos;s circuit opened from the map
+            in the game: a level opened (with how many levels you&apos;ve solved), your first change
+            to its code (how long after opening it), leaving a level without passing it (how long
+            you stayed, whether you&apos;d changed the code, how many times you&apos;d submitted),
+            the notice that the game needs a bigger screen, a submission (passed or failed, the
+            grader&apos;s reason, such as a wrong output, which attempt it was and the time on the
+            level), a level passed (attempts, time taken, gate count), a level reset, the page tour
+            started and finished or closed early (at which card), a level&apos;s circuit opened from
+            the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
