@@ -30,12 +30,20 @@ export type App = 'game' | 'web';
 
 /** Every event Simten sends, and what each may carry. Nothing else leaves the browser. */
 export interface Events {
-  /** A level page opened, fresh or with code saved from before. */
   /** A level page opened, fresh or with code saved from before, and how many levels are solved. */
-  'level opened': { level: string; saved: boolean; solved: number };
+  level_opened: { level: string; saved: boolean; solved: number };
   /** The first time a level's code compiles and draws, this visit. */
-  'level first circuit': { level: string; seconds: number };
-  'level submitted': {
+  level_first_circuit: { level: string; seconds: number };
+  /** The player's first change to a level's code, this visit. */
+  level_edited: { level: string; seconds: number };
+  /**
+   * Leaving a level without passing it, this visit: for another page, or
+   * closing the tab. How long they stayed, and how far they got.
+   */
+  level_left: { level: string; seconds: number; edited: boolean; attempts: number };
+  /** A phone or narrow window shown the game's desktop-only notice. */
+  desktop_only_shown: { level: string };
+  level_submitted: {
     level: string;
     result: 'pass' | 'fail' | 'error';
     /** Why it failed: the grader's kind, never the circuit. */
@@ -44,23 +52,23 @@ export interface Events {
     attempt: number;
     seconds: number;
   };
-  'level passed': { level: string; attempts: number; seconds: number; gates: number };
-  'level reset': { level: string };
+  level_passed: { level: string; attempts: number; seconds: number; gates: number };
+  level_reset: { level: string };
   /** The page tour began: a newcomer's first, or one replayed from "What is this?". */
-  'tour started': { level: string; replay: boolean; steps: number };
+  tour_started: { level: string; replay: boolean; steps: number };
   /** The player went through to the last card. */
-  'tour finished': { level: string; replay: boolean };
+  tour_finished: { level: string; replay: boolean };
   /** The player closed it early, on card `step` of `steps`. */
-  'tour skipped': { level: string; replay: boolean; step: number; steps: number };
-  'spec toggled': { level: string; open: boolean };
+  tour_skipped: { level: string; replay: boolean; step: number; steps: number };
+  spec_toggled: { level: string; open: boolean };
   /** A level's circuit opened from its badge on the map. */
-  'level inspected': { level: string };
+  level_inspected: { level: string };
   /**
    * A part's insides opened in a canvas's drill-down. `component` is the
    * component's name only when the standard library has it; a component the
    * player or page defined is `custom`, since its name is theirs.
    */
-  'part opened': {
+  part_opened: {
     component: string;
     depth: number;
     reference: boolean;
@@ -68,12 +76,12 @@ export interface Events {
     level?: string;
   };
   /** An example opened in the editor. */
-  'example loaded': { example: string };
-  'circuit shared': Record<string, never>;
-  'verilog exported': Record<string, never>;
-  'verilog imported': { files: number };
+  example_loaded: { example: string };
+  circuit_shared: Record<string, never>;
+  verilog_exported: Record<string, never>;
+  verilog_imported: { files: number };
   /** A call to action, by what it opens and where it sits. */
-  'cta clicked': { target: string; location: string };
+  cta_clicked: { target: string; location: string };
 }
 
 type Mode = 'send' | 'log' | 'off';
@@ -86,7 +94,7 @@ let mode: Mode = 'off';
 let client: Promise<PostHog | null> = Promise.resolve(null);
 /**
  * Events tracked before `startAnalytics`. A page's effects run before the
- * root's that starts analytics, so a level's `level opened` comes first.
+ * root's that starts analytics, so a level's `level_opened` comes first.
  */
 const early: (() => void)[] = [];
 
@@ -102,9 +110,19 @@ function internalBrowser(choice: string | null): boolean {
   }
 }
 
+/** This machine: a production build previewed locally sends nothing either. */
+function isLocal(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '[::1]' ||
+    hostname.endsWith('.localhost')
+  );
+}
+
 function chooseMode(choice: string | null, production: boolean): Mode {
   if (choice === 'log') return 'log';
-  if (!production) return 'off';
+  if (!production || isLocal(window.location.hostname)) return 'off';
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
   return nav.doNotTrack === '1' || nav.globalPrivacyControl ? 'off' : 'send';
 }
@@ -193,10 +211,10 @@ interface OpenedPart {
   reference: boolean;
 }
 
-/** An `onPartOpen` handler recording `part opened` for a canvas at `where`. */
+/** An `onPartOpen` handler recording `part_opened` for a canvas at `where`. */
 export const partOpened =
-  (where: Events['part opened']['where'], level?: string) => (part: OpenedPart) =>
-    track('part opened', {
+  (where: Events['part_opened']['where'], level?: string) => (part: OpenedPart) =>
+    track('part_opened', {
       component: part.library ? part.component : 'custom',
       depth: part.depth,
       reference: part.reference,
@@ -206,4 +224,4 @@ export const partOpened =
 
 /** A click handler recording a call to action, for a link that may leave the page. */
 export const ctaClick = (target: string, location: string) => () =>
-  track('cta clicked', { target, location }, { leaving: true });
+  track('cta_clicked', { target, location }, { leaving: true });

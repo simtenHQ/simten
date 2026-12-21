@@ -157,7 +157,7 @@ function PlayLevelRoute() {
   // Phones never mount the editor. The CSS gate handles what is visible.
   const isDesktop = useIsDesktop();
   return (
-    <DesktopOnly fallback={<MobileNotice />}>
+    <DesktopOnly fallback={<MobileNotice level={level.id} />}>
       {/* Keyed so each level starts fresh; TanStack otherwise reuses the instance. */}
       {isDesktop ? <PlayLevel key={level.id} level={level} /> : null}
     </DesktopOnly>
@@ -218,15 +218,56 @@ function PlayLevel({ level }: { level: Level }) {
   const [completeDismissed, setCompleteDismissed] = useState(false);
 
   // This visit to the level, for analytics: when it opened, how many
-  // submissions, and whether its code has drawn a circuit yet.
-  const visit = useRef({ opened: 0, attempts: 0, drawn: false });
+  // submissions, whether its code has drawn a circuit yet, whether the player
+  // has changed the code, and whether they've passed or left.
+  const visit = useRef({
+    opened: 0,
+    attempts: 0,
+    drawn: false,
+    edited: false,
+    passed: false,
+    left: false,
+  });
   useEffect(() => {
-    visit.current = { opened: performance.now(), attempts: 0, drawn: false };
-    track('level opened', {
+    visit.current = {
+      opened: performance.now(),
+      attempts: 0,
+      drawn: false,
+      edited: false,
+      passed: false,
+      left: false,
+    };
+    track('level_opened', {
       level: level.id,
       saved: readDrafts()[level.id] !== undefined,
       solved: Object.keys(readProgress()).length,
     });
+  }, [level.id]);
+
+  // Leaving without passing: for another page (this unmounts or changes
+  // level) or closing the tab (`pagehide`, sent by beacon so it outlives the page).
+  useEffect(() => {
+    const left = (leaving: boolean) => {
+      const now = visit.current;
+      if (now.passed || now.left) return;
+      now.left = true;
+      track(
+        'level_left',
+        {
+          level: level.id,
+          seconds: secondsSince(now.opened),
+          edited: now.edited,
+          attempts: now.attempts,
+        },
+        { leaving },
+      );
+    };
+    const onPageHide = () => left(true);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      left(false);
+    };
   }, [level.id]);
 
   // Opened in an effect, not during render, to avoid a hydration mismatch.
@@ -333,7 +374,7 @@ function PlayLevel({ level }: { level: Level }) {
   useEffect(() => {
     if (!state.circuit || previewError !== null || visit.current.drawn) return;
     visit.current.drawn = true;
-    track('level first circuit', { level: level.id, seconds: secondsSince(visit.current.opened) });
+    track('level_first_circuit', { level: level.id, seconds: secondsSince(visit.current.opened) });
   });
   useEffect(() => {
     if (simulated) setCanvasReady(true);
@@ -392,7 +433,7 @@ function PlayLevel({ level }: { level: Level }) {
     try {
       const verdict = await grade(sandbox, level, source);
       const attempt = ++visit.current.attempts;
-      track('level submitted', {
+      track('level_submitted', {
         level: level.id,
         result: verdict.status,
         failure: verdict.status === 'fail' ? verdict.failure.kind : undefined,
@@ -400,7 +441,8 @@ function PlayLevel({ level }: { level: Level }) {
         seconds: secondsSince(visit.current.opened),
       });
       if (verdict.status === 'pass') {
-        track('level passed', {
+        visit.current.passed = true;
+        track('level_passed', {
           level: level.id,
           attempts: attempt,
           seconds: secondsSince(visit.current.opened),
@@ -428,7 +470,7 @@ function PlayLevel({ level }: { level: Level }) {
     pendingDraft.current = null;
     clearDraft(level.id);
     clearLayout(level.id);
-    track('level reset', { level: level.id });
+    track('level_reset', { level: level.id });
     setSource(level.stub);
     setPlacements({});
     setResult(null);
@@ -504,7 +546,7 @@ function PlayLevel({ level }: { level: Level }) {
             type="button"
             onClick={() => {
               setSpecOpen(!specOpen);
-              track('spec toggled', { level: level.id, open: !specOpen });
+              track('spec_toggled', { level: level.id, open: !specOpen });
             }}
             // Fixed width so the label change doesn't shift the buttons beside it.
             className="min-w-[5.5rem] whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-medium"
@@ -540,6 +582,13 @@ function PlayLevel({ level }: { level: Level }) {
                       const next = v ?? '';
                       setSource(next);
                       saveDraft(next);
+                      if (!visit.current.edited) {
+                        visit.current.edited = true;
+                        track('level_edited', {
+                          level: level.id,
+                          seconds: secondsSince(visit.current.opened),
+                        });
+                      }
                       // An edit invalidates the verdict.
                       if (result) {
                         setResult(null);

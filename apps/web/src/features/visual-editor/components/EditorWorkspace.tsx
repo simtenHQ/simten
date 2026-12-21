@@ -233,7 +233,7 @@ export function EditorWorkspace({
         return;
       }
       setExportStatus({ kind: 'idle' });
-      track('verilog exported', {});
+      track('verilog_exported', {});
 
       // Trigger a download for each file produced by the exporter: the main
       // `.v` plus any sidecar `.hex` files referenced by `$readmemh` for
@@ -333,7 +333,7 @@ export function EditorWorkspace({
   // Load an example into the editor: inline ones at once, big ones once fetched.
   const loadExample = useCallback(
     (example: ExampleCircuit) => {
-      track('example loaded', { example: example.id });
+      track('example_loaded', { example: example.id });
       if (example.code !== undefined) changeSource(example.code);
       else void example.load().then(changeSource);
     },

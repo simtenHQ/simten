@@ -59,7 +59,7 @@ function useShareOnOpen(open: boolean, getSource: () => string): ShareState {
       ({ hash }) => {
         if (cancelled) return;
         setState({ kind: 'ready', hash, name: extractCircuitName(source) });
-        track('circuit shared', {});
+        track('circuit_shared', {});
         // The button used to copy the link straight away; keep that, so one
         // click and a paste still works for anyone who only wants the link.
         navigator.clipboard.writeText(linkFor(hash)).catch(() => undefined);

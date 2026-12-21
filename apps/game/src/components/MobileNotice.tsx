@@ -9,11 +9,18 @@
  * The map still works on mobile, so this offers it rather than a dead end.
  */
 
+import { track } from '@simten/shared/analytics';
 import { Link } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { DESKTOP_QUERY } from './DesktopOnly';
 import { GitHubMark } from './GitHubLink';
 import { Logo } from './Logo';
 
-export function MobileNotice() {
+export function MobileNotice({ level }: { level: string }) {
+  // Both branches of `DesktopOnly` are mounted; this one only counts where it shows.
+  useEffect(() => {
+    if (!window.matchMedia(DESKTOP_QUERY).matches) track('desktop_only_shown', { level });
+  }, [level]);
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 px-6 py-12 text-center dark:bg-[#111113]">
       <main className="flex flex-1 flex-col items-center justify-center">
