@@ -25,7 +25,7 @@ import { ClockControls } from './ClockControls';
 import { createDrillDownViewCircuit } from './drill-down-view';
 import { resolveDrillTarget } from './drill-target';
 import { FlowCanvas } from './FlowCanvas';
-import { cardFor, rectOfPart, zoomIn, zoomOut } from './reveal';
+import { partElement, rectOfPart, zoomIn, zoomOut } from './reveal';
 import type { InspectorFrame } from './types';
 import { useReferenceSession } from './useReferenceSession';
 import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
@@ -66,7 +66,13 @@ function InspectorCanvas({
   const handleNodeDoubleClick = useCallback(
     (nodeData: NodeData) => {
       const next = resolveDrillTarget(nodeData, definitions);
-      if (next) onPushLevel({ ...next, from: rectOfPart(canvas.current, nodeData.nodeId) });
+      if (next) {
+        onPushLevel({
+          ...next,
+          from: rectOfPart(canvas.current, nodeData.nodeId),
+          fromNode: nodeData.nodeId,
+        });
+      }
     },
     [definitions, onPushLevel],
   );
@@ -217,7 +223,6 @@ export function CompositeInspectorDialog({
   // inside it out of that part; closing or going back up shrinks them back.
   const backdrop = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const spinner = useRef<HTMLDivElement>(null);
   const layers = useRef<(HTMLDivElement | null)[]>([]);
   const shown = useRef(0);
   const leaving = useRef(false);
@@ -229,22 +234,20 @@ export function CompositeInspectorDialog({
     leaving.current = false;
     if (stack.length === 0 || stack.length <= before) return;
     const top = stack[stack.length - 1];
+    const fromNode = top?.fromNode;
     if (before === 0) {
-      const view = panel.current;
-      const card =
-        view && top?.fromNode
-          ? cardFor(canvas?.current ?? null, top.fromNode, view.getBoundingClientRect())
-          : null;
-      void zoomIn({ view, card, box: top?.from, waiting: spinner.current });
+      const part = fromNode ? partElement(canvas?.current ?? null, fromNode) : null;
+      void zoomIn({ view: panel.current, part, box: top?.from });
       return;
     }
     const below = stack.length - 2;
+    const under = layers.current[below];
     setBeneath(below);
     void zoomIn({
       view: layers.current[stack.length - 1] ?? null,
-      under: layers.current[below],
+      under,
+      part: fromNode ? partElement(under ?? null, fromNode) : null,
       box: top?.from,
-      waiting: spinner.current,
     }).then(() => setBeneath(null));
   }, [stack, canvas]);
 
@@ -402,18 +405,6 @@ export function CompositeInspectorDialog({
     </div>
   );
 
-  // Over the part while it opens, but only once that's slow enough to notice.
-  const waiting = (
-    <div
-      ref={spinner}
-      role="status"
-      aria-label="Opening"
-      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-150 data-[waiting]:opacity-100 data-[waiting]:delay-300"
-    >
-      <div className="h-7 w-7 animate-spin rounded-full border-2 border-gray-400/70 border-t-transparent" />
-    </div>
-  );
-
   // Each level grows out of the part it was opened from (`reveal`), a Web
   // Animation that leaves nothing behind when it ends; framer-motion's fades
   // jumped back at the end and made the dialog flicker. Closing shrinks the
@@ -429,7 +420,6 @@ export function CompositeInspectorDialog({
           {levels}
           {referenceError}
         </div>
-        {waiting}
       </div>
     );
   }
@@ -464,7 +454,6 @@ export function CompositeInspectorDialog({
             {referenceError}
           </div>
         </div>
-        {waiting}
       </div>
     </>
   );

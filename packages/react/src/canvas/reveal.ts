@@ -3,12 +3,13 @@
  * closing shrinks it back in. One thing moves a long way, the view; the level
  * the part is in only dims and leans in a little, for depth.
  *
- * The view mounts a canvas, which takes a few frames to lay out, and the
- * canvas measures its pins as drawn, so it lays out unseen at full size while
- * the zoom is already under way: the level behind leans in, or, opening from
- * the page's own canvas, a plain card in the part's colours grows from it.
- * Those run on the compositor and keep moving while the page is busy. When
- * the view is ready it joins the zoom where it has got to.
+ * The zoom starts on the click, whether or not the view is ready. The view
+ * mounts a canvas, which takes a few frames to lay out, and the canvas
+ * measures its pins as drawn, so it lays out unseen at full size. Meanwhile a
+ * plain card in the part's colour grows from the part, just behind the view,
+ * with a spinner if the wait gets long enough to notice; these run on the
+ * compositor and keep moving while the page is busy. When the view is ready
+ * it fades in over the card, in step with the zoom wherever it has got to.
  *
  * Only transforms and opacity move (and a clip, on the view): no layout and no
  * React renders during the animation.
@@ -29,8 +30,10 @@ const RADIUS = 8;
 /** How far the level behind leans in, and how far it dims, as a part opens. */
 const LEAN = 1.04;
 const DIM = 0.35;
-/** How long the insides take to fade in when they're ready after the zoom has begun. */
-const JOIN_FADE_MS = 140;
+/** How long the insides take to fade in over the card once they're ready. */
+const FADE_MS = 220;
+/** A wait shorter than this shows no spinner, so a quick open doesn't flash one. */
+const SPINNER_DELAY_MS = 150;
 
 /** Frames slower than this mean the page is still busy drawing what was just opened. */
 const BUSY_FRAME_MS = 40;
@@ -39,7 +42,8 @@ const QUIET_FRAMES = 2;
 /** Start anyway after this long, so a slow page still opens. */
 const MAX_WAIT_MS = 800;
 
-function partElement(canvas: Element | null, nodeId: string): HTMLElement | undefined {
+/** A part as a canvas draws it, by node id. */
+export function partElement(canvas: Element | null, nodeId: string): HTMLElement | undefined {
   const nodes = canvas?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [];
   return [...nodes].find((n) => n.getAttribute('data-id') === nodeId);
 }
@@ -50,32 +54,69 @@ export function rectOfPart(canvas: Element | null, nodeId: string): ScreenRect |
   return r && { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
-/**
- * A plain card in a part's colours, the size of `frame`, to grow from the
- * part while the view opening from it is laid out. Remove it when done.
- */
-export function cardFor(canvas: Element | null, nodeId: string, frame: DOMRect): HTMLElement {
-  // The part's colour: the first element in it that has one.
-  const part = partElement(canvas, nodeId);
+/** A part's colour: the first element in it that has one. */
+function colourOf(part: Element | null | undefined): string {
   const painted = [part, ...(part?.querySelectorAll('*') ?? [])].find((el) => {
     const bg = el && getComputedStyle(el).backgroundColor;
     return bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)';
   });
-  const look = painted ? getComputedStyle(painted) : null;
-  const card = document.createElement('div');
-  Object.assign(card.style, {
-    position: 'fixed',
-    left: `${frame.left}px`,
-    top: `${frame.top}px`,
+  return painted ? getComputedStyle(painted).backgroundColor : '';
+}
+
+/**
+ * Laid just behind `view`, the size of `frame`: a plain card in the part's
+ * colour that grows from the part, and a spinner in the middle that shows
+ * once the wait passes `SPINNER_DELAY_MS`. They share the view's stacking
+ * context and come before it, so the view fades in over them.
+ */
+function standIn(view: HTMLElement, frame: DOMRect, part: Element | null | undefined) {
+  const origin = (view.offsetParent ?? document.body).getBoundingClientRect();
+  const z = getComputedStyle(view).zIndex;
+  const place = (el: HTMLElement, style: Partial<CSSStyleDeclaration>) => {
+    Object.assign(el.style, { position: 'absolute', pointerEvents: 'none', ...style });
+    if (z !== 'auto') el.style.zIndex = z;
+    view.parentNode?.insertBefore(el, view);
+    return el;
+  };
+  const card = place(document.createElement('div'), {
+    left: `${frame.left - origin.left}px`,
+    top: `${frame.top - origin.top}px`,
     width: `${frame.width}px`,
     height: `${frame.height}px`,
-    background: look?.backgroundColor ?? '',
+    background: colourOf(part),
     borderRadius: `${RADIUS}px`,
-    zIndex: '50',
-    pointerEvents: 'none',
   });
-  document.body.appendChild(card);
-  return card;
+  const spinner = place(document.createElement('div'), {
+    left: `${frame.left - origin.left + frame.width / 2 - 14}px`,
+    top: `${frame.top - origin.top + frame.height / 2 - 14}px`,
+    width: '28px',
+    height: '28px',
+    borderRadius: '50%',
+    border: '2px solid rgba(156, 163, 175, 0.7)',
+    borderTopColor: 'transparent',
+    opacity: '0',
+  });
+  spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
+    duration: 800,
+    iterations: Number.POSITIVE_INFINITY,
+  });
+  const shown = spinner.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 150,
+    delay: SPINNER_DELAY_MS,
+    fill: 'forwards',
+  });
+  return {
+    card,
+    /** The view is ready: the spinner goes, or never comes. */
+    ready() {
+      shown.cancel();
+      spinner.remove();
+    },
+    remove() {
+      card.remove();
+      spinner.remove();
+    },
+  };
 }
 
 /**
@@ -161,42 +202,40 @@ export interface Zoom {
   view: HTMLElement | null;
   /** The part's box on screen. */
   box: ScreenRect | undefined;
+  /** The part itself, when it's still drawn: the card takes its colour. */
+  part?: Element | null;
   /** The level the part is drawn in, when it's behind the view: it leans in and dims. */
   under?: HTMLElement | null;
-  /** Opening from elsewhere, a card to grow from the part while the view is laid out (`cardFor`). */
-  card?: HTMLElement | null;
-  /** Shown while the view is still being laid out, if that takes long enough to notice. */
-  waiting?: HTMLElement | null;
 }
 
 /** Zoom into a part: `view` grows out of its box. Resolves when done, with everything as it was. */
-export async function zoomIn({ view, box, under, card, waiting }: Zoom): Promise<void> {
-  if (!view || !box || stillPlease() || typeof view.animate !== 'function') {
-    card?.remove();
-    return;
-  }
+export async function zoomIn({ view, box, part, under }: Zoom): Promise<void> {
+  if (!view || !box || stillPlease() || typeof view.animate !== 'function') return;
   const frame = view.getBoundingClientRect();
   const timing: KeyframeAnimationOptions = { duration: OPEN_MS, easing: EASE, fill: 'both' };
   const restore = quieten(under);
   const lean = under?.animate(leanEnds(under.getBoundingClientRect(), box), timing);
-  const stretch = card?.animate(cardEnds(frame, box), timing);
-  const lead = stretch ?? lean;
+  const stand = standIn(view, frame, part);
+  const stretch = stand.card.animate(cardEnds(frame, box), timing);
 
   view.style.opacity = '0';
-  waiting?.setAttribute('data-waiting', '');
   await settled(view);
-  waiting?.removeAttribute('data-waiting');
+  stand.ready();
   view.style.opacity = '';
 
-  // In step with the zoom from here, fading in over what's already moving.
+  // In step with the card from here, fading in over it.
   const grow = view.animate(viewEnds(frame, box), timing);
-  grow.currentTime = lead?.currentTime ?? 0;
-  view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: JOIN_FADE_MS, easing: 'ease-out' });
-  await Promise.all([grow.finished, lean?.finished, stretch?.finished]).catch(() => {});
+  grow.currentTime = stretch.currentTime;
+  const fade = view.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: FADE_MS,
+    easing: 'ease-out',
+    fill: 'backwards',
+  });
+  await Promise.all([grow.finished, fade.finished, lean?.finished]).catch(() => {});
   grow.cancel();
   lean?.cancel();
   restore();
-  card?.remove();
+  stand.remove();
 }
 
 /**
