@@ -1,6 +1,6 @@
 /**
- * CompositeInspectorDialog: a modal window onto the internals of a composite,
- * nested as deep as the user double-clicks.
+ * CompositeInspectorDialog: the internals of a composite, opened over the
+ * canvas it's in and filling it, nested as deep as the user double-clicks.
  *
  * It's a view of the simulation the canvas is showing, not a copy. Structure
  * comes from the component's definition; values come from the main session's
@@ -21,7 +21,6 @@ import type { CircuitDefinitions } from '@simten/core/internal';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
-import { ClockControls } from './ClockControls';
 import { createDrillDownViewCircuit } from './drill-down-view';
 import { resolveDrillTarget } from './drill-target';
 import { FlowCanvas } from './FlowCanvas';
@@ -201,13 +200,7 @@ interface CompositeInspectorDialogProps {
   theme?: 'light' | 'dark';
   /** The canvas the dialog opens over, whose part grows into it. */
   canvas?: React.RefObject<HTMLElement | null>;
-  /**
-   * `overlay` floats over the page; `in-place` fills the canvas it was opened
-   * from, which suits a canvas that is most of the page (the editor, the game)
-   * and shows that page's own clock controls.
-   */
-  placement?: 'overlay' | 'in-place';
-  /** The circuit the canvas shows, the first step of the trail back out (in place). */
+  /** The circuit the canvas shows, the first step of the trail back out. */
   rootLabel?: string;
   /**
    * The next level down, got ready while the pointer rests on its part: laid
@@ -233,7 +226,6 @@ export function CompositeInspectorDialog({
   loadMemory,
   theme = 'dark',
   canvas,
-  placement = 'overlay',
   rootLabel,
   prepared = null,
   onPrepare,
@@ -247,7 +239,6 @@ export function CompositeInspectorDialog({
 
   // The panel grows out of the part it was opened from, and a level opened
   // inside it out of that part; closing or going back up shrinks them back.
-  const backdrop = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const layers = useRef<(HTMLDivElement | null)[]>([]);
   const shown = useRef(0);
@@ -280,10 +271,6 @@ export function CompositeInspectorDialog({
   const close = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
-    backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 200,
-      fill: 'forwards',
-    });
     const root = stack[0];
     void zoomOut({ view: panel.current, box: root?.from }).then(onClose);
   }, [stack, onClose]);
@@ -309,19 +296,6 @@ export function CompositeInspectorDialog({
     if (stack.length > 1) backTo(stack.length - 2);
     else onPopLevel();
   }, [stack.length, backTo, onPopLevel]);
-
-  // Lock body scroll while the inspector is open. This is a hand-rolled modal
-  // (a fixed-position overlay), so the browser doesn't lock scroll for
-  // us the way native <dialog> would. Without this, swiping the modal scrolls
-  // the page underneath. Tracked for proper Radix Dialog refactor in #84.
-  useEffect(() => {
-    if (!isOpen || placement !== 'overlay') return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen, placement]);
 
   // Escape steps back a level, or closes from the top level. It listens on the
   // window because nothing in the dialog is guaranteed to have focus.
@@ -356,17 +330,16 @@ export function CompositeInspectorDialog({
   if (!topFrame && !prepared) return null;
 
   const dark = theme === 'dark';
-  const inPlace = placement === 'in-place';
 
   const header = (
     <div
-      className={`flex items-center justify-between border-b ${inPlace ? 'px-3 py-2' : 'px-4 py-3'} ${
+      className={`flex items-center justify-between border-b px-3 py-2 ${
         dark ? 'border-gray-700' : 'border-gray-200'
       }`}
     >
       <div className="flex min-w-0 items-center gap-1 text-sm">
         {/* The trail starts at the circuit, unless the circuit itself is the first box opened. */}
-        {inPlace && rootLabel && stack[0]?.path !== '' && (
+        {rootLabel && stack[0]?.path !== '' && (
           <>
             <button
               type="button"
@@ -443,56 +416,17 @@ export function CompositeInspectorDialog({
   // Animation that leaves nothing behind when it ends; framer-motion's fades
   // jumped back at the end and made the dialog flicker. Closing shrinks the
   // view back before the canvas unmounts it.
-  if (inPlace) {
-    return (
-      <div
-        ref={panel}
-        className={`absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)] ${unseen}`}
-        inert={!isOpen}
-      >
-        {header}
-        <div className="relative flex-1 overflow-hidden">
-          {levels}
-          {referenceError}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <>
-      {/* Backdrop: clicking outside the panel closes it. It's out of the tab
-          order because the close button and Escape already cover the keyboard. */}
-      {isOpen && (
-        <button
-          ref={backdrop}
-          type="button"
-          aria-label="Close inspector"
-          tabIndex={-1}
-          className="fixed inset-0 z-50 cursor-default bg-black/50 animate-in fade-in-0 duration-250"
-          onClick={close}
-        />
-      )}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
-        <div
-          ref={panel}
-          // A reference build is the widest thing this dialog ever shows —
-          // Comparator(8) is an equality tree plus a full subtraction, ~60
-          // nodes laid out left-to-right. max-w-5xl shrank that to specks.
-          className={`flex h-[88vh] w-full max-w-[1600px] flex-col rounded-lg shadow-xl pointer-events-auto overflow-hidden ${
-            dark ? 'bg-gray-900' : 'bg-white'
-          } ${unseen}`}
-          inert={!isOpen}
-        >
-          {header}
-          <div className="relative flex-1 overflow-hidden">
-            {levels}
-            {/* The main session's clock, since the modal covers the canvas's own controls. */}
-            {isOpen && <ClockControls simulation={simulation} floating showScrubber />}
-            {referenceError}
-          </div>
-        </div>
+    <div
+      ref={panel}
+      className={`absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)] ${unseen}`}
+      inert={!isOpen}
+    >
+      {header}
+      <div className="relative flex-1 overflow-hidden">
+        {levels}
+        {referenceError}
       </div>
-    </>
+    </div>
   );
 }

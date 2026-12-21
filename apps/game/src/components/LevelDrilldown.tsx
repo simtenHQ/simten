@@ -116,7 +116,7 @@ export function LevelDrilldown({ level, draft, expanded, onCloseExpanded }: Leve
             </button>
           </div>
           <div className="relative flex-1 overflow-hidden">
-            <CircuitCanvas simulation={preview} onPartOpen={onPartOpen} drillDown="in-place" />
+            <CircuitCanvas simulation={preview} onPartOpen={onPartOpen} />
             <ClockControls simulation={preview} floating showScrubber />
           </div>
         </div>

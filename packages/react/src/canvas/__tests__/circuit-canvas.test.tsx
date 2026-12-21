@@ -339,7 +339,6 @@ describe('CircuitCanvas with the open part in a URL', () => {
         <CircuitCanvas
           simulation={useSimulation(Choose)}
           height={300}
-          drillDown="in-place"
           openPart={part}
           onOpenPartChange={(next) => {
             changes.push(next);
@@ -384,7 +383,7 @@ describe('CircuitCanvas with the open part in a URL', () => {
 describe('CircuitCanvas getting a part ready', () => {
   it('lays out the insides of a part the pointer rests on, unseen, and opens with them', async () => {
     function Demo() {
-      return <CircuitCanvas simulation={useSimulation(Choose)} height={300} drillDown="in-place" />;
+      return <CircuitCanvas simulation={useSimulation(Choose)} height={300} />;
     }
     inSandbox(<Demo />);
     const box = await nodeShowing('Choose');

@@ -595,7 +595,6 @@ function PlayLevel({ level }: { level: Level }) {
                       onPlacementsChange={place}
                       onPartClick={revealPart}
                       onPartOpen={onPartOpen}
-                      drillDown="in-place"
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">

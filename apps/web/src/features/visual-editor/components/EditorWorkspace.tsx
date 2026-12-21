@@ -419,7 +419,6 @@ export function EditorWorkspace({
         theme={theme}
         onLoadMemory={onLoadMemory}
         onPartOpen={EDITOR_PART_OPENED}
-        drillDown="in-place"
         openPart={openPart}
         onOpenPartChange={setOpenPart}
       />

@@ -97,13 +97,6 @@ export interface CircuitCanvasProps {
    */
   onPartOpen?: (part: OpenedPart) => void;
   /**
-   * Where a part's insides open: `overlay`, a window over the page (the
-   * default, for a canvas inline in a page), or `in-place`, filling this
-   * canvas, for a canvas that is most of the page and has clock controls of
-   * its own beside it.
-   */
-  drillDown?: 'overlay' | 'in-place';
-  /**
    * The part open in the drill-down, as its dotted path (`cpu.alu`), '' for
    * none. Give it with `onOpenPartChange` to keep the open part in a URL:
    * the canvas opens down to it, and reports each part opened or closed.
@@ -167,7 +160,6 @@ export function CircuitCanvas({
   onLoadMemory,
   onPartClick,
   onPartOpen,
-  drillDown = 'overlay',
   openPart,
   onOpenPartChange,
 }: CircuitCanvasProps): ReactElement {
@@ -344,8 +336,8 @@ export function CircuitCanvas({
         />
       </div>
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (
-        // Over the page or over this canvas; the theme attribute gives it the canvas's styles.
-        <div data-embed-theme={theme} className={drillDown === 'in-place' ? 'contents' : undefined}>
+        // Over this canvas, filling it; the theme attribute gives it the canvas's styles.
+        <div data-embed-theme={theme} className="contents">
           <CompositeInspectorDialog
             stack={stack}
             definitions={drawnDefinitions}
@@ -354,7 +346,6 @@ export function CircuitCanvas({
             loadMemory={loadMemory}
             theme={theme}
             canvas={canvasRef}
-            placement={drillDown}
             rootLabel={state.circuitName ?? circuit?.name}
             prepared={shownPrepared}
             onPrepare={prepare}
