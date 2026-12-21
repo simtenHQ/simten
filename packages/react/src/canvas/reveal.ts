@@ -152,6 +152,17 @@ function settled(view: HTMLElement): Promise<void> {
   });
 }
 
+/**
+ * Clears what an earlier zoom left on an element. A view that closed is left
+ * shrunk into its box and see-through, and the canvas keeps its elements
+ * mounted to reuse (a part got ready, a level gone back to), so the next zoom
+ * starts from that unless it's cleared.
+ */
+function clearZooms(...elements: (HTMLElement | null | undefined)[]) {
+  for (const el of elements)
+    for (const animation of el?.getAnimations?.() ?? []) animation.cancel();
+}
+
 const stillPlease = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -210,7 +221,9 @@ export interface Zoom {
 
 /** Zoom into a part: `view` grows out of its box. Resolves when done, with everything as it was. */
 export async function zoomIn({ view, box, part, under }: Zoom): Promise<void> {
-  if (!view || !box || stillPlease() || typeof view.animate !== 'function') return;
+  if (!view || typeof view.animate !== 'function') return;
+  clearZooms(view, under);
+  if (!box || stillPlease()) return;
   const frame = view.getBoundingClientRect();
   const timing: KeyframeAnimationOptions = { duration: OPEN_MS, easing: EASE, fill: 'both' };
   const restore = quieten(under);
@@ -243,7 +256,9 @@ export async function zoomIn({ view, box, part, under }: Zoom): Promise<void> {
  * with `view` left as the box, since it's about to go.
  */
 export async function zoomOut({ view, box, under }: Zoom): Promise<void> {
-  if (!view || !box || stillPlease() || typeof view.animate !== 'function') return;
+  if (!view || typeof view.animate !== 'function') return;
+  clearZooms(view, under);
+  if (!box || stillPlease()) return;
   const timing: KeyframeAnimationOptions = { duration: CLOSE_MS, easing: EASE, fill: 'both' };
   const restore = quieten(under);
   const [small, whole] = viewEnds(view.getBoundingClientRect(), box);
