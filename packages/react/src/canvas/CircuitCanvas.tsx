@@ -20,7 +20,15 @@ import {
   getStdLibrary,
   type PeripheralValue,
 } from '@simten/core/internal';
-import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useByValue } from '../lib/useByValue';
 import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
@@ -143,6 +151,9 @@ function useSideParts(
   return useByValue(sideParts(peripherals, onCanvas, circuit, definitions));
 }
 
+/** How long the pointer rests on a part before its insides are got ready. */
+const REST_MS = 150;
+
 export function CircuitCanvas({
   simulation,
   height = '100%',
@@ -199,6 +210,35 @@ export function CircuitCanvas({
   const canvasRef = useRef<HTMLDivElement>(null);
   // The drill-down: a stack of frames, the composite opened and each opened inside it.
   const [stack, setStack] = useState<InspectorFrame[]>([]);
+
+  // The part the pointer rests on, got ready to open: its insides mounted and
+  // laid out unseen, at low priority so it never gets in the way, so opening
+  // it shows them at once. `depth` is how deep the level it's in is.
+  const [prepared, setPrepared] = useState<{ frame: InspectorFrame; depth: number } | null>(null);
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const prepare = useCallback(
+    (node: NodeData | null, depth: number, definitions: CircuitDefinitions | null) => {
+      clearTimeout(resting.current);
+      if (!node || !definitions) return;
+      resting.current = setTimeout(() => {
+        const frame = resolveDrillTarget(node, definitions);
+        // A reference build runs as a session of its own; it's opened, not prepared.
+        if (!frame || frame.reference) return;
+        startTransition(() =>
+          setPrepared((now) =>
+            now?.depth === depth && now.frame.path === frame.path ? now : { frame, depth },
+          ),
+        );
+      }, REST_MS);
+    },
+    [],
+  );
+  useEffect(() => () => clearTimeout(resting.current), []);
+  const prepareOnCanvas = useCallback(
+    (node: NodeData | null) => prepare(node, 0, drawnDefinitions),
+    [prepare, drawnDefinitions],
+  );
+  const shownPrepared = prepared?.depth === stack.length ? prepared.frame : null;
   const open = useCallback(
     (node: NodeData) => {
       const frame = drawnDefinitions && resolveDrillTarget(node, drawnDefinitions);
@@ -292,6 +332,7 @@ export function CircuitCanvas({
           sideParts={side}
           onNodeDoubleClick={open}
           onNodeClick={partClicked}
+          onNodeHover={prepareOnCanvas}
           height={height}
           theme={theme}
           layout={stableLayout}
@@ -302,7 +343,7 @@ export function CircuitCanvas({
           autoLayout={autoLayout}
         />
       </div>
-      {stack.length > 0 && drawnDefinitions && (
+      {(stack.length > 0 || shownPrepared) && drawnDefinitions && (
         // Over the page or over this canvas; the theme attribute gives it the canvas's styles.
         <div data-embed-theme={theme} className={drillDown === 'in-place' ? 'contents' : undefined}>
           <CompositeInspectorDialog
@@ -315,6 +356,8 @@ export function CircuitCanvas({
             canvas={canvasRef}
             placement={drillDown}
             rootLabel={state.circuitName ?? circuit?.name}
+            prepared={shownPrepared}
+            onPrepare={prepare}
             onClose={close}
             onPopLevel={pop}
             onPushLevel={push}

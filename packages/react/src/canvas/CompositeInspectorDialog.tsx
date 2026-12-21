@@ -40,6 +40,8 @@ interface InspectorCanvasProps {
   actions: CanvasActions;
   onPushLevel: (frame: InspectorFrame) => void;
   onNodeClick?: (nodeData: NodeData) => void;
+  /** The pointer rests on a part here, or left it: its insides can be got ready. */
+  onPrepare?: (nodeData: NodeData | null, definitions: CircuitDefinitions) => void;
   theme?: 'light' | 'dark';
 }
 
@@ -50,6 +52,7 @@ function InspectorCanvas({
   actions,
   onPushLevel,
   onNodeClick,
+  onPrepare,
   theme = 'dark',
 }: InspectorCanvasProps) {
   // A reference build brings its own circuits; the page's definitions have
@@ -76,6 +79,10 @@ function InspectorCanvas({
     },
     [definitions, onPushLevel],
   );
+  const handleHover = useCallback(
+    (nodeData: NodeData | null) => onPrepare?.(nodeData, definitions),
+    [onPrepare, definitions],
+  );
 
   return (
     <div ref={canvas} className="contents">
@@ -87,6 +94,7 @@ function InspectorCanvas({
         actions={actions}
         onNodeDoubleClick={handleNodeDoubleClick}
         onNodeClick={onNodeClick}
+        onNodeHover={onPrepare ? handleHover : undefined}
         theme={theme}
         height="100%"
         panOnMobile
@@ -116,7 +124,7 @@ function InspectorLevel({ visible, layerRef, values, theme, ...canvas }: Inspect
     <div
       ref={layerRef}
       className={`absolute inset-0 ${theme === 'dark' ? 'bg-gray-900' : 'bg-white'}`}
-      style={visible ? undefined : { visibility: 'hidden', pointerEvents: 'none' }}
+      data-unseen={visible ? undefined : ''}
     >
       <InspectorCanvas {...canvas} values={held} theme={theme} />
     </div>
@@ -193,6 +201,14 @@ interface CompositeInspectorDialogProps {
   placement?: 'overlay' | 'in-place';
   /** The circuit the canvas shows, the first step of the trail back out (in place). */
   rootLabel?: string;
+  /**
+   * The next level down, got ready while the pointer rests on its part: laid
+   * out unseen, so opening it shows it at once. It must be opened from the
+   * level on top of `stack` (or the canvas, with `stack` empty).
+   */
+  prepared?: InspectorFrame | null;
+  /** The pointer rests on a part at a depth, or left it (see `CircuitCanvas`). */
+  onPrepare?: (nodeData: NodeData | null, depth: number, definitions: CircuitDefinitions) => void;
   onClose: () => void;
   onPopLevel: () => void;
   onPushLevel: (frame: InspectorFrame) => void;
@@ -211,6 +227,8 @@ export function CompositeInspectorDialog({
   canvas,
   placement = 'overlay',
   rootLabel,
+  prepared = null,
+  onPrepare,
   onClose,
   onPopLevel,
   onPushLevel,
@@ -327,7 +345,7 @@ export function CompositeInspectorDialog({
   const mainActions = useMemo(() => ({ loadMemory }), [loadMemory]);
   const noActions = useMemo(() => ({}), []);
 
-  if (!isOpen || !topFrame) return null;
+  if (!topFrame && !prepared) return null;
 
   const dark = theme === 'dark';
   const inPlace = placement === 'in-place';
@@ -339,7 +357,8 @@ export function CompositeInspectorDialog({
       }`}
     >
       <div className="flex min-w-0 items-center gap-1 text-sm">
-        {inPlace && rootLabel && (
+        {/* The trail starts at the circuit, unless the circuit itself is the first box opened. */}
+        {inPlace && rootLabel && stack[0]?.path !== '' && (
           <>
             <button
               type="button"
@@ -375,9 +394,10 @@ export function CompositeInspectorDialog({
     </div>
   );
 
-  const levels = stack.map((frame, i) => {
+  const levels = [...stack, ...(prepared ? [prepared] : [])].map((frame, i) => {
     // The reference build's frame and any opened inside it read its session.
     const inReference = referenceIndex >= 0 && i >= referenceIndex;
+    const isPrepared = i === stack.length;
     return (
       <InspectorLevel
         // Paths are unique down the stack, and restart inside a reference build.
@@ -385,7 +405,7 @@ export function CompositeInspectorDialog({
         layerRef={(el) => {
           layers.current[i] = el;
         }}
-        visible={i === stack.length - 1 || i === beneath}
+        visible={!isPrepared && (i === stack.length - 1 || i === beneath)}
         frame={frame}
         definitions={definitions}
         values={inReference ? referenceValues : values}
@@ -394,10 +414,16 @@ export function CompositeInspectorDialog({
         // Only the circuit's own level: deeper ones show the insides of
         // its parts, whose labels belong to other circuits.
         onNodeClick={frame.path === '' && !inReference ? onPartClick : undefined}
+        onPrepare={
+          onPrepare && !inReference ? (node, defs) => onPrepare(node, i + 1, defs) : undefined
+        }
         theme={theme}
       />
     );
   });
+
+  // Nothing open yet, only a level got ready: everything stays out of sight.
+  const unseen = isOpen ? undefined : '';
 
   const referenceError = reference.error && (
     <div className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded bg-red-950/80 px-3 py-1.5 text-xs text-red-200">
@@ -414,6 +440,7 @@ export function CompositeInspectorDialog({
       <div
         ref={panel}
         className="absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)]"
+        data-unseen={unseen}
       >
         {header}
         <div className="relative flex-1 overflow-hidden">
@@ -428,14 +455,16 @@ export function CompositeInspectorDialog({
     <>
       {/* Backdrop: clicking outside the panel closes it. It's out of the tab
           order because the close button and Escape already cover the keyboard. */}
-      <button
-        ref={backdrop}
-        type="button"
-        aria-label="Close inspector"
-        tabIndex={-1}
-        className="fixed inset-0 z-50 cursor-default bg-black/50 animate-in fade-in-0 duration-250"
-        onClick={close}
-      />
+      {isOpen && (
+        <button
+          ref={backdrop}
+          type="button"
+          aria-label="Close inspector"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 cursor-default bg-black/50 animate-in fade-in-0 duration-250"
+          onClick={close}
+        />
+      )}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
         <div
           ref={panel}
@@ -445,12 +474,13 @@ export function CompositeInspectorDialog({
           className={`flex h-[88vh] w-full max-w-[1600px] flex-col rounded-lg shadow-xl pointer-events-auto overflow-hidden ${
             dark ? 'bg-gray-900' : 'bg-white'
           }`}
+          data-unseen={unseen}
         >
           {header}
           <div className="relative flex-1 overflow-hidden">
             {levels}
             {/* The main session's clock, since the modal covers the canvas's own controls. */}
-            <ClockControls simulation={simulation} floating showScrubber />
+            {isOpen && <ClockControls simulation={simulation} floating showScrubber />}
             {referenceError}
           </div>
         </div>

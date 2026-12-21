@@ -238,3 +238,12 @@
 [data-zooming] .react-flow__node.selected > * {
   border-color: var(--embed-border-node);
 }
+
+/* A drill-down level kept out of sight: under the one in view, or got ready
+   for opening. React Flow marks each part visible itself, which outdoes a
+   hidden parent, so hiding a level means hiding everything in it. */
+[data-unseen],
+[data-unseen] * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

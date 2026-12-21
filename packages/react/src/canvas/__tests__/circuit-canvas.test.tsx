@@ -380,3 +380,24 @@ describe('CircuitCanvas with the open part in a URL', () => {
     await waitFor(() => expect(changes).toEqual(['']));
   });
 });
+
+describe('CircuitCanvas getting a part ready', () => {
+  it('lays out the insides of a part the pointer rests on, unseen, and opens with them', async () => {
+    function Demo() {
+      return <CircuitCanvas simulation={useSimulation(Choose)} height={300} drillDown="in-place" />;
+    }
+    inSandbox(<Demo />);
+    const box = await nodeShowing('Choose');
+    fireEvent.mouseEnter(box);
+    const ready = await waitFor(() => {
+      const flow = document.querySelector('[data-unseen] .react-flow');
+      if (!flow) throw new Error('not got ready yet');
+      return flow;
+    });
+
+    // Opening it shows that canvas, not a new one.
+    fireEvent.doubleClick(box);
+    await waitFor(() => expect(ready.closest('[data-unseen]')).toBeNull());
+    expect(ready.isConnected).toBe(true);
+  });
+});
