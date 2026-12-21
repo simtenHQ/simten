@@ -13,7 +13,7 @@ import type { SandboxClient } from '@simten/sandbox';
 import { inProcessSandbox } from '@simten/sandbox/host';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { NodeProps } from '@xyflow/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SandboxProvider } from '../../sandbox/SandboxProvider';
 import { type UseSimulationResult, useSimulation } from '../../sandbox/useSimulation';
@@ -327,5 +327,76 @@ describe('CircuitCanvas tracing', () => {
         expect.objectContaining({ component: 'Mux', depth: 2, library: true, reference: true }),
       ),
     );
+  });
+});
+
+describe('CircuitCanvas with the open part in a URL', () => {
+  it('opens down to a given path, and reports the path as parts open', async () => {
+    const changes: string[] = [];
+    function Demo({ start }: { start: string }) {
+      const [part, setPart] = useState(start);
+      return (
+        <CircuitCanvas
+          simulation={useSimulation(Choose)}
+          height={300}
+          openPart={part}
+          onOpenPartChange={(next) => {
+            changes.push(next);
+            setPart(next);
+          }}
+        />
+      );
+    }
+    // A link to the Mux inside the circuit's box opens both.
+    inSandbox(<Demo start="m" />);
+    const trail = () => document.querySelector('[data-embed-theme] .border-b')?.textContent ?? '';
+    await waitFor(() => expect(trail()).toContain('m (Mux)'));
+    expect(trail()).toContain('Choose');
+    expect(changes).toEqual([]);
+
+    // Going back out reports the shorter path.
+    fireEvent.click(screen.getByRole('button', { name: 'Close inspector' }));
+    await waitFor(() => expect(changes.at(-1)).toBe(''));
+  });
+
+  it('opens as far as a path matches, and reports where it got to', async () => {
+    const changes: string[] = [];
+    function Demo() {
+      const [part, setPart] = useState('nope.m');
+      return (
+        <CircuitCanvas
+          simulation={useSimulation(Choose)}
+          height={300}
+          openPart={part}
+          onOpenPartChange={(next) => {
+            changes.push(next);
+            setPart(next);
+          }}
+        />
+      );
+    }
+    inSandbox(<Demo />);
+    await waitFor(() => expect(changes).toEqual(['']));
+  });
+});
+
+describe('CircuitCanvas getting a part ready', () => {
+  it('lays out the insides of a part the pointer rests on, unseen, and opens with them', async () => {
+    function Demo() {
+      return <CircuitCanvas simulation={useSimulation(Choose)} height={300} />;
+    }
+    inSandbox(<Demo />);
+    const box = await nodeShowing('Choose');
+    fireEvent.mouseEnter(box);
+    const ready = await waitFor(() => {
+      const flow = document.querySelector('[inert] .react-flow');
+      if (!flow) throw new Error('not got ready yet');
+      return flow;
+    });
+
+    // Opening it shows that canvas, not a new one.
+    fireEvent.doubleClick(box);
+    await waitFor(() => expect(ready.closest('[inert]')).toBeNull());
+    expect(ready.isConnected).toBe(true);
   });
 });

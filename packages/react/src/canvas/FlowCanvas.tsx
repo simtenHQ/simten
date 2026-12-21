@@ -188,6 +188,8 @@ interface FlowCanvasProps {
   onNodeDoubleClick?: (nodeData: NodeData) => void;
   /** A part was clicked. The canvas also lights what feeds it. */
   onNodeClick?: (nodeData: NodeData) => void;
+  /** The pointer moved onto a part, or off it (`null`). */
+  onNodeHover?: (nodeData: NodeData | null) => void;
   height?: number | string;
   focus?: string | readonly string[];
   /** Theme for the canvas. Defaults to the page theme (`html.dark`). */
@@ -477,7 +479,13 @@ export const FlowCanvas = memo(function FlowCanvas({
 interface FlowCanvasInnerProps
   extends Pick<
     FlowCanvasProps,
-    'draggable' | 'onNodeDoubleClick' | 'onNodeClick' | 'height' | 'theme' | 'panOnMobile'
+    | 'draggable'
+    | 'onNodeDoubleClick'
+    | 'onNodeClick'
+    | 'onNodeHover'
+    | 'height'
+    | 'theme'
+    | 'panOnMobile'
   > {
   drawing: Drawing;
   change: Change;
@@ -502,6 +510,7 @@ function FlowCanvasInner({
   draggable = true,
   onNodeDoubleClick,
   onNodeClick,
+  onNodeHover,
   height = '100%',
   theme: themeProp,
   panOnMobile = false,
@@ -619,6 +628,11 @@ function FlowCanvasInner({
     (_event: React.MouseEvent, node: Node) => onNodeDoubleClick?.(node.data as NodeData),
     [onNodeDoubleClick],
   );
+  const handleNodeEnter = useCallback(
+    (_event: React.MouseEvent, node: Node) => onNodeHover?.(node.data as NodeData),
+    [onNodeHover],
+  );
+  const handleNodeLeave = useCallback(() => onNodeHover?.(null), [onNodeHover]);
   const traceHandlers = useTrace(
     edges,
     useCallback((node: Node) => onNodeClick?.(node.data as NodeData), [onNodeClick]),
@@ -646,6 +660,8 @@ function FlowCanvasInner({
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
         onNodeDoubleClick={handleNodeDoubleClick}
+        onNodeMouseEnter={onNodeHover ? handleNodeEnter : undefined}
+        onNodeMouseLeave={onNodeHover ? handleNodeLeave : undefined}
         onNodeDragStop={(_event, _node, moved) => onPlace?.(moved)}
         fitView
         minZoom={0.1}

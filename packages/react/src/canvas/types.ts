@@ -5,6 +5,7 @@
 
 import type { Circuit } from '@simten/core';
 import type { CircuitDefinitions, CircuitIR, Node } from '@simten/core/internal';
+import type { ScreenRect } from './reveal';
 
 /**
  * A node as the canvas draws it: one from the circuit, or one the canvas adds
@@ -52,6 +53,10 @@ export interface InspectorFrame {
    * read that session too.
    */
   reference?: { instance: string; circuit: Circuit };
+  /** Where the part was on screen when it was opened, for growing the view out of it and back. */
+  from?: ScreenRect;
+  /** The node id of the part it was opened from, on the canvas behind the dialog. */
+  fromNode?: string;
 }
 
 /** Node positions by node id, from the layout engine or the `layout` prop. */

@@ -172,9 +172,33 @@ export function loadElk(): Promise<ELK> {
   return elk;
 }
 
-export async function elkLayout(
+/**
+ * Layouts already worked out, by the graph that was laid out. A part's insides
+ * draw the same graph every time it's opened, and so does every instance of
+ * the same part, so most layouts after the first are a lookup. Oldest first,
+ * so the least recently used goes when it's full.
+ */
+const laidOut = new Map<string, Promise<Laid>>();
+const REMEMBERED = 64;
+
+export function elkLayout(
   parts: readonly MeasuredPart[],
   wires: readonly LaidWire[],
 ): Promise<Laid> {
-  return fromElk(await (await loadElk()).layout(elkGraph(parts, wires)), parts, wires);
+  const graph = elkGraph(parts, wires);
+  const key = JSON.stringify(graph);
+  const known = laidOut.get(key);
+  if (known) {
+    laidOut.delete(key);
+    laidOut.set(key, known);
+    return known;
+  }
+  const laid = loadElk()
+    .then((engine) => engine.layout(graph))
+    .then((out) => fromElk(out, parts, wires));
+  laidOut.set(key, laid);
+  // A failed layout can be tried again next time.
+  laid.catch(() => laidOut.delete(key));
+  if (laidOut.size > REMEMBERED) laidOut.delete(laidOut.keys().next().value as string);
+  return laid;
 }

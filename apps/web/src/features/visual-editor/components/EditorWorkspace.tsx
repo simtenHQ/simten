@@ -31,6 +31,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { ErrorDisplay } from '@/features/code-editor';
 import { ShareDialog } from '@/features/share/ShareDialog';
 import { type MCPRunStart, useMCPConnection } from '@/hooks/useMCPConnection';
+import { useUrlParam } from '@/lib/url-param';
 import { CATEGORY_COLORS, CATEGORY_LABELS, EXAMPLES, type ExampleCircuit } from '../examples';
 import { VerilogImportSheet } from './VerilogImportSheet';
 
@@ -403,6 +404,9 @@ export function EditorWorkspace({
     [loadExample],
   );
 
+  // The part open on the canvas, in the URL (`?part=cpu.alu`), so it can be linked and Back closes it.
+  const [openPart, setOpenPart] = useUrlParam('part');
+
   // With no code there's nothing to compile, so the example picker stands in.
   const canvas =
     codeEmpty && !state.ready ? (
@@ -415,6 +419,8 @@ export function EditorWorkspace({
         theme={theme}
         onLoadMemory={onLoadMemory}
         onPartOpen={EDITOR_PART_OPENED}
+        openPart={openPart}
+        onOpenPartChange={setOpenPart}
       />
     );
 

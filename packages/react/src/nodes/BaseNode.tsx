@@ -88,7 +88,10 @@ export function BaseNode({
     <div
       className={cn(
         'group/node relative flex flex-col justify-center rounded-lg border-2 bg-[var(--embed-bg-secondary)] shadow-md transition-all',
-        selected ? 'border-blue-500 shadow-lg' : 'border-[var(--embed-border-node)]',
+        // A selected part's outline drops while its level zooms (`canvas/reveal.ts`).
+        selected
+          ? 'border-blue-500 shadow-lg [[data-zooming]_&]:border-[var(--embed-border-node)]'
+          : 'border-[var(--embed-border-node)]',
         className,
       )}
       style={{ minHeight: pinColumnHeight(Math.max(inputPorts.length, outputPorts.length)) }}
