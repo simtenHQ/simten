@@ -24,7 +24,7 @@ import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { createDrillDownViewCircuit } from './drill-down-view';
 import { resolveDrillTarget } from './drill-target';
 import { FlowCanvas } from './FlowCanvas';
-import { partElement, rectOfPart, zoomIn, zoomOut } from './reveal';
+import { clearZooms, partElement, rectOfPart, zoomIn, zoomOut } from './reveal';
 import type { InspectorFrame } from './types';
 import { useReferenceSession } from './useReferenceSession';
 import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
@@ -249,6 +249,10 @@ export function CompositeInspectorDialog({
     const before = shown.current;
     shown.current = stack.length;
     leaving.current = false;
+    // Closed, but kept for a part being got ready: a canvas laid out in it
+    // measures its pins as drawn, so it mustn't still be shrunk from closing.
+    // This runs once it's hidden and before it's painted, so nothing flashes.
+    if (stack.length === 0) clearZooms(panel.current);
     if (stack.length === 0 || stack.length <= before) return;
     const top = stack[stack.length - 1];
     const fromNode = top?.fromNode;
