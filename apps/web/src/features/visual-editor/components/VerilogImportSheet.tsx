@@ -322,7 +322,7 @@ export function VerilogImportSheet({ onImport }: { onImport: (source: string) =>
         return;
       }
       onImport(data.source);
-      track('verilog imported', { files: Math.max(1, sources.length) });
+      track('verilog_imported', { files: Math.max(1, sources.length) });
       setVerilog('');
       setFiles([]);
       setTree(null);

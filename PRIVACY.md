@@ -17,7 +17,7 @@ The details are below so you don't have to take that on faith.
 **Product analytics (PostHog, EU Cloud).** On simten.dev and play.simten.dev we record a fixed list of events, so we can see where people stop:
 
 - page views
-- in the game: a level opened (with how many levels you've solved), its first working circuit, a submission (passed or failed, the grader's reason, such as a wrong output, which attempt it was and the time on the level), a level passed (attempts, time taken, gate count), a level reset, the spec shown or hidden, the page tour started and finished or closed early (at which card), a level's circuit opened from the map
+- in the game: a level opened (with how many levels you've solved), your first change to its code (how long after opening it), leaving a level without passing it (how long you stayed, whether you'd changed the code, how many times you'd submitted), the notice that the game needs a bigger screen, a submission (passed or failed, the grader's reason, such as a wrong output, which attempt it was and the time on the level), a level passed (attempts, time taken, gate count), a level reset, the page tour started and finished or closed early (at which card), a level's circuit opened from the map
 - on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and the main links clicked (Play, GitHub, and the homepage's links into the editor and docs)
 - on both: a part opened to see inside it, with how deep and whether it was a standard-library part. The part's name is sent only when it's a standard-library part, such as `HalfAdder`; a part you defined yourself is sent as `custom`.
 - crashes in Simten's own code, with the error message and stack trace

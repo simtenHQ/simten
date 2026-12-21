@@ -175,9 +175,9 @@ export function useOnboardingTour(ready: boolean, replays: number, level: string
         onDestroyStarted: () => {
           markOnboarded();
           const steps = tour.getConfig().steps?.length ?? 0;
-          if (tour.isLastStep()) track('tour finished', { level, replay });
+          if (tour.isLastStep()) track('tour_finished', { level, replay });
           else
-            track('tour skipped', { level, replay, step: (tour.getActiveIndex() ?? 0) + 1, steps });
+            track('tour_skipped', { level, replay, step: (tour.getActiveIndex() ?? 0) + 1, steps });
           tour.destroy();
         },
         onDestroyed: () => {
@@ -187,7 +187,7 @@ export function useOnboardingTour(ready: boolean, replays: number, level: string
       });
       destroy = () => tour.destroy();
       tour.drive();
-      track('tour started', { level, replay, steps: 1 + page.length });
+      track('tour_started', { level, replay, steps: 1 + page.length });
     });
 
     return () => {

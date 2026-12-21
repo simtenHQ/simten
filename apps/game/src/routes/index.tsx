@@ -80,7 +80,7 @@ function MapPage() {
   const onHoverLevel = useCallback((levelId: string) => setHovered(levelId), []);
   const onExpandLevel = useCallback((levelId: string) => {
     setExpanded(levelId);
-    track('level inspected', { level: levelId });
+    track('level_previewed', { level: levelId });
   }, []);
   const onCloseExpanded = useCallback(() => setExpanded(null), []);
 
