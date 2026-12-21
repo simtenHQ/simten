@@ -77,6 +77,40 @@ export function useValueStore(
   return store;
 }
 
+/**
+ * `source`, but held at its last values while `live` is false: a canvas kept
+ * on the page out of sight costs no renders, and catches up when shown.
+ */
+export function useHeldValues(source: ValueStore, live: boolean): ValueStore {
+  const [store] = useState(() => {
+    let held: SessionValues | null = null;
+    const listeners = new Set<() => void>();
+    const notify = () => {
+      for (const listener of listeners) listener();
+    };
+    return {
+      get: () => held ?? source.get(),
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        const off = source.subscribe(() => {
+          if (held === null) listener();
+        });
+        return () => {
+          listeners.delete(listener);
+          off();
+        };
+      },
+      setLive: (on: boolean) => {
+        if (on === (held === null)) return;
+        held = on ? null : source.get();
+        if (on) notify();
+      },
+    };
+  });
+  useLayoutEffect(() => store.setLive(live), [store, live]);
+  return store;
+}
+
 const EMPTY_STORE: ValueStore = { get: () => NO_VALUES, subscribe: () => () => {} };
 
 export const CanvasContext = createContext<{

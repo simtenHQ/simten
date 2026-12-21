@@ -18,16 +18,17 @@
 'use client';
 
 import type { CircuitDefinitions } from '@simten/core/internal';
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { ClockControls } from './ClockControls';
 import { createDrillDownViewCircuit } from './drill-down-view';
 import { resolveDrillTarget } from './drill-target';
 import { FlowCanvas } from './FlowCanvas';
+import { cardFor, rectOfPart, zoomIn, zoomOut } from './reveal';
 import type { InspectorFrame } from './types';
 import { useReferenceSession } from './useReferenceSession';
-import { type CanvasActions, useValueStore, type ValueStore } from './values';
+import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
 
 // ── Inner canvas for a single inspector level ──
 
@@ -61,27 +62,58 @@ function InspectorCanvas({
     [frame.componentDef],
   );
 
+  const canvas = useRef<HTMLDivElement>(null);
   const handleNodeDoubleClick = useCallback(
     (nodeData: NodeData) => {
       const next = resolveDrillTarget(nodeData, definitions);
-      if (next) onPushLevel(next);
+      if (next) onPushLevel({ ...next, from: rectOfPart(canvas.current, nodeData.nodeId) });
     },
     [definitions, onPushLevel],
   );
 
   return (
-    <FlowCanvas
-      circuit={viewCircuit}
-      definitions={definitions}
-      path={frame.path}
-      values={values}
-      actions={actions}
-      onNodeDoubleClick={handleNodeDoubleClick}
-      onNodeClick={onNodeClick}
-      theme={theme}
-      height="100%"
-      panOnMobile
-    />
+    <div ref={canvas} className="contents">
+      <FlowCanvas
+        circuit={viewCircuit}
+        definitions={definitions}
+        path={frame.path}
+        values={values}
+        actions={actions}
+        onNodeDoubleClick={handleNodeDoubleClick}
+        onNodeClick={onNodeClick}
+        theme={theme}
+        height="100%"
+        panOnMobile
+      />
+    </div>
+  );
+}
+
+// ── One level of the stack ──
+
+interface InspectorLevelProps extends InspectorCanvasProps {
+  /** On screen: the level in view, or the one under it while a level grows out of it or back in. */
+  visible: boolean;
+  /** Its element, for growing and shrinking it. */
+  layerRef: (el: HTMLDivElement | null) => void;
+  theme: 'light' | 'dark';
+}
+
+/**
+ * A level stays mounted while deeper ones are open, so going back shrinks the
+ * deeper one into a part that's still there. Out of sight it holds its values
+ * and doesn't render.
+ */
+function InspectorLevel({ visible, layerRef, values, theme, ...canvas }: InspectorLevelProps) {
+  const held = useHeldValues(values, visible);
+  return (
+    <div
+      ref={layerRef}
+      className={`absolute inset-0 ${theme === 'dark' ? 'bg-gray-900' : 'bg-white'}`}
+      style={visible ? undefined : { visibility: 'hidden', pointerEvents: 'none' }}
+    >
+      <InspectorCanvas {...canvas} values={held} theme={theme} />
+    </div>
   );
 }
 
@@ -145,6 +177,16 @@ interface CompositeInspectorDialogProps {
   /** What the canvas does when a program is loaded onto a memory. */
   loadMemory?: CanvasActions['loadMemory'];
   theme?: 'light' | 'dark';
+  /** The canvas the dialog opens over, whose part grows into it. */
+  canvas?: React.RefObject<HTMLElement | null>;
+  /**
+   * `overlay` floats over the page; `in-place` fills the canvas it was opened
+   * from, which suits a canvas that is most of the page (the editor, the game)
+   * and shows that page's own clock controls.
+   */
+  placement?: 'overlay' | 'in-place';
+  /** The circuit the canvas shows, the first step of the trail back out (in place). */
+  rootLabel?: string;
   onClose: () => void;
   onPopLevel: () => void;
   onPushLevel: (frame: InspectorFrame) => void;
@@ -160,6 +202,9 @@ export function CompositeInspectorDialog({
   values,
   loadMemory,
   theme = 'dark',
+  canvas,
+  placement = 'overlay',
+  rootLabel,
   onClose,
   onPopLevel,
   onPushLevel,
@@ -168,18 +213,86 @@ export function CompositeInspectorDialog({
 }: CompositeInspectorDialogProps) {
   const isOpen = stack.length > 0;
 
+  // The panel grows out of the part it was opened from, and a level opened
+  // inside it out of that part; closing or going back up shrinks them back.
+  const backdrop = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const spinner = useRef<HTMLDivElement>(null);
+  const layers = useRef<(HTMLDivElement | null)[]>([]);
+  const shown = useRef(0);
+  const leaving = useRef(false);
+  /** The level kept in sight under the top one while it grows or shrinks. */
+  const [beneath, setBeneath] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = stack.length;
+    leaving.current = false;
+    if (stack.length === 0 || stack.length <= before) return;
+    const top = stack[stack.length - 1];
+    if (before === 0) {
+      const view = panel.current;
+      const card =
+        view && top?.fromNode
+          ? cardFor(canvas?.current ?? null, top.fromNode, view.getBoundingClientRect())
+          : null;
+      void zoomIn({ view, card, box: top?.from, waiting: spinner.current });
+      return;
+    }
+    const below = stack.length - 2;
+    setBeneath(below);
+    void zoomIn({
+      view: layers.current[stack.length - 1] ?? null,
+      under: layers.current[below],
+      box: top?.from,
+      waiting: spinner.current,
+    }).then(() => setBeneath(null));
+  }, [stack, canvas]);
+
+  const close = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 200,
+      fill: 'forwards',
+    });
+    const root = stack[0];
+    void zoomOut({ view: panel.current, box: root?.from }).then(onClose);
+  }, [stack, onClose]);
+  /** Back up to the level at `index`, shrinking the view into the part it was opened from. */
+  const backTo = useCallback(
+    (index: number) => {
+      if (leaving.current) return;
+      leaving.current = true;
+      setBeneath(index);
+      void zoomOut({
+        view: layers.current[stack.length - 1] ?? null,
+        under: layers.current[index],
+        box: stack[index + 1]?.from,
+      }).then(() => {
+        leaving.current = false;
+        setBeneath(null);
+        onNavigate(index);
+      });
+    },
+    [stack, onNavigate],
+  );
+  const popLevel = useCallback(() => {
+    if (stack.length > 1) backTo(stack.length - 2);
+    else onPopLevel();
+  }, [stack.length, backTo, onPopLevel]);
+
   // Lock body scroll while the inspector is open. This is a hand-rolled modal
   // (a fixed-position overlay), so the browser doesn't lock scroll for
   // us the way native <dialog> would. Without this, swiping the modal scrolls
   // the page underneath. Tracked for proper Radix Dialog refactor in #84.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || placement !== 'overlay') return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [isOpen]);
+  }, [isOpen, placement]);
 
   // Escape steps back a level, or closes from the top level. It listens on the
   // window because nothing in the dialog is guaranteed to have focus.
@@ -189,21 +302,22 @@ export function CompositeInspectorDialog({
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       if (stack.length > 1) {
-        onPopLevel();
+        popLevel();
       } else {
-        onClose();
+        close();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, stack.length, onPopLevel, onClose]);
+  }, [isOpen, stack.length, popLevel, close]);
 
   const topFrame = isOpen ? stack[stack.length - 1] : null;
 
   // A stack holds at most one reference build: the builds are made of gates
   // and FullAdders, never of another primitive with a build (made-of.test.ts).
   // Every frame from it up reads its session; the frames below read the main one.
-  const referenceFrame = stack.find((frame) => frame.reference) ?? null;
+  const referenceIndex = stack.findIndex((frame) => frame.reference);
+  const referenceFrame = stack[referenceIndex] ?? null;
   const reference = useReferenceSession(referenceFrame, simulation.state.portValues);
   const referenceValues = useValueStore(reference.ports);
   // A memory inside a reference build isn't in the page's session, so nothing loads there.
@@ -212,87 +326,145 @@ export function CompositeInspectorDialog({
 
   if (!isOpen || !topFrame) return null;
 
-  // The backdrop, the panel and each level fade in with CSS, which runs once when
-  // the element is added to the page. They used to be framer-motion animations,
-  // which jumped back at the end of each fade and made the dialog flicker. The
-  // canvas unmounts this dialog as soon as it closes, so there is no exit fade.
+  const dark = theme === 'dark';
+  const inPlace = placement === 'in-place';
+
+  const header = (
+    <div
+      className={`flex items-center justify-between border-b ${inPlace ? 'px-3 py-2' : 'px-4 py-3'} ${
+        dark ? 'border-gray-700' : 'border-gray-200'
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-1 text-sm">
+        {inPlace && rootLabel && (
+          <>
+            <button
+              type="button"
+              onClick={close}
+              className={`${dark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-800'} shrink-0 font-medium hover:underline`}
+            >
+              {rootLabel}
+            </button>
+            <span className={`${dark ? 'text-gray-500' : 'text-gray-400'} shrink-0`}>&gt;</span>
+          </>
+        )}
+        <InspectorBreadcrumb stack={stack} onNavigate={backTo} theme={theme} />
+      </div>
+      <button
+        type="button"
+        onClick={close}
+        className={`rounded p-1 ${
+          dark
+            ? 'text-gray-400 hover:bg-gray-800 hover:text-gray-300'
+            : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
+        }`}
+        aria-label="Close inspector"
+      >
+        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M6 18L18 6M6 6l12 12"
+          />
+        </svg>
+      </button>
+    </div>
+  );
+
+  const levels = stack.map((frame, i) => {
+    // The reference build's frame and any opened inside it read its session.
+    const inReference = referenceIndex >= 0 && i >= referenceIndex;
+    return (
+      <InspectorLevel
+        // Paths are unique down the stack, and restart inside a reference build.
+        key={`${inReference ? 'reference:' : ''}${frame.componentName}@${frame.path}`}
+        layerRef={(el) => {
+          layers.current[i] = el;
+        }}
+        visible={i === stack.length - 1 || i === beneath}
+        frame={frame}
+        definitions={definitions}
+        values={inReference ? referenceValues : values}
+        actions={inReference ? noActions : mainActions}
+        onPushLevel={onPushLevel}
+        // Only the circuit's own level: deeper ones show the insides of
+        // its parts, whose labels belong to other circuits.
+        onNodeClick={frame.path === '' && !inReference ? onPartClick : undefined}
+        theme={theme}
+      />
+    );
+  });
+
+  const referenceError = reference.error && (
+    <div className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded bg-red-950/80 px-3 py-1.5 text-xs text-red-200">
+      The reference build didn't run: {reference.error}
+    </div>
+  );
+
+  // Over the part while it opens, but only once that's slow enough to notice.
+  const waiting = (
+    <div
+      ref={spinner}
+      role="status"
+      aria-label="Opening"
+      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-150 data-[waiting]:opacity-100 data-[waiting]:delay-300"
+    >
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-gray-400/70 border-t-transparent" />
+    </div>
+  );
+
+  // Each level grows out of the part it was opened from (`reveal`), a Web
+  // Animation that leaves nothing behind when it ends; framer-motion's fades
+  // jumped back at the end and made the dialog flicker. Closing shrinks the
+  // view back before the canvas unmounts it.
+  if (inPlace) {
+    return (
+      <div
+        ref={panel}
+        className="absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)]"
+      >
+        {header}
+        <div className="relative flex-1 overflow-hidden">
+          {levels}
+          {referenceError}
+        </div>
+        {waiting}
+      </div>
+    );
+  }
+
   return (
     <>
       {/* Backdrop: clicking outside the panel closes it. It's out of the tab
           order because the close button and Escape already cover the keyboard. */}
       <button
+        ref={backdrop}
         type="button"
         aria-label="Close inspector"
         tabIndex={-1}
         className="fixed inset-0 z-50 cursor-default bg-black/50 animate-in fade-in-0 duration-250"
-        onClick={onClose}
+        onClick={close}
       />
-
-      {/* Dialog panel */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
         <div
+          ref={panel}
           // A reference build is the widest thing this dialog ever shows —
           // Comparator(8) is an equality tree plus a full subtraction, ~60
           // nodes laid out left-to-right. max-w-5xl shrank that to specks.
-          className={`flex h-[88vh] w-full max-w-[1600px] flex-col rounded-lg shadow-xl pointer-events-auto overflow-hidden animate-in fade-in-0 duration-150 ${
-            theme === 'dark' ? 'bg-gray-900' : 'bg-white'
+          className={`flex h-[88vh] w-full max-w-[1600px] flex-col rounded-lg shadow-xl pointer-events-auto overflow-hidden ${
+            dark ? 'bg-gray-900' : 'bg-white'
           }`}
         >
-          {/* Header */}
-          <div
-            className={`flex items-center justify-between border-b px-4 py-3 ${
-              theme === 'dark' ? 'border-gray-700' : 'border-gray-200'
-            }`}
-          >
-            <InspectorBreadcrumb stack={stack} onNavigate={onNavigate} theme={theme} />
-            <button
-              type="button"
-              onClick={onClose}
-              className={`rounded p-1 ${
-                theme === 'dark'
-                  ? 'text-gray-400 hover:bg-gray-800 hover:text-gray-300'
-                  : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
-              }`}
-              aria-label="Close inspector"
-            >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          </div>
-
-          {/* Canvas body. A new key per level mounts it fresh, so it fades in. */}
+          {header}
           <div className="relative flex-1 overflow-hidden">
-            <div
-              key={`${stack.length}-${topFrame.componentName}`}
-              className="absolute inset-0 animate-in fade-in-0 duration-200"
-            >
-              <InspectorCanvas
-                frame={topFrame}
-                definitions={definitions}
-                values={referenceFrame ? referenceValues : values}
-                actions={referenceFrame ? noActions : mainActions}
-                onPushLevel={onPushLevel}
-                // Only the circuit's own level: deeper ones show the insides of
-                // its parts, whose labels belong to other circuits.
-                onNodeClick={topFrame.path === '' && !referenceFrame ? onPartClick : undefined}
-                theme={theme}
-              />
-            </div>
+            {levels}
             {/* The main session's clock, since the modal covers the canvas's own controls. */}
             <ClockControls simulation={simulation} floating showScrubber />
-            {reference.error && (
-              <div className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded bg-red-950/80 px-3 py-1.5 text-xs text-red-200">
-                The reference build didn't run: {reference.error}
-              </div>
-            )}
+            {referenceError}
           </div>
         </div>
+        {waiting}
       </div>
     </>
   );

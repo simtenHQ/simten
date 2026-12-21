@@ -20,6 +20,7 @@ export function OpenButton({ node, selected }: { node: NodeData; selected?: bool
   return (
     <button
       type="button"
+      data-open-button
       onClick={() => open(node)}
       title="Open (or double-click)"
       aria-label={`Open ${node.label || node.componentRef}`}

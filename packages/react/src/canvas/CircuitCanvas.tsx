@@ -20,7 +20,7 @@ import {
   getStdLibrary,
   type PeripheralValue,
 } from '@simten/core/internal';
-import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useByValue } from '../lib/useByValue';
 import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
@@ -30,8 +30,9 @@ import { resolveDrillTarget } from './drill-target';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import { hasPorts, portsView, withPortParts } from './ports-view';
+import { rectOfPart } from './reveal';
 import { type SidePart, sideParts } from './side-parts';
-import type { DrawnCircuit, InspectorFrame } from './types';
+import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
 import { type CanvasActions, useValueStore } from './values';
 
 export interface CircuitCanvasProps {
@@ -87,6 +88,20 @@ export interface CircuitCanvasProps {
    * which parts people look inside. The canvas reports nothing itself.
    */
   onPartOpen?: (part: OpenedPart) => void;
+  /**
+   * Where a part's insides open: `overlay`, a window over the page (the
+   * default, for a canvas inline in a page), or `in-place`, filling this
+   * canvas, for a canvas that is most of the page and has clock controls of
+   * its own beside it.
+   */
+  drillDown?: 'overlay' | 'in-place';
+  /**
+   * The part open in the drill-down, as its dotted path (`cpu.alu`), '' for
+   * none. Give it with `onOpenPartChange` to keep the open part in a URL:
+   * the canvas opens down to it, and reports each part opened or closed.
+   */
+  openPart?: string;
+  onOpenPartChange?: (path: string) => void;
 }
 
 /** A part whose insides were opened in the drill-down. */
@@ -141,6 +156,9 @@ export function CircuitCanvas({
   onLoadMemory,
   onPartClick,
   onPartOpen,
+  drillDown = 'overlay',
+  openPart,
+  onOpenPartChange,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
   const { circuit, definitions } = state;
@@ -177,13 +195,17 @@ export function CircuitCanvas({
     [actions, loadMemory],
   );
 
+  /** Holds the canvas, to find where an opened part is drawn. */
+  const canvasRef = useRef<HTMLDivElement>(null);
   // The drill-down: a stack of frames, the composite opened and each opened inside it.
   const [stack, setStack] = useState<InspectorFrame[]>([]);
   const open = useCallback(
     (node: NodeData) => {
       const frame = drawnDefinitions && resolveDrillTarget(node, drawnDefinitions);
       if (!frame) return;
-      setStack([frame]);
+      setStack([
+        { ...frame, from: rectOfPart(canvasRef.current, node.nodeId), fromNode: node.nodeId },
+      ]);
       onPartOpen?.(opened(frame, 1));
     },
     [drawnDefinitions, onPartOpen],
@@ -202,6 +224,35 @@ export function CircuitCanvas({
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const close = useCallback(() => setStack([]), []);
   const navigate = useCallback((index: number) => setStack((s) => s.slice(0, index + 1)), []);
+
+  // The open part, kept in step with `openPart`. A new `openPart` came from
+  // outside (a link, the back button), so the canvas opens down to it; a new
+  // open part came from here, so it's reported, and `synced` remembers it so
+  // the page's echo of it isn't taken for a change from outside. A path that
+  // stops matching opens as far as it can, and that's reported back.
+  const openedPath = pathOfStack(stack);
+  const reportRef = useRef(onOpenPartChange);
+  reportRef.current = onOpenPartChange;
+  const synced = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (openPart === undefined || !drawn || !drawnDefinitions) return;
+    if (openPart !== synced.current) {
+      synced.current = openPart;
+      if (openPart === openedPath) return;
+      const opened = stackForPath(drawn, drawnDefinitions, openPart);
+      setStack(opened);
+      const reached = pathOfStack(opened);
+      if (reached !== openPart) {
+        synced.current = reached;
+        reportRef.current?.(reached);
+      }
+      return;
+    }
+    if (openedPath !== openPart) {
+      synced.current = openedPath;
+      reportRef.current?.(openedPath);
+    }
+  }, [openPart, openedPath, drawn, drawnDefinitions]);
 
   // Inline layouts, placements and focus lists are new objects on every render; compare them by value.
   const stableLayout = useByValue(layout);
@@ -231,27 +282,29 @@ export function CircuitCanvas({
   }
 
   return (
-    <>
-      <FlowCanvas
-        circuit={drawn}
-        definitions={drawnDefinitions}
-        values={values}
-        actions={canvasActions}
-        sideParts={side}
-        onNodeDoubleClick={open}
-        onNodeClick={partClicked}
-        height={height}
-        theme={theme}
-        layout={stableLayout}
-        placements={stablePlacements}
-        onPlacementsChange={onPlacementsChange}
-        focus={stableFocus}
-        draggable={draggable}
-        autoLayout={autoLayout}
-      />
+    <div className="relative" style={{ height, ...CANVAS_WIDTH }}>
+      <div ref={canvasRef} className="contents">
+        <FlowCanvas
+          circuit={drawn}
+          definitions={drawnDefinitions}
+          values={values}
+          actions={canvasActions}
+          sideParts={side}
+          onNodeDoubleClick={open}
+          onNodeClick={partClicked}
+          height={height}
+          theme={theme}
+          layout={stableLayout}
+          placements={stablePlacements}
+          onPlacementsChange={onPlacementsChange}
+          focus={stableFocus}
+          draggable={draggable}
+          autoLayout={autoLayout}
+        />
+      </div>
       {stack.length > 0 && drawnDefinitions && (
-        // The dialog is fixed over the page; the theme attribute gives it the canvas's styles.
-        <div data-embed-theme={theme}>
+        // Over the page or over this canvas; the theme attribute gives it the canvas's styles.
+        <div data-embed-theme={theme} className={drillDown === 'in-place' ? 'contents' : undefined}>
           <CompositeInspectorDialog
             stack={stack}
             definitions={drawnDefinitions}
@@ -259,6 +312,9 @@ export function CircuitCanvas({
             values={values}
             loadMemory={loadMemory}
             theme={theme}
+            canvas={canvasRef}
+            placement={drillDown}
+            rootLabel={state.circuitName ?? circuit?.name}
             onClose={close}
             onPopLevel={pop}
             onPushLevel={push}
@@ -267,6 +323,60 @@ export function CircuitCanvas({
           />
         </div>
       )}
-    </>
+    </div>
   );
+}
+
+/**
+ * The open part's dotted path: the deepest frame's, or for a primitive's
+ * gate-level reference build, that primitive's. '' with nothing open.
+ */
+function pathOfStack(stack: readonly InspectorFrame[]): string {
+  const reference = stack.find((frame) => frame.reference);
+  if (reference?.reference) return reference.reference.instance;
+  return stack[stack.length - 1]?.path ?? '';
+}
+
+/**
+ * The frames that open down to `path`, a part at a time, as double-clicking
+ * each would (`resolveDrillTarget`), for as far as the path matches. A circuit
+ * drawn as one box opens first, since its parts are inside it.
+ */
+function stackForPath(
+  drawn: DrawnCircuit,
+  definitions: CircuitDefinitions,
+  path: string,
+): InspectorFrame[] {
+  const frames: InspectorFrame[] = [];
+  const open = (node: DrawnNode, at: string) => {
+    const frame = resolveDrillTarget(
+      {
+        componentRef: node.componentRef,
+        path: at,
+        label: node.label ?? node.id,
+        arguments: node.arguments,
+      },
+      definitions,
+    );
+    if (frame) frames.push(frame);
+    return frame;
+  };
+  let nodes: readonly DrawnNode[] = drawn.nodes;
+  const box = drawn.nodes.find((n) => n.path === '');
+  if (box) {
+    const frame = open(box, '');
+    if (!frame) return frames;
+    nodes = frame.componentDef.nodes;
+  }
+  let prefix = '';
+  for (const id of path.split('.').filter(Boolean)) {
+    const node = nodes.find((n) => n.id === id);
+    const at = prefix ? `${prefix}.${id}` : id;
+    const frame = node && open(node, at);
+    // A primitive's reference build is the end of a path: its parts aren't in the session.
+    if (!frame || frame.reference) break;
+    nodes = frame.componentDef.nodes;
+    prefix = at;
+  }
+  return frames;
 }

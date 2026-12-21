@@ -228,3 +228,13 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 }
+
+/* While a part zooms open or shut (canvas/reveal.ts), the level it's in drops
+   the marks a click left on it: the part's open button and blue outline.
+   Unlayered, so they win over the utilities that draw those marks. */
+[data-zooming] [data-open-button] {
+  visibility: hidden;
+}
+[data-zooming] .react-flow__node.selected > * {
+  border-color: var(--embed-border-node);
+}

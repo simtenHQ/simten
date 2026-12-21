@@ -39,7 +39,7 @@ import type { InspectorFrame } from './types';
  * with real structure, that structure is the truth and should be what opens.
  */
 export function resolveDrillTarget(
-  nodeData: NodeData,
+  nodeData: Pick<NodeData, 'componentRef' | 'path' | 'label' | 'arguments'>,
   definitions: CircuitDefinitions,
 ): InspectorFrame | null {
   const { componentRef, path } = nodeData;
