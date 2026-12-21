@@ -105,6 +105,14 @@ function InspectorCanvas({
 
 // ── One level of the stack ──
 
+/**
+ * Out of sight, everything in it: React Flow marks each part visible itself,
+ * which outdoes a hidden parent. With `inert`, it takes no pointer or keys.
+ * A class, not a stylesheet rule, so every app that compiles this package's
+ * classes has it.
+ */
+const UNSEEN = '[&,&_*]:invisible!';
+
 interface InspectorLevelProps extends InspectorCanvasProps {
   /** On screen: the level in view, or the one under it while a level grows out of it or back in. */
   visible: boolean;
@@ -123,8 +131,8 @@ function InspectorLevel({ visible, layerRef, values, theme, ...canvas }: Inspect
   return (
     <div
       ref={layerRef}
-      className={`absolute inset-0 ${theme === 'dark' ? 'bg-gray-900' : 'bg-white'}`}
-      data-unseen={visible ? undefined : ''}
+      className={`absolute inset-0 ${theme === 'dark' ? 'bg-gray-900' : 'bg-white'} ${visible ? '' : UNSEEN}`}
+      inert={!visible}
     >
       <InspectorCanvas {...canvas} values={held} theme={theme} />
     </div>
@@ -423,7 +431,7 @@ export function CompositeInspectorDialog({
   });
 
   // Nothing open yet, only a level got ready: everything stays out of sight.
-  const unseen = isOpen ? undefined : '';
+  const unseen = isOpen ? '' : UNSEEN;
 
   const referenceError = reference.error && (
     <div className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded bg-red-950/80 px-3 py-1.5 text-xs text-red-200">
@@ -439,8 +447,8 @@ export function CompositeInspectorDialog({
     return (
       <div
         ref={panel}
-        className="absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)]"
-        data-unseen={unseen}
+        className={`absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)] ${unseen}`}
+        inert={!isOpen}
       >
         {header}
         <div className="relative flex-1 overflow-hidden">
@@ -473,8 +481,8 @@ export function CompositeInspectorDialog({
           // nodes laid out left-to-right. max-w-5xl shrank that to specks.
           className={`flex h-[88vh] w-full max-w-[1600px] flex-col rounded-lg shadow-xl pointer-events-auto overflow-hidden ${
             dark ? 'bg-gray-900' : 'bg-white'
-          }`}
-          data-unseen={unseen}
+          } ${unseen}`}
+          inert={!isOpen}
         >
           {header}
           <div className="relative flex-1 overflow-hidden">

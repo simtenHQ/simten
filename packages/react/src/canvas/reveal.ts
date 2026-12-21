@@ -122,8 +122,8 @@ function standIn(view: HTMLElement, frame: DOMRect, part: Element | null | undef
 /**
  * Takes the marks a click left (a part's open button and blue outline) off a
  * level while it moves, and gives back a function that puts them back. It's
- * an attribute and a stylesheet rule (`embed.css`), never the parts' own
- * styles, which React draws and would lose track of.
+ * an attribute the button's and part's own classes look for, never the parts'
+ * inline styles, which React draws and would lose track of.
  */
 function quieten(level: HTMLElement | null | undefined): () => void {
   level?.setAttribute('data-zooming', '');

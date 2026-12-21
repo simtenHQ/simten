@@ -25,7 +25,8 @@ export function OpenButton({ node, selected }: { node: NodeData; selected?: bool
       title="Open (or double-click)"
       aria-label={`Open ${node.label || node.componentRef}`}
       className={cn(
-        'nodrag absolute -top-2.5 -right-2.5 z-10 rounded-full bg-blue-500 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm transition-opacity hover:bg-blue-400 focus-visible:opacity-100',
+        // Hidden while its level zooms (`canvas/reveal.ts`).
+        '[[data-zooming]_&]:invisible nodrag absolute -top-2.5 -right-2.5 z-10 rounded-full bg-blue-500 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm transition-opacity hover:bg-blue-400 focus-visible:opacity-100',
         selected || touch
           ? 'pointer-events-auto opacity-100'
           : 'pointer-events-none opacity-0 group-hover/node:pointer-events-auto group-hover/node:opacity-100',

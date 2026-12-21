@@ -390,14 +390,14 @@ describe('CircuitCanvas getting a part ready', () => {
     const box = await nodeShowing('Choose');
     fireEvent.mouseEnter(box);
     const ready = await waitFor(() => {
-      const flow = document.querySelector('[data-unseen] .react-flow');
+      const flow = document.querySelector('[inert] .react-flow');
       if (!flow) throw new Error('not got ready yet');
       return flow;
     });
 
     // Opening it shows that canvas, not a new one.
     fireEvent.doubleClick(box);
-    await waitFor(() => expect(ready.closest('[data-unseen]')).toBeNull());
+    await waitFor(() => expect(ready.closest('[inert]')).toBeNull());
     expect(ready.isConnected).toBe(true);
   });
 });
