@@ -5,6 +5,9 @@
  * Pins carry their port in their handle id (`out-a`, `in-b`, from
  * `BaseNode`), and on a circuit drawn whole a node's id is its name in
  * `nodes: {}`, so a connection reads straight back as `from.to(to)`.
+ *
+ * An input that already has a driver isn't refused here: the drop goes
+ * through, and `insertWire` says which wire drives it.
  */
 
 /** One end of a wire: a node by its name in `nodes: {}`, and one of its ports. */
@@ -30,15 +33,4 @@ export function wireOf(c: Drawn): { from: WireEnd; to: WireEnd } | null {
   const toPort = portOf(c.targetHandle, 'in');
   if (!c.source || !c.target || !fromPort || !toPort) return null;
   return { from: { node: c.source, port: fromPort }, to: { node: c.target, port: toPort } };
-}
-
-/**
- * Whether `c` can be drawn: an output into an input that has no wire into it
- * yet. An input takes one driver, so a taken one is refused here, before any
- * code changes.
- */
-export function canWire(c: Drawn, edges: readonly Drawn[]): boolean {
-  const wire = wireOf(c);
-  if (!wire) return false;
-  return !edges.some((e) => e.target === c.target && e.targetHandle === c.targetHandle);
 }

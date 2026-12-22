@@ -57,7 +57,7 @@ import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
 import type { CircuitLayout, DrawnCircuit, DrawnNode, Positions } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
-import { canWire, type WireEnd, wireOf } from './wiring';
+import { type WireEnd, wireOf } from './wiring';
 
 /**
  * Frames the circuit: its nodes and its wires' corners, since a wire looping
@@ -123,27 +123,14 @@ function CanvasControls({ onReset }: { onReset?: () => void }) {
         </svg>
       </button>
       {onReset && (
+        // Words, not an icon: an arrow here read as Undo.
         <button
           type="button"
           onClick={onReset}
-          className={btn}
-          title="Reset layout"
-          aria-label="Reset layout"
+          className={`${btn} px-2 text-xs leading-4 font-medium`}
+          title="Lay the circuit out again, left to right"
         >
-          <svg
-            aria-hidden="true"
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            strokeWidth={1.5}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"
-            />
-          </svg>
+          Tidy
         </button>
       )}
     </div>
@@ -210,13 +197,13 @@ interface FlowCanvasProps {
   panOnMobile?: boolean;
   /**
    * Turns wiring on: dragging from an output pin to an input pin, or tapping
-   * one then the other, reports the wire here. An input that already has a
-   * wire can't take another. Every node is pinned where it is first, through
+   * one then the other, reports the wire here. Return false when it wasn't
+   * made. When it was, every node is pinned where it is, through
    * `onPlacementsChange`, so the new wire doesn't set the layout moving.
    */
-  onWire?: (from: WireEnd, to: WireEnd) => void;
+  onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
   /** A wire deleted: tap it, then its ×, or select it and press Delete. Pins nodes like `onWire`. */
-  onUnwire?: (from: WireEnd, to: WireEnd) => void;
+  onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
 }
 
 /**
@@ -225,6 +212,9 @@ interface FlowCanvasProps {
  * starter centres `body` with flexbox, so `#root` is as wide as what's in it,
  * and a canvas that only fills would be 0px wide and draw nothing.
  */
+/** Only an output into an input can be drawn. */
+const isWire = (c: Connection | Edge) => wireOf(c) !== null;
+
 /** A pin's touch target while wiring: its dot, plus 10px all round. */
 const WIRING_PINS =
   "[&_.react-flow__handle]:cursor-crosshair [&_.react-flow__handle]:after:absolute [&_.react-flow__handle]:after:-inset-2.5 [&_.react-flow__handle]:after:content-['']";
@@ -659,25 +649,22 @@ function FlowCanvasInner({
     [onNodeHover],
   );
   const handleNodeLeave = useCallback(() => onNodeHover?.(null), [onNodeHover]);
-  // Wiring pins every node where it is first, so the changed wires don't set
-  // the layout moving under the pointer.
+  // A wire made or deleted pins every node where it is, so the changed wires
+  // don't set the layout moving under the pointer. In the same update as the
+  // change, so the pins are in place before the new drawing arrives.
   const pinAll = useCallback(() => onPlace?.(getNodes()), [onPlace, getNodes]);
   const connect = useCallback(
     (c: Connection) => {
       const wire = wireOf(c);
-      if (!wire || !onWire) return;
-      pinAll();
-      onWire(wire.from, wire.to);
+      if (wire && onWire?.(wire.from, wire.to) !== false) pinAll();
     },
     [onWire, pinAll],
   );
-  const canConnect = useCallback((c: Connection | Edge) => canWire(c, edges), [edges]);
   const unwire = useMemo(
     () =>
       onUnwire &&
       ((from: WireEnd, to: WireEnd) => {
-        pinAll();
-        onUnwire(from, to);
+        if (onUnwire(from, to) !== false) pinAll();
       }),
     [onUnwire, pinAll],
   );
@@ -752,7 +739,7 @@ function FlowCanvasInner({
           nodesDraggable={draggable && !isMobile}
           nodesConnectable={!!onWire}
           onConnect={onWire ? connect : undefined}
-          isValidConnection={canConnect}
+          isValidConnection={isWire}
           connectionRadius={28}
           onEdgesChange={unwire ? selectEdges : undefined}
           elementsSelectable={true}

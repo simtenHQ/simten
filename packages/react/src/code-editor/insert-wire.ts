@@ -225,7 +225,7 @@ function prepare(
  * Names it needs that `connect` doesn't destructure yet (a node added by
  * hand, or `inputs`) are added to its parameter.
  *
- * Refused when `to` already has a wire (a port takes one driver), when this
+ * Refused when `to` already has a driver (an input takes one), when this
  * exact wire is already there, or when `connect` isn't a list of wires.
  */
 export function insertWire(
@@ -265,9 +265,13 @@ export function insertWire(
 
   for (const wire of connect.wires) {
     if (!wire.targets.some((t) => same(t, to))) continue;
-    return same(wire.source, from)
-      ? fail('exists', 'That wire is already there.')
-      : fail('driven', `${dst} already has a wire into it. Delete that one first.`);
+    if (same(wire.source, from)) return fail('exists', 'That wire is already there.');
+    const callee = wire.element.callee as N;
+    const driver = parsed.src.slice((callee.object as N).start, (callee.object as N).end);
+    return fail(
+      'driven',
+      `${dst} is already driven by ${driver}, and an input can only have one driver. Delete that wire first.`,
+    );
   }
 
   const joining = connect.wires.find((w) => same(w.source, from));

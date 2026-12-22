@@ -306,6 +306,7 @@ function PlayLevel({ level }: { level: Level }) {
       const r = wiring.run((src) => insertWire(src, from, to), { focus: false });
       const seconds = secondsSince(visit.current.opened);
       if (r?.ok) track('wire_added', { level: level.id, seconds });
+      return r?.ok ?? false;
     },
     [wiring, level.id],
   );
@@ -314,6 +315,7 @@ function PlayLevel({ level }: { level: Level }) {
       const r = wiring.run((src) => removeWire(src, from, to), { focus: false });
       const seconds = secondsSince(visit.current.opened);
       if (r?.ok) track('wire_removed', { level: level.id, seconds });
+      return r?.ok ?? false;
     },
     [wiring, level.id],
   );

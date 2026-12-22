@@ -67,7 +67,7 @@ export interface CircuitCanvasProps {
   placements?: Record<string, { x: number; y: number }>;
   /**
    * Called with every placement when a drag ends, without those for nodes no
-   * longer drawn, and with `{}` from the canvas's "Reset layout" button.
+   * longer drawn, and with `{}` from the canvas's "Tidy" button.
    */
   onPlacementsChange?: (next: Record<string, { x: number; y: number }>) => void;
   /** Dim every node but these, by label. */
@@ -114,17 +114,17 @@ export interface CircuitCanvasProps {
   /**
    * Turns wiring on: a wire drawn from an output pin to an input pin, by
    * dragging or by tapping one then the other, is reported here, by node name
-   * and port. Pair it with `insertWire` from `@simten/react/code-editor`.
-   * Every node is pinned first, through `onPlacementsChange`, so nothing
-   * moves under the pointer.
+   * and port. Pair it with `insertWire` from `@simten/react/code-editor`, and
+   * return false when the wire wasn't made. When it was, every node is pinned,
+   * through `onPlacementsChange`, so nothing moves under the pointer.
    *
    * Only for a circuit drawn whole, one without ports of its own. A circuit
    * with ports is drawn as a box between its inputs and outputs, and wiring
    * inside it, in the drill-down, isn't offered.
    */
-  onWire?: (from: WireEnd, to: WireEnd) => void;
+  onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
   /** A wire deleted from the canvas. Pair it with `removeWire`. Same limits as `onWire`. */
-  onUnwire?: (from: WireEnd, to: WireEnd) => void;
+  onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
 }
 
 /** A node whose insides were opened in the drill-down. */

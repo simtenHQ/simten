@@ -259,7 +259,7 @@ describe('CircuitCanvas with placements', () => {
     const switchA = document.querySelector<HTMLElement>('.react-flow__node[data-id="a"]');
     expect(switchA?.style.transform).toBe('translate(1234px,567px)');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tidy' }));
     expect(onPlacementsChange).toHaveBeenCalledWith({});
 
     // Placements only for nodes that aren't drawn: nothing to reset.
@@ -268,7 +268,7 @@ describe('CircuitCanvas with placements', () => {
         <Demo placements={{ gone: { x: 0, y: 0 } }} />
       </SandboxProvider>,
     );
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset layout' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tidy' })).toBeNull());
   });
 });
 

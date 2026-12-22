@@ -114,11 +114,12 @@ describe('insertWire', () => {
     expect(wired(twice, '.a', 'x.b', 'Half')).toContain('inputs.a.to(x.a, x.b)');
   });
 
-  it('refuses a port that already has a wire into it, and a wire already there', () => {
+  it('refuses an input that already has a driver, naming it, and a wire already there', () => {
     expect(insertWire(NAND, end('b.out'), end('n1.a'))).toMatchObject({
       ok: false,
       reason: 'driven',
-      message: 'n1.a already has a wire into it. Delete that one first.',
+      message:
+        'n1.a is already driven by a.out, and an input can only have one driver. Delete that wire first.',
     });
     expect(insertWire(NAND, end('a.out'), end('n1.a'))).toMatchObject({ reason: 'exists' });
   });

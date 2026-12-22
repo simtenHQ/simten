@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canWire, wireOf } from '../wiring';
+import { wireOf } from '../wiring';
 
 const drawn = (source: string, out: string, target: string, into: string) => ({
   source,
@@ -21,31 +21,17 @@ describe('wireOf', () => {
     expect(wireOf(drawn('dff', 'q_bar', 'join', 'bit0'))?.to.port).toBe('bit0');
   });
 
+  it('reads a node feeding itself, as the toggle level’s flip-flop does', () => {
+    expect(wireOf(drawn('dff', 'q_bar', 'dff', 'd'))).toEqual({
+      from: { node: 'dff', port: 'q_bar' },
+      to: { node: 'dff', port: 'd' },
+    });
+  });
+
   it('is null for anything but an output into an input', () => {
     expect(wireOf({ ...drawn('a', 'out', 'b', 'in'), sourceHandle: 'in-x' })).toBeNull();
     expect(wireOf({ ...drawn('a', 'out', 'b', 'in'), targetHandle: 'out-x' })).toBeNull();
     expect(wireOf({ ...drawn('a', 'out', 'b', 'in'), source: null })).toBeNull();
     expect(wireOf({ source: 'a', target: 'b' })).toBeNull();
-  });
-});
-
-describe('canWire', () => {
-  const edges = [drawn('a', 'out', 'n1', 'a')];
-
-  it('allows a free input', () => {
-    expect(canWire(drawn('b', 'out', 'n1', 'b'), edges)).toBe(true);
-  });
-
-  it('refuses an input that already has a wire, from anywhere', () => {
-    expect(canWire(drawn('b', 'out', 'n1', 'a'), edges)).toBe(false);
-    expect(canWire(drawn('a', 'out', 'n1', 'a'), edges)).toBe(false);
-  });
-
-  it('allows a node to feed itself, as the toggle level’s flip-flop does', () => {
-    expect(canWire(drawn('dff', 'q_bar', 'dff', 'd'), [])).toBe(true);
-  });
-
-  it('refuses a connection that isn’t an output into an input', () => {
-    expect(canWire({ ...drawn('a', 'out', 'b', 'in'), sourceHandle: 'in-in' }, [])).toBe(false);
   });
 });
