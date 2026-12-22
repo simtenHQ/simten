@@ -5,6 +5,7 @@
 import { type CircuitIR, elaborate } from '@simten/core/internal';
 import { CircuitCanvas, ClockControls, useSandboxClient, useSimulation } from '@simten/react';
 import {
+  AddNodeButton,
   buildGlobalsFor,
   CodeEditor,
   type CodeEditorHandle,
@@ -566,58 +567,77 @@ function PlayLevel({ level }: { level: Level }) {
           <ResizablePanel minSize="120px" style={CLIP}>
             <ResizablePanelGroup>
               <ResizablePanel defaultSize={45} minSize={20} className="flex flex-col" style={CLIP}>
-                <div data-tour="editor" className={`min-h-0 flex-1 ${fadeIn(editorShown)}`}>
-                  <CodeEditor
-                    ref={editor}
-                    value={source}
-                    onChange={(v) => {
-                      const next = v ?? '';
-                      setSource(next);
-                      saveDraft(next);
-                      if (!visit.current.edited) {
-                        visit.current.edited = true;
-                        track('level_edited', {
+                <div
+                  data-tour="editor"
+                  className={`flex min-h-0 flex-1 flex-col ${fadeIn(editorShown)}`}
+                >
+                  {/* The menu offers what the level allows, so nothing it adds is refused. */}
+                  <div className="flex h-9 shrink-0 items-center border-b border-border px-2">
+                    <AddNodeButton
+                      editor={editor}
+                      parts={level.allowed}
+                      onAdded={({ part }) =>
+                        track('node_added', {
                           level: level.id,
+                          part,
                           seconds: secondsSince(visit.current.opened),
-                        });
+                        })
                       }
-                      // An edit invalidates the verdict.
-                      if (result) {
-                        setResult(null);
-                        victory.reset();
-                      }
-                    }}
-                    diagnostics={diagnostics}
-                    intellisense={intellisense}
-                    onMount={(ed) => {
-                      stopWatchingColour.current = onFirstColour(ed.getDomNode(), () =>
-                        setEditorReady(true),
-                      );
-                      const at = givenPreambleEnd(ed.getModel()?.getLinesContent() ?? []);
-                      const reveal = () => {
-                        if (at !== null) ed.revealLineNearTop(at, 0);
-                      };
-                      // Fold the given parts (`#region`). Monaco finds regions
-                      // after mount, so wait for the first decorations pass.
-                      const fold = ed.getAction('editor.foldAllMarkerRegions');
-                      const folds = ed.getModel()?.getValue().includes('// #region') ?? false;
-                      if (!fold || !folds) {
-                        reveal();
-                        return;
-                      }
-                      let done = false;
-                      const run = () => {
-                        if (done) return;
-                        done = true;
-                        listener.dispose();
-                        void fold.run();
-                      };
-                      const listener = ed.onDidChangeModelDecorations(run);
-                      setTimeout(run, 400);
-                    }}
-                    beforeMount={registerSimtenThemes}
-                    theme={SIMTEN_DARK}
-                  />
+                    />
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <CodeEditor
+                      ref={editor}
+                      value={source}
+                      onChange={(v) => {
+                        const next = v ?? '';
+                        setSource(next);
+                        saveDraft(next);
+                        if (!visit.current.edited) {
+                          visit.current.edited = true;
+                          track('level_edited', {
+                            level: level.id,
+                            seconds: secondsSince(visit.current.opened),
+                          });
+                        }
+                        // An edit invalidates the verdict.
+                        if (result) {
+                          setResult(null);
+                          victory.reset();
+                        }
+                      }}
+                      diagnostics={diagnostics}
+                      intellisense={intellisense}
+                      onMount={(ed) => {
+                        stopWatchingColour.current = onFirstColour(ed.getDomNode(), () =>
+                          setEditorReady(true),
+                        );
+                        const at = givenPreambleEnd(ed.getModel()?.getLinesContent() ?? []);
+                        const reveal = () => {
+                          if (at !== null) ed.revealLineNearTop(at, 0);
+                        };
+                        // Fold the given parts (`#region`). Monaco finds regions
+                        // after mount, so wait for the first decorations pass.
+                        const fold = ed.getAction('editor.foldAllMarkerRegions');
+                        const folds = ed.getModel()?.getValue().includes('// #region') ?? false;
+                        if (!fold || !folds) {
+                          reveal();
+                          return;
+                        }
+                        let done = false;
+                        const run = () => {
+                          if (done) return;
+                          done = true;
+                          listener.dispose();
+                          void fold.run();
+                        };
+                        const listener = ed.onDidChangeModelDecorations(run);
+                        setTimeout(run, 400);
+                      }}
+                      beforeMount={registerSimtenThemes}
+                      theme={SIMTEN_DARK}
+                    />
+                  </div>
                 </div>
                 {/* Errors go here, not over the canvas, so the diagram survives typos. */}
                 {previewError && <ErrorDisplay error={previewError} />}
