@@ -1,0 +1,352 @@
+/**
+ * insertWire and removeWire: add or take out a wire in a circuit's source,
+ * the way a person would type it.
+ *
+ *   connect: ({ nodes: { a, n1 } }) => [        connect: ({ nodes: { a, n1 } }) => [
+ *     a.out.to(n1.a),                       →     a.out.to(n1.a, n1.b),
+ *   ],                                          ],
+ *
+ * A wire from a source that already has a `.to(…)` joins it; otherwise it
+ * gets a line of its own. Like `insertNode`, these edit the text in place and
+ * say why when they can't, rather than guess.
+ */
+
+import {
+  appendTo,
+  commaBetween,
+  connectParam,
+  findCircuit,
+  findProp,
+  finish,
+  keyName,
+  lineStart,
+  type N,
+  type Parsed,
+  parenAfter,
+  parseSource,
+  type SourceChange,
+  type TextEdit,
+  unwrapDefault,
+} from './circuit-source';
+
+/**
+ * One end of a wire: a node's port, or (with `node: ''`) one of the circuit's
+ * own ports, written `inputs.x` as a source and `outputs.x` as a target.
+ */
+export interface WireEnd {
+  node: string;
+  port: string;
+}
+
+export type InsertWireFailure =
+  | 'syntax'
+  | 'no-circuit'
+  | 'ambiguous'
+  | 'no-connect'
+  | 'unsupported'
+  | 'driven'
+  | 'exists';
+
+export type RemoveWireFailure =
+  | 'syntax'
+  | 'no-circuit'
+  | 'ambiguous'
+  | 'no-connect'
+  | 'unsupported'
+  | 'not-found';
+
+export type WireResult<F extends string> =
+  | (SourceChange & { ok: true })
+  | { ok: false; reason: F; message: string };
+
+export interface WireOptions {
+  /** The circuit whose `connect` to change, by the name in `circuit('Name', …)`. */
+  into?: string;
+}
+
+const COMMON = {
+  'no-circuit': 'There’s no circuit(…) here to wire.',
+  ambiguous: 'There’s more than one circuit here, so wire it by hand.',
+  'no-connect': 'This circuit has no connect: … to put the wire in.',
+  unsupported: 'This connect isn’t written as a list of wires, so wire it by hand.',
+} as const;
+
+const fail = <F extends string>(reason: F, message: string): WireResult<F> => ({
+  ok: false,
+  reason,
+  message,
+});
+
+/** How `connect`'s parameter names things, so wires can be read and written. */
+interface Names {
+  /** The `{ a, b }` in `nodes: { a, b }`, if nodes are destructured. */
+  nodesPattern: N | null;
+  /** Node name → the local name it's destructured as. */
+  locals: Map<string, string>;
+  /** The local name of `nodes` when it's taken whole, as in `({ nodes }) =>`. */
+  nodesWhole: string | null;
+  inputs: string | null;
+  outputs: string | null;
+}
+
+/** A wire as written: `source.to(…targets)`, one element of `connect`'s array. */
+interface WrittenWire {
+  element: N;
+  source: WireEnd | null;
+  args: N[];
+  targets: (WireEnd | null)[];
+}
+
+interface Connect {
+  /** `connect`'s parameter, when it's a `{ … }` pattern. */
+  param: N | null;
+  names: Names;
+  array: N;
+  wires: WrittenWire[];
+}
+
+function readNames(param: N | undefined): Names {
+  const names: Names = {
+    nodesPattern: null,
+    locals: new Map(),
+    nodesWhole: null,
+    inputs: null,
+    outputs: null,
+  };
+  if (param?.type !== 'ObjectPattern') return names;
+  for (const prop of param.properties as N[]) {
+    const key = keyName(prop);
+    const value = unwrapDefault(prop.value as N | undefined);
+    if (!key || !value) continue;
+    if (key === 'nodes' && value.type === 'ObjectPattern') {
+      names.nodesPattern = value;
+      for (const p of value.properties as N[]) {
+        const k = keyName(p);
+        const v = unwrapDefault(p.value as N | undefined);
+        if (k && v?.type === 'Identifier') names.locals.set(k, v.name as string);
+      }
+    } else if (value.type === 'Identifier') {
+      if (key === 'nodes') names.nodesWhole = value.name as string;
+      if (key === 'inputs') names.inputs = value.name as string;
+      if (key === 'outputs') names.outputs = value.name as string;
+    }
+  }
+  return names;
+}
+
+/** Which port an expression like `n1.out`, `nodes.n1.out` or `inputs.a` names. */
+function readEnd(expr: N, names: Names, byLocal: Map<string, string>): WireEnd | null {
+  if (expr.type !== 'MemberExpression' || expr.computed) return null;
+  const port = expr.property as N;
+  if (port.type !== 'Identifier') return null;
+  const object = expr.object as N;
+  if (object.type === 'Identifier') {
+    const name = object.name as string;
+    if (name === names.inputs || name === names.outputs) {
+      return { node: '', port: port.name as string };
+    }
+    const node = byLocal.get(name);
+    return node ? { node, port: port.name as string } : null;
+  }
+  if (
+    object.type === 'MemberExpression' &&
+    !object.computed &&
+    (object.object as N).type === 'Identifier' &&
+    ((object.object as N).name as string) === names.nodesWhole &&
+    (object.property as N).type === 'Identifier'
+  ) {
+    return { node: (object.property as N).name as string, port: port.name as string };
+  }
+  return null;
+}
+
+/** The array `connect` returns, written as `=> [ … ]` or `{ return [ … ]; }`. */
+function connectArray(fn: N): N | null {
+  const body = fn.body as N;
+  if (body.type === 'ArrayExpression') return body;
+  if (body.type !== 'BlockStatement') return null;
+  const last = (body.body as N[]).at(-1);
+  const value = last?.type === 'ReturnStatement' ? (last.argument as N | null) : null;
+  return value?.type === 'ArrayExpression' ? value : null;
+}
+
+function readConnect(options: N): Connect | 'no-connect' | 'unsupported' {
+  if (!findProp(options, 'connect')) return 'no-connect';
+  const found = connectParam(options);
+  if (!found) return 'unsupported';
+  const array = connectArray(found.fn);
+  if (!array) return 'unsupported';
+  const param = found.param?.type === 'ObjectPattern' ? found.param : null;
+  if (found.param && !param) return 'unsupported';
+  const names = readNames(found.param);
+  const byLocal = new Map([...names.locals].map(([node, local]) => [local, node]));
+  const wires: WrittenWire[] = [];
+  for (const element of array.elements as (N | null)[]) {
+    if (element?.type !== 'CallExpression') continue;
+    const callee = element.callee as N;
+    if (callee.type !== 'MemberExpression' || callee.computed) continue;
+    if ((callee.property as N).name !== 'to') continue;
+    const args = element.arguments as N[];
+    wires.push({
+      element,
+      source: readEnd(callee.object as N, names, byLocal),
+      args,
+      targets: args.map((a) => readEnd(a, names, byLocal)),
+    });
+  }
+  return { param, names, array, wires };
+}
+
+const same = (a: WireEnd | null, b: WireEnd) => a?.node === b.node && a.port === b.port;
+
+/** Find the circuit and read its `connect`, or say why not. */
+function prepare(
+  source: string,
+  into: string | undefined,
+): { parsed: Parsed; connect: Connect } | keyof typeof COMMON | 'syntax' {
+  const parsed = parseSource(source);
+  if (!parsed) return 'syntax';
+  const found = findCircuit(parsed.program, into);
+  if ('fail' in found) return found.fail;
+  const connect = readConnect(found.options);
+  if (typeof connect === 'string') return connect;
+  return { parsed, connect };
+}
+
+/**
+ * Add a wire from `from` to `to` in a circuit's `connect`. It joins the
+ * source's existing `.to(…)` if there is one, and otherwise adds a line.
+ * Names it needs that `connect` doesn't destructure yet (a node added by
+ * hand, or `inputs`) are added to its parameter.
+ *
+ * Refused when `to` already has a wire (a port takes one driver), when this
+ * exact wire is already there, or when `connect` isn't a list of wires.
+ */
+export function insertWire(
+  source: string,
+  from: WireEnd,
+  to: WireEnd,
+  { into }: WireOptions = {},
+): WireResult<InsertWireFailure> {
+  const ready = prepare(source, into);
+  if (ready === 'syntax')
+    return fail('syntax', 'Fix the error in your code first, then add the wire.');
+  if (typeof ready === 'string') return fail(ready, COMMON[ready]);
+  const { parsed, connect } = ready;
+  const { names } = connect;
+
+  // Names to add to `connect`'s parameter, gathered so each list gets one edit.
+  const newLocals: string[] = [];
+  const newParams: string[] = [];
+  const write = (end: WireEnd, side: 'inputs' | 'outputs'): string | null => {
+    if (end.node === '') {
+      const local = names[side];
+      if (local) return `${local}.${end.port}`;
+      if (!connect.param) return null;
+      if (!newParams.includes(side)) newParams.push(side);
+      return `${side}.${end.port}`;
+    }
+    const local = names.locals.get(end.node);
+    if (local) return `${local}.${end.port}`;
+    if (names.nodesWhole) return `${names.nodesWhole}.${end.node}.${end.port}`;
+    if (!names.nodesPattern) return null;
+    if (!newLocals.includes(end.node)) newLocals.push(end.node);
+    return `${end.node}.${end.port}`;
+  };
+  const src = write(from, 'inputs');
+  const dst = write(to, 'outputs');
+  if (!src || !dst) return fail('unsupported', COMMON.unsupported);
+
+  for (const wire of connect.wires) {
+    if (!wire.targets.some((t) => same(t, to))) continue;
+    return same(wire.source, from)
+      ? fail('exists', 'That wire is already there.')
+      : fail('driven', `${dst} already has a wire into it. Delete that one first.`);
+  }
+
+  const joining = connect.wires.find((w) => same(w.source, from));
+  let placement: ReturnType<typeof appendTo>;
+  if (joining) {
+    // The `(…)` of `source.to(…)`, as a list to append to.
+    const callee = joining.element.callee as N;
+    const open = parenAfter(parsed.tokens, callee.end);
+    if (!open) return fail('unsupported', COMMON.unsupported);
+    const args = {
+      type: 'ArrayExpression',
+      start: open.start,
+      end: joining.element.end,
+      elements: joining.args,
+    } as unknown as N;
+    placement = appendTo(parsed, args, dst);
+  } else {
+    placement = appendTo(parsed, connect.array, `${src}.to(${dst})`);
+  }
+
+  const edits: TextEdit[] = [...placement.edits];
+  if (newLocals.length > 0 && names.nodesPattern) {
+    edits.push(...appendTo(parsed, names.nodesPattern, newLocals.join(', ')).edits);
+  }
+  if (newParams.length > 0 && connect.param) {
+    edits.push(...appendTo(parsed, connect.param, newParams.join(', ')).edits);
+  }
+  return { ok: true, ...finish(source, edits, placement) };
+}
+
+/**
+ * Take the wire from `from` to `to` out of a circuit's `connect`: the target
+ * from its `.to(…)`, or the whole line when it was the only one.
+ */
+export function removeWire(
+  source: string,
+  from: WireEnd,
+  to: WireEnd,
+  { into }: WireOptions = {},
+): WireResult<RemoveWireFailure> {
+  const ready = prepare(source, into);
+  if (ready === 'syntax') {
+    return fail('syntax', 'Fix the error in your code first, then delete the wire.');
+  }
+  if (typeof ready === 'string') return fail(ready, COMMON[ready]);
+  const { parsed, connect } = ready;
+  const { src, tokens } = parsed;
+
+  const wire = connect.wires.find(
+    (w) => same(w.source, from) && w.targets.some((t) => same(t, to)),
+  );
+  if (!wire) {
+    return fail('not-found', 'That wire isn’t written as a .to(…) here, so delete it by hand.');
+  }
+
+  let cut: TextEdit;
+  if (wire.args.length > 1) {
+    // Just this target: up to the next one, or back to the one before.
+    const i = wire.targets.findIndex((t) => same(t, to));
+    const arg = wire.args[i] as N;
+    const next = wire.args[i + 1];
+    const prev = wire.args[i - 1] as N;
+    cut = next
+      ? { start: arg.start, end: next.start, text: '' }
+      : { start: prev.end, end: arg.end, text: '' };
+  } else {
+    const elements = (connect.array.elements as (N | null)[]).filter((e): e is N => e !== null);
+    const i = elements.indexOf(wire.element);
+    const el = wire.element;
+    const comma = commaBetween(tokens, el.end, elements[i + 1]?.start ?? connect.array.end - 1);
+    const afterComma = comma?.end ?? el.end;
+    const lineFrom = lineStart(src, el.start);
+    const lineTo = src.indexOf('\n', afterComma);
+    const before = src.slice(lineFrom, el.start);
+    const after = src.slice(afterComma, lineTo === -1 ? src.length : lineTo);
+    if (!before.trim() && (!after.trim() || after.trim().startsWith('//'))) {
+      // On a line of its own: the whole line goes, with any comment on it.
+      cut = { start: lineFrom, end: lineTo === -1 ? src.length : lineTo + 1, text: '' };
+    } else {
+      const next = elements[i + 1];
+      const prev = elements[i - 1];
+      if (next) cut = { start: el.start, end: next.start, text: '' };
+      else if (prev) cut = { start: prev.end, end: afterComma, text: '' };
+      else cut = { start: el.start, end: afterComma, text: '' };
+    }
+  }
+  return { ok: true, ...finish(source, [cut], cut.start) };
+}
