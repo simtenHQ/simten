@@ -10,6 +10,8 @@
  * through, and `insertWire` says which wire drives it.
  */
 
+import type { CircuitIR } from '@simten/core/internal';
+
 /** One end of a wire: a node by its name in `nodes: {}`, and one of its ports. */
 export interface WireEnd {
   node: string;
@@ -33,4 +35,29 @@ export function wireOf(c: Drawn): { from: WireEnd; to: WireEnd } | null {
   const toPort = portOf(c.targetHandle, 'in');
   if (!c.source || !c.target || !fromPort || !toPort) return null;
   return { from: { node: c.source, port: fromPort }, to: { node: c.target, port: toPort } };
+}
+
+type PortType = CircuitIR['inputs'][number]['portType'];
+const widthOf = (t: PortType) => (t.kind === 'bus' ? t.width : 1);
+
+/**
+ * Each port's width in `circuit`, as compiled, for `insertWire`'s `widthOf`:
+ * a node's own ports (a `Splitter({ width: 4 })` knows it's 4 wide), or with
+ * `node: ''` the circuit's inputs as a source and outputs as a target.
+ * Undefined for a node or port the compile doesn't have.
+ */
+export function portWidths(circuit: CircuitIR) {
+  return (end: WireEnd, side: 'from' | 'to'): number | undefined => {
+    const node = end.node === '' ? null : circuit.nodes.find((n) => n.id === end.node);
+    const ports =
+      end.node === ''
+        ? side === 'from'
+          ? circuit.inputs
+          : circuit.outputs
+        : side === 'from'
+          ? node?.outputs
+          : node?.inputs;
+    const port = ports?.find((p) => p.name === end.port);
+    return port ? widthOf(port.portType) : undefined;
+  };
 }

@@ -14,13 +14,17 @@
 
 import type { GradeResult, Level } from './types';
 
+/**
+ * A compile error as the player reads it: the compiler prefixes validation
+ * errors with the circuit's name, and only what follows is any use.
+ */
+export function plainError(message: string): string {
+  return message.replace(/^Circuit '[^']*' validation failed:\s*-?\s*/, '');
+}
+
 export function explain(result: GradeResult | null, level: Level): string | null {
   if (!result) return null;
-  // The compiler prefixes validation errors with the circuit's name; the player
-  // only needs what follows.
-  if (result.status === 'error') {
-    return result.message.replace(/^Circuit '[^']*' validation failed:\s*-?\s*/, '');
-  }
+  if (result.status === 'error') return plainError(result.message);
   if (result.status !== 'fail') return null;
 
   const f = result.failure;

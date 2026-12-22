@@ -20,6 +20,7 @@ export {
 export { buildFromIR } from './circuit/build-from-ir.js';
 export { type CircuitInternals, internalsOf, isCircuit } from './circuit/internals.js';
 export { isSequentialCircuit } from './circuit/is-sequential.js';
+export { tooWide } from './circuit/too-wide.js';
 // The catalog alone. `@simten/core/examples` also builds Snake when it loads,
 // which a caller that only lists the examples (the MCP) doesn't need.
 export {
