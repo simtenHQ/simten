@@ -22,7 +22,10 @@ export function IntroCopy({
   return (
     <div className={className}>
       <p>Build a computer from logic gates, one layer of abstraction at a time.</p>
-      <p>You do this by writing TypeScript. The circuit draws itself as you type.</p>
+      <p>
+        You do this in TypeScript. Type it yourself, or wire it up on the canvas and the code writes
+        itself.
+      </p>
       <p>
         Take it as far as you like:{' '}
         <a

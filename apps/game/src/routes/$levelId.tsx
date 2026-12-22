@@ -508,8 +508,8 @@ function PlayLevel({ level }: { level: Level }) {
   // Autocomplete only what this level allows. `permittedFor` adds the circuits
   // that are always free, like `Switch`.
   // "+ Add node" offers the circuits the level hands over, then the gates it
-  // allows, so nothing it adds is refused.
-  const menu = useMemo(() => [...givenCircuits(level), ...level.allowed], [level]);
+  // allows, as two groups, so nothing it adds is refused.
+  const menu = useMemo(() => [givenCircuits(level), level.allowed], [level]);
   const intellisense = useMemo(
     () => ({
       globals: false,
@@ -676,7 +676,8 @@ function PlayLevel({ level }: { level: Level }) {
                         <div className="flex min-w-0 items-center gap-2">
                           <AddNodeButton
                             editor={editor}
-                            circuits={menu}
+                            sections={menu}
+                            definitions={preview.state.definitions}
                             onAdded={({ circuit }) =>
                               track('node_added', {
                                 level: level.id,
