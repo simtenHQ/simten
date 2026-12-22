@@ -17,6 +17,8 @@ import {
   type Connection,
   type Edge,
   type EdgeChange,
+  type FitViewOptions,
+  getViewportForBounds,
   type Node,
   type OnNodesChange,
   Panel,
@@ -24,6 +26,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useStore,
+  useStoreApi,
   useUpdateNodeInternals,
 } from '@xyflow/react';
 import type React from 'react';
@@ -64,18 +67,19 @@ import { type WireEnd, wireOf } from './wiring';
  * back runs below or above every node and React Flow's own fit leaves it out.
  */
 function useFrame() {
-  const { fitBounds, getNodes, getEdges, getNodesBounds } = useReactFlow();
+  const { setViewport, getNodes, getEdges, getNodesBounds } = useReactFlow();
+  const store = useStoreApi();
   return useCallback(() => {
     const bounds = getNodesBounds(getNodes());
     const corners = getEdges().flatMap((e) => (e.data as WireData | undefined)?.route ?? []);
     const xs = [bounds.x, bounds.x + bounds.width, ...corners.map((p) => p.x)];
     const ys = [bounds.y, bounds.y + bounds.height, ...corners.map((p) => p.y)];
     const [x, y] = [Math.min(...xs), Math.min(...ys)];
-    fitBounds(
-      { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y },
-      { padding: FIT_PADDING },
-    );
-  }, [fitBounds, getNodes, getEdges, getNodesBounds]);
+    const { width, height, minZoom, maxZoom } = store.getState();
+    const framed = { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+    // `fitBounds` takes its padding as a fraction only; the controls need it in pixels.
+    setViewport(getViewportForBounds(framed, width, height, minZoom, maxZoom, FIT_PADDING));
+  }, [setViewport, getNodes, getEdges, getNodesBounds, store]);
 }
 
 function CanvasControls({ onReset }: { onReset?: () => void }) {
@@ -223,8 +227,16 @@ export const CANVAS_WIDTH = { width: '100%', minWidth: 280 } as const;
 
 /** Below this zoom an 11px pin label is too small to read, so the canvas drops them. */
 const PIN_LABEL_MIN_ZOOM = 0.35;
-/** Room around the circuit when it's framed, as a fraction of its size. */
-const FIT_PADDING = 0.15;
+/**
+ * Room around the circuit when it's framed: clear of the controls in the top
+ * and bottom corners (a 15px inset, a 28px button and a gap), and a margin
+ * either side. A fraction alone put nodes under them on a short canvas.
+ */
+const FIT_PADDING: NonNullable<FitViewOptions['padding']> = {
+  top: '56px',
+  bottom: '56px',
+  x: '10%',
+};
 const NO_ACTIONS: CanvasActions = {};
 const NO_SIDE_NODES: readonly SideNode[] = [];
 /** How far `focus` fades the nodes outside it. */

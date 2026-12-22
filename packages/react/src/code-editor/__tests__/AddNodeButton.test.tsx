@@ -5,6 +5,7 @@
  * way Monaco does, by line and column, so a wrong range shows up as wrong text.
  */
 
+import type { CircuitDefinitions } from '@simten/core/internal';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -82,6 +83,10 @@ const STUB = `export default circuit('Or1', {
 });
 `;
 
+/** The circuits a menu row or group lists, by name, without their ports. */
+const namesIn = (el: ParentNode = document) =>
+  [...el.querySelectorAll('[role="menuitem"]')].map((b) => b.firstElementChild?.textContent);
+
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /add node/i }));
 
 afterEach(cleanup);
@@ -89,16 +94,16 @@ afterEach(cleanup);
 describe('AddNodeButton', () => {
   it('lists the circuits it is given, and nothing else', () => {
     const { ref } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not', 'And']} />);
+    render(<AddNodeButton editor={ref} sections={[['Nand', 'Not', 'And']]} />);
     openMenu();
-    const items = screen.getAllByRole('menuitem').map((b) => b.textContent);
+    const items = namesIn();
     expect(items).toEqual(['Nand', 'Not', 'And']);
   });
 
   it('adds the node through Monaco as one undo step, and reports it', () => {
     const { ref, editor, text, undoStops } = fakeEditor(STUB);
     const onAdded = vi.fn();
-    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not']} onAdded={onAdded} />);
+    render(<AddNodeButton editor={ref} sections={[['Nand', 'Not']]} onAdded={onAdded} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Not' }));
 
@@ -115,7 +120,7 @@ describe('AddNodeButton', () => {
 
   it('numbers a second add, against the code as it is now', () => {
     const { ref, text } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} circuits={['Nand']} />);
+    render(<AddNodeButton editor={ref} sections={[['Nand']]} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Nand' }));
     openMenu();
@@ -126,7 +131,7 @@ describe('AddNodeButton', () => {
 
   it('writes a circuit that takes options as a call', () => {
     const { ref, text } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} circuits={['DFlipFlop']} />);
+    render(<AddNodeButton editor={ref} sections={[['DFlipFlop']]} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'DFlipFlop' }));
     expect(text()).toContain('dFlipFlop1: DFlipFlop(),');
@@ -136,7 +141,7 @@ describe('AddNodeButton', () => {
     const broken = STUB.replace('result: Led,', 'result: Led,,');
     const { ref, editor, text } = fakeEditor(broken);
     const onAdded = vi.fn();
-    render(<AddNodeButton editor={ref} circuits={['Nand']} onAdded={onAdded} />);
+    render(<AddNodeButton editor={ref} sections={[['Nand']]} onAdded={onAdded} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Nand' }));
 
@@ -154,12 +159,12 @@ describe('AddNodeButton', () => {
 
   it('searches, and Enter adds the first match', () => {
     const { ref, text } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not', 'Xor', 'Xnor']} />);
+    render(<AddNodeButton editor={ref} sections={[['Nand', 'Not', 'Xor', 'Xnor']]} />);
     openMenu();
     const search = screen.getByRole('searchbox');
     expect(document.activeElement).toBe(search);
     fireEvent.change(search, { target: { value: 'xn' } });
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Xnor']);
+    expect(namesIn()).toEqual(['Xnor']);
     // `fireEvent` returns false when the handler called preventDefault, which
     // keeps the Enter from carrying on into the editor as a new line.
     expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
@@ -172,7 +177,7 @@ describe('AddNodeButton', () => {
 
   it('moves through the list with the arrow keys', () => {
     const { ref } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not', 'And']} />);
+    render(<AddNodeButton editor={ref} sections={[['Nand', 'Not', 'And']]} />);
     openMenu();
     const [nand, not, and] = screen.getAllByRole('menuitem');
     const menu = screen.getByRole('menu');
@@ -184,9 +189,45 @@ describe('AddNodeButton', () => {
     expect(document.activeElement).toBe(and);
   });
 
+  it('groups the circuits, with a line between groups that have any left', () => {
+    const { ref } = fakeEditor(STUB);
+    render(<AddNodeButton editor={ref} sections={[['HalfAdder'], ['Nand', 'Not']]} />);
+    openMenu();
+    const groups = screen.getAllByRole('group');
+    expect(groups.map((g) => namesIn(g))).toEqual([['HalfAdder'], ['Nand', 'Not']]);
+    expect(document.querySelectorAll('[role="menu"] hr')).toHaveLength(1);
+    // Searching empties the first group: no line above the one left.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'no' } });
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+    expect(document.querySelectorAll('[role="menu"] hr')).toHaveLength(0);
+  });
+
+  it('shows ports beside each name: standard parts from the library, the page’s own from its definitions', () => {
+    const { ref } = fakeEditor(STUB);
+    // A page's definitions hold only what its code uses: here, none of the gates.
+    const half = {
+      inputs: [{ name: 'a' }, { name: 'b' }],
+      outputs: [{ name: 'sum' }, { name: 'carry' }],
+    };
+    const page = { resolveCircuit: (name: string) => (name === 'HalfAdder' ? half : undefined) };
+    render(
+      <AddNodeButton
+        editor={ref}
+        sections={[['HalfAdder'], ['Nand', 'Not']]}
+        definitions={page as unknown as CircuitDefinitions}
+      />,
+    );
+    openMenu();
+    const portsOf = (name: string) =>
+      screen.getByRole('menuitem', { name }).lastElementChild?.textContent;
+    expect(portsOf('HalfAdder')).toBe('a b → sum carry');
+    expect(portsOf('Nand')).toBe('a b → out');
+    expect(portsOf('Not')).toBe('in → out');
+  });
+
   it('is disabled with no circuits to offer', () => {
     const { ref } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} circuits={[]} />);
+    render(<AddNodeButton editor={ref} sections={[[]]} />);
     expect(screen.getByRole('button', { name: /add node/i }).hasAttribute('disabled')).toBe(true);
   });
 });

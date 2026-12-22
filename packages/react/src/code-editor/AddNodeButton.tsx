@@ -4,6 +4,7 @@
  * wire. The edit goes through Monaco, so ⌘Z takes it back out.
  */
 
+import { type CircuitDefinitions, getStdLibrary } from '@simten/core/internal';
 import { Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { type KeyboardEvent, type RefObject, useMemo, useRef, useState } from 'react';
@@ -21,15 +22,42 @@ export interface NodeAdded {
 export interface AddNodeButtonProps {
   /** The editor to add to. */
   editor: RefObject<CodeEditorHandle | null>;
-  /** The circuits on offer, by name, in the order to list them. */
-  circuits: readonly string[];
+  /**
+   * The circuits on offer, by name, in groups listed in order with a line
+   * between them: say, the circuits a level hands over, then the gates.
+   */
+  sections: readonly (readonly string[])[];
+  /**
+   * The page's circuits, to show the ports of ones it defines, such as a
+   * level's `HalfAdder`, beside their names. Standard parts need nothing.
+   */
+  definitions?: CircuitDefinitions | null;
   /** The circuit to add nodes into. Defaults to the default export, or the only circuit. */
   into?: string;
   /** Called after a node is added. */
   onAdded?: (added: NodeAdded) => void;
 }
 
-export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButtonProps) {
+/**
+ * A circuit's ports as a menu shows them, `a b → out`, or '' when it isn't
+ * known. A page's definitions only hold the circuits its code already uses,
+ * so a standard part not placed yet is read from the library.
+ */
+function portsOf(definitions: CircuitDefinitions | null | undefined, circuit: string) {
+  const ir =
+    definitions?.resolveCircuit(circuit) ?? getStdLibrary().definitions.resolveCircuit(circuit);
+  if (!ir) return '';
+  const names = (ports: readonly { name: string }[]) => ports.map((p) => p.name).join(' ');
+  return `${names(ir.inputs)} → ${names(ir.outputs)}`;
+}
+
+export function AddNodeButton({
+  editor,
+  sections,
+  definitions,
+  into,
+  onAdded,
+}: AddNodeButtonProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const { problem, run } = useSourceEdits(editor);
@@ -37,8 +65,11 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? circuits.filter((c) => c.toLowerCase().includes(q)) : circuits;
-  }, [circuits, query]);
+    return sections
+      .map((s) => (q ? s.filter((c) => c.toLowerCase().includes(q)) : s))
+      .filter((s) => s.length > 0);
+  }, [sections, query]);
+  const first = shown[0]?.[0];
 
   const add = (circuit: string) => {
     setOpen(false);
@@ -76,7 +107,7 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
         <Popover.Trigger asChild>
           <button
             type="button"
-            disabled={circuits.length === 0}
+            disabled={sections.every((s) => s.length === 0)}
             // Styled like the canvas's zoom controls, which it sits above.
             className="flex shrink-0 select-none items-center gap-1 whitespace-nowrap rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] p-1.5 pr-2 text-xs font-medium text-[var(--embed-text-secondary)] transition-colors hover:opacity-80 disabled:opacity-50"
           >
@@ -89,14 +120,13 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
             align="start"
             sideOffset={4}
             onKeyDown={onKeyDown}
-            className="z-50 w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+            className="z-50 w-64 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
           >
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                const first = shown[0];
                 if (e.key !== 'Enter' || !first) return;
                 // Consumed here: adding moves focus to the editor, and an
                 // Enter left to run on would land there as a new line.
@@ -108,16 +138,34 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
               className="mb-1 w-full rounded-sm border border-border bg-background px-2 py-1 text-xs outline-none focus:border-ring"
             />
             <div ref={list} role="menu" aria-label="Add node" className="max-h-72 overflow-y-auto">
-              {shown.map((circuit) => (
-                <button
-                  key={circuit}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => add(circuit)}
-                  className="block w-full rounded-sm px-2 py-1 text-left font-mono text-xs outline-none hover:bg-accent focus:bg-accent"
-                >
-                  {circuit}
-                </button>
+              {shown.map((section, i) => (
+                <div key={section.join()} role="group">
+                  {i > 0 && <hr className="my-1 border-border" />}
+                  {section.map((circuit) => {
+                    const ports = portsOf(definitions, circuit);
+                    return (
+                      <button
+                        key={circuit}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => add(circuit)}
+                        className="flex w-full items-baseline justify-between gap-3 rounded-sm px-2 py-1 text-left font-mono text-xs outline-none hover:bg-accent focus:bg-accent"
+                      >
+                        <span>{circuit}</span>
+                        {ports && (
+                          // What to wire it by: shown, not read out with the name.
+                          <span
+                            aria-hidden="true"
+                            title={ports}
+                            className="truncate text-[11px] text-muted-foreground"
+                          >
+                            {ports}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               ))}
               {shown.length === 0 && (
                 <p className="px-2 py-1 text-xs text-muted-foreground">No match</p>

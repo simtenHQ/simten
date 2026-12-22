@@ -50,7 +50,7 @@ const STEPS: TourStep[] = [
     target: 'canvas',
     title: 'Circuit canvas',
     description:
-      'Every wire you write shows up here. Click a switch to try your circuit before you submit it.',
+      'Every wire you write shows up here, and you can wire here too: drag from an output pin to an input, and the line appears in your code. Click a switch to try your circuit before you submit it.',
     side: 'left',
     align: 'start',
   },

@@ -553,8 +553,8 @@ export default circuit('Nand1', {
     result: Led,
   },
   connect: ({ nodes: { a, b, n1, result } }) => [
-    // Uncomment the lines below and see the circuit draw itself
-    // then hit Submit when you're done
+    // Uncomment the lines below, or drag from b's out to n1's b on
+    // the right, and see the circuit draw itself. Then hit Submit.
     a.out.to(n1.a),
     // b.out.to(n1.b),
     // n1.out.to(result.in),
@@ -661,9 +661,8 @@ export default circuit('And2', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And'],
-    stub: `// From here on, you add the gates yourself. Do it the same way you
-// added Not last level: put each gate in nodes, then add its name
-// to the destructuring in connect.
+    stub: `// From here on, you add the gates yourself. Press + Add node on the
+// canvas, or type each gate into nodes and add its name to connect.
 
 export default circuit('Or1', {
   nodes: {
