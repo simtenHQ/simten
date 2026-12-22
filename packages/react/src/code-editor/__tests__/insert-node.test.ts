@@ -1,11 +1,11 @@
 import { parse } from 'acorn';
 import { describe, expect, it } from 'vitest';
+import { isCircuitFactory } from '../circuits';
 import { type InsertNodeResult, insertNode } from '../insert-node';
-import { isPartFactory } from '../parts';
 
 /** The source after a successful insert; fails the test otherwise. */
-function added(source: string, part = 'Nand', circuitName?: string): string {
-  const r = insertNode(source, part, { circuitName });
+function added(source: string, circuit = 'Nand', into?: string): string {
+  const r = insertNode(source, circuit, { into });
   if (!r.ok) throw new Error(`expected an insert, got ${r.reason}`);
   return r.source;
 }
@@ -66,14 +66,15 @@ export default circuit('X', {
     expect(ok(insertNode(src, 'Nand')).name).toBe('nand4');
   });
 
-  it('names a node after its part, first letter lowered', () => {
+  it('names a node after its circuit, first letter lowered', () => {
     expect(ok(insertNode(STUB, 'DFlipFlop')).name).toBe('dFlipFlop1');
     expect(ok(insertNode(STUB, 'Not')).name).toBe('not1');
   });
 
-  it('writes a part that takes options as a call', () => {
-    const r = ok(insertNode(STUB, 'DFlipFlop', { call: true }));
+  it('writes a circuit that takes options as a call', () => {
+    const r = ok(insertNode(STUB, 'DFlipFlop'));
     expect(r.name).toBe('dFlipFlop1');
+    expect(r.entry).toBe('dFlipFlop1: DFlipFlop()');
     expect(r.source).toContain('    dFlipFlop1: DFlipFlop(),\n  },');
     expect(r.source).toContain('{ a, b, result, dFlipFlop1 }');
   });
@@ -205,7 +206,7 @@ export default circuit('X', {
     expect(out).toContain('function ({ nodes: { a, nand1 } })');
   });
 
-  it('picks the default export over given parts in a region', () => {
+  it('picks the default export over given circuits in a region', () => {
     const src = `// #region Given parts
 const Or1 = circuit('Or1', {
   nodes: { a: Switch },
@@ -229,7 +230,7 @@ const B = circuit('B', { nodes: { b: Switch } });`;
     expect(added(src, 'Nand', 'B')).toContain(
       "circuit('B', { nodes: { b: Switch, nand1: Nand } })",
     );
-    expect(insertNode(src, 'Nand', { circuitName: 'C' })).toMatchObject({
+    expect(insertNode(src, 'Nand', { into: 'C' })).toMatchObject({
       ok: false,
       reason: 'no-circuit',
     });
@@ -285,7 +286,7 @@ const B = circuit('B', { nodes: { b: Switch } });`;
         rebuilt = rebuilt.slice(0, e.start) + e.text + rebuilt.slice(e.end);
       }
       expect(rebuilt).toBe(r.source);
-      expect(r.source.slice(r.offset)).toMatch(/^nand1: Nand/);
+      expect(r.source.slice(r.offset, r.offset + r.entry.length)).toBe(r.entry);
       for (let i = 1; i < r.edits.length; i++) {
         expect(r.edits[i - 1]?.end ?? 0).toBeLessThanOrEqual(r.edits[i]?.start ?? 0);
       }
@@ -294,16 +295,16 @@ const B = circuit('B', { nodes: { b: Switch } });`;
 
   it('always leaves code that still parses', () => {
     let src = STUB;
-    for (const part of ['Nand', 'Not', 'And', 'Nand', 'Or']) src = added(src, part);
+    for (const circuit of ['Nand', 'Not', 'And', 'Nand', 'Or']) src = added(src, circuit);
     expect(() => parse(src, { ecmaVersion: 'latest', sourceType: 'module' })).not.toThrow();
   });
 });
 
-describe('isPartFactory', () => {
-  it('is true for a part written as a call, false for a plain part or an unknown name', () => {
-    expect(isPartFactory('DFlipFlop')).toBe(true);
-    expect(isPartFactory('Nand')).toBe(false);
-    expect(isPartFactory('Led')).toBe(false);
-    expect(isPartFactory('NoSuchPart')).toBe(false);
+describe('isCircuitFactory', () => {
+  it('is true for a circuit written as a call, false for a plain one or an unknown name', () => {
+    expect(isCircuitFactory('DFlipFlop')).toBe(true);
+    expect(isCircuitFactory('Nand')).toBe(false);
+    expect(isCircuitFactory('Led')).toBe(false);
+    expect(isCircuitFactory('NoSuchCircuit')).toBe(false);
   });
 });

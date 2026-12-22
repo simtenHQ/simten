@@ -575,11 +575,11 @@ function PlayLevel({ level }: { level: Level }) {
                   <div className="flex h-9 shrink-0 items-center border-b border-border px-2">
                     <AddNodeButton
                       editor={editor}
-                      parts={level.allowed}
-                      onAdded={({ part }) =>
+                      circuits={level.allowed}
+                      onAdded={({ circuit }) =>
                         track('node_added', {
                           level: level.id,
-                          part,
+                          circuit,
                           seconds: secondsSince(visit.current.opened),
                         })
                       }

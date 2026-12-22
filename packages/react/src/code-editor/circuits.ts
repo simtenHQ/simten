@@ -1,5 +1,5 @@
 /**
- * What the "+ Add node" menu needs to know about a part, read from Simten's
+ * What adding a node needs to know about a circuit, read from Simten's
  * standard library.
  */
 
@@ -9,11 +9,11 @@ import * as std from '@simten/core/std';
 const library: Record<string, unknown> = std;
 
 /**
- * Whether a part takes options, so a node of it is written as a call:
+ * Whether a circuit takes options, so a node of it is written as a call:
  * `ff: DFlipFlop()` rather than `ff: DFlipFlop`. False for a name the standard
  * library doesn't have.
  */
-export function isPartFactory(part: string): boolean {
-  const value = library[part];
+export function isCircuitFactory(circuit: string): boolean {
+  const value = library[circuit];
   return typeof value === 'function' && !isCircuit(value);
 }

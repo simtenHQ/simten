@@ -11,6 +11,7 @@
  */
 
 import { type Node as AcornNode, type Comment, parse, type Token, tokTypes } from 'acorn';
+import { isCircuitFactory } from './circuits';
 
 /** One text change, as offsets into the source it was computed from. */
 export interface NodeEdit {
@@ -26,6 +27,8 @@ export type InsertNodeResult =
       ok: true;
       /** The new node's name, such as `nand1`. */
       name: string;
+      /** The entry added to `nodes`, such as `nand1: Nand` or `dFlipFlop1: DFlipFlop()`. */
+      entry: string;
       /** Non-overlapping edits in source order, as offsets into the original source. */
       edits: NodeEdit[];
       /** The source with the edits applied. */
@@ -36,10 +39,8 @@ export type InsertNodeResult =
   | { ok: false; reason: InsertNodeFailure; message: string };
 
 export interface InsertNodeOptions {
-  /** The circuit to add to, by the name in `circuit('Name', …)`. */
-  circuitName?: string;
-  /** Write the part as a call, `DFlipFlop()`, for a part that takes options. */
-  call?: boolean;
+  /** The circuit to add the node into, by the name in `circuit('Name', …)`. */
+  into?: string;
 }
 
 const MESSAGES: Record<InsertNodeFailure, string> = {
@@ -120,8 +121,8 @@ function connectNodesPattern(options: N): N | null {
   return value?.type === 'ObjectPattern' ? value : null;
 }
 
-function freeName(part: string, taken: Set<string>): string {
-  const stem = part.charAt(0).toLowerCase() + part.slice(1);
+function freeName(circuit: string, taken: Set<string>): string {
+  const stem = circuit.charAt(0).toLowerCase() + circuit.slice(1);
   for (let i = 1; ; i++) if (!taken.has(`${stem}${i}`)) return `${stem}${i}`;
 }
 
@@ -219,18 +220,19 @@ function apply(src: string, edits: NodeEdit[]): string {
 }
 
 /**
- * Add a node of type `part` (such as `'Nand'`) to a circuit in `source`, and
+ * Add a node of `circuit` (such as `'Nand'`) to a circuit in `source`, and
  * destructure it in `connect` so it's ready to wire. The node is named after
- * its part: `nand1`, then `nand2`, and so on.
+ * its circuit: `nand1`, then `nand2`, and so on. A standard-library circuit that
+ * takes options is written as a call, `dFlipFlop1: DFlipFlop()`.
  *
- * Without `circuitName` it picks the `export default circuit(…)`, or the only
+ * Without `into` it picks the `export default circuit(…)`, or the only
  * circuit there is. Plain JavaScript only: TypeScript annotations read as a
  * syntax error.
  */
 export function insertNode(
   source: string,
-  part: string,
-  { circuitName, call = false }: InsertNodeOptions = {},
+  circuit: string,
+  { into }: InsertNodeOptions = {},
 ): InsertNodeResult {
   const lexed: Lexed = { src: source, tokens: [], comments: [] };
   let program: N;
@@ -248,8 +250,8 @@ export function insertNode(
 
   const calls = circuitCalls(program);
   let target: CircuitCall | undefined;
-  if (circuitName !== undefined) {
-    target = calls.find((c) => circuitNameOf(c.call) === circuitName);
+  if (into !== undefined) {
+    target = calls.find((c) => circuitNameOf(c.call) === into);
   } else {
     target = calls.find((c) => c.exportedDefault) ?? (calls.length === 1 ? calls[0] : undefined);
     if (!target && calls.length > 1) return fail('ambiguous');
@@ -261,16 +263,18 @@ export function insertNode(
   if (nodes?.type !== 'ObjectExpression') return fail('no-nodes');
 
   // Every name in the file is off limits, not just the node keys, so the new
-  // node can't shadow a helper or a given part.
+  // node can't shadow a helper or a given circuit.
   const taken = new Set<string>();
   walk(program, (n) => {
     if (n.type === 'Identifier') taken.add(n.name as string);
     const k = keyName(n);
     if (k) taken.add(k);
   });
-  const name = freeName(part, taken);
+  const name = freeName(circuit, taken);
 
-  const node = appendTo(lexed, nodes, `${name}: ${part}${call ? '()' : ''}`);
+  // A circuit that takes options is written as a call, `DFlipFlop()`.
+  const entry = `${name}: ${circuit}${isCircuitFactory(circuit) ? '()' : ''}`;
+  const node = appendTo(lexed, nodes, entry);
   const pattern = connectNodesPattern(options);
   const edits = [...node.edits, ...(pattern ? appendTo(lexed, pattern, name).edits : [])];
   edits.sort((a, b) => a.start - b.start);
@@ -282,5 +286,5 @@ export function insertNode(
     offset += e.text.length - (e.end - e.start);
   }
 
-  return { ok: true, name, edits, source: apply(source, edits), offset };
+  return { ok: true, name, entry, edits, source: apply(source, edits), offset };
 }

@@ -4,7 +4,7 @@
  * `useSimulation({ source })` and `diagnostics` from `state.compileError`.
  *
  *   - `CodeEditor`: an editor, pre-wired. Reach for this first.
- *   - `AddNodeButton`: "+ Add node", a menu of parts that adds a node to the
+ *   - `AddNodeButton`: "+ Add node", a menu of circuits that adds a node to the
  *     circuit in a `CodeEditor`, via `insertNode`.
  *   - `registerSimtenThemes`, `SIMTEN_DARK` and `SIMTEN_LIGHT`: Simten's Monaco themes.
  *   - `setupSimtenIntellisense` + `useTypeAcquisition`: the same setup without
@@ -36,7 +36,6 @@ export {
   insertNode,
   type NodeEdit,
 } from './insert-node';
-export { isPartFactory } from './parts';
 export { type IntellisenseOptions, setupSimtenIntellisense } from './setup';
 export {
   type RegisterThemesOptions,

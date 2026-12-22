@@ -87,19 +87,18 @@ const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /add n
 afterEach(cleanup);
 
 describe('AddNodeButton', () => {
-  it('lists the parts it is given, and nothing else', () => {
+  it('lists the circuits it is given, and nothing else', () => {
     const { ref } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} parts={['Nand', 'Not', 'And']} />);
+    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not', 'And']} />);
     openMenu();
     const items = screen.getAllByRole('menuitem').map((b) => b.textContent);
     expect(items).toEqual(['Nand', 'Not', 'And']);
-    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
   it('adds the node through Monaco as one undo step, and reports it', () => {
     const { ref, editor, text, undoStops } = fakeEditor(STUB);
     const onAdded = vi.fn();
-    render(<AddNodeButton editor={ref} parts={['Nand', 'Not']} onAdded={onAdded} />);
+    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not']} onAdded={onAdded} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Not' }));
 
@@ -107,7 +106,7 @@ describe('AddNodeButton', () => {
     expect(text()).toContain('{ nodes: { a, b, result, not1 } }');
     expect(editor.executeEdits).toHaveBeenCalledTimes(1);
     expect(undoStops).toHaveLength(2);
-    expect(onAdded).toHaveBeenCalledWith({ part: 'Not', name: 'not1' });
+    expect(onAdded).toHaveBeenCalledWith({ circuit: 'Not', name: 'not1' });
     // The cursor lands at the end of the new entry, line 6.
     expect(editor.setPosition).toHaveBeenCalledWith({ lineNumber: 6, column: 14 });
     expect(editor.createDecorationsCollection).toHaveBeenCalledTimes(1);
@@ -116,7 +115,7 @@ describe('AddNodeButton', () => {
 
   it('numbers a second add, against the code as it is now', () => {
     const { ref, text } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} parts={['Nand']} />);
+    render(<AddNodeButton editor={ref} circuits={['Nand']} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Nand' }));
     openMenu();
@@ -125,9 +124,9 @@ describe('AddNodeButton', () => {
     expect(text()).toContain('{ a, b, result, nand1, nand2 }');
   });
 
-  it('writes a part that takes options as a call', () => {
+  it('writes a circuit that takes options as a call', () => {
     const { ref, text } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} parts={['DFlipFlop']} />);
+    render(<AddNodeButton editor={ref} circuits={['DFlipFlop']} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'DFlipFlop' }));
     expect(text()).toContain('dFlipFlop1: DFlipFlop(),');
@@ -137,7 +136,7 @@ describe('AddNodeButton', () => {
     const broken = STUB.replace('result: Led,', 'result: Led,,');
     const { ref, editor, text } = fakeEditor(broken);
     const onAdded = vi.fn();
-    render(<AddNodeButton editor={ref} parts={['Nand']} onAdded={onAdded} />);
+    render(<AddNodeButton editor={ref} circuits={['Nand']} onAdded={onAdded} />);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Nand' }));
 
@@ -153,25 +152,27 @@ describe('AddNodeButton', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('searches a long list, and Enter adds the first match', () => {
-    const parts = ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor', 'DFlipFlop', 'Mux2'];
+  it('searches, and Enter adds the first match', () => {
     const { ref, text } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} parts={parts} />);
+    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not', 'Xor', 'Xnor']} />);
     openMenu();
     const search = screen.getByRole('searchbox');
+    expect(document.activeElement).toBe(search);
     fireEvent.change(search, { target: { value: 'xn' } });
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Xnor']);
-    fireEvent.keyDown(search, { key: 'Enter' });
+    // `fireEvent` returns false when the handler called preventDefault, which
+    // keeps the Enter from carrying on into the editor as a new line.
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
     expect(text()).toContain('xnor1: Xnor,');
 
     openMenu();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
-    expect(screen.getByText('No part matches')).toBeTruthy();
+    expect(screen.getByText('No match')).toBeTruthy();
   });
 
-  it('moves between parts with the arrow keys', () => {
+  it('moves through the list with the arrow keys', () => {
     const { ref } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} parts={['Nand', 'Not', 'And']} />);
+    render(<AddNodeButton editor={ref} circuits={['Nand', 'Not', 'And']} />);
     openMenu();
     const [nand, not, and] = screen.getAllByRole('menuitem');
     const menu = screen.getByRole('menu');
@@ -183,9 +184,9 @@ describe('AddNodeButton', () => {
     expect(document.activeElement).toBe(and);
   });
 
-  it('is disabled with no parts to offer', () => {
+  it('is disabled with no circuits to offer', () => {
     const { ref } = fakeEditor(STUB);
-    render(<AddNodeButton editor={ref} parts={[]} />);
+    render(<AddNodeButton editor={ref} circuits={[]} />);
     expect(screen.getByRole('button', { name: /add node/i }).hasAttribute('disabled')).toBe(true);
   });
 });
