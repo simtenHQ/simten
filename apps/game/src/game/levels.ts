@@ -787,7 +787,7 @@ export default circuit('Xor1', {
     par: 2,
     outro: {
       headline: 'Every gate, from one gate',
-      body: 'Six gates built from the NAND you started with. Next you turn one into a part other circuits can use.',
+      body: 'Six gates built from the NAND you started with. Next you turn one into a circuit you can use inside others.',
     },
   },
 
@@ -1131,7 +1131,7 @@ export default circuit('Mux4', {
     ],
     par: 9,
     outro: {
-      headline: 'Built from parts',
+      headline: 'Built from circuits',
       body: 'Three multiplexers in a tree. The decoder plus some ANDs and an OR works too, but the tree is cheaper.',
     },
   },

@@ -81,7 +81,7 @@ export const STRUCTURAL = new Set([
 ]);
 
 /**
- * The name a primitive is permitted under. Parts whose ports change with an
+ * The name a primitive is permitted under. Circuits whose ports change with an
  * argument register one primitive per shape (`Splitter_4w`); the player writes
  * `Splitter({ width: 4 })`, so that is the name the level permits.
  */
