@@ -39,7 +39,7 @@ export const PARTS: NodeTypes = {
   paletteDisplayNode: PaletteDisplayNode,
 };
 
-/** The parts as the canvas draws them: each fades when a trace leaves it out (`trace.tsx`). */
+/** The nodes as the canvas draws them: each fades when a trace leaves it out (`trace.tsx`). */
 export const NODE_TYPES: NodeTypes = withTrace(PARTS);
 
 /** Wires, coloured by their value. */

@@ -1,9 +1,9 @@
 /**
- * Tracing on the canvas: hovering a wire lights its net, and clicking a part
+ * Tracing on the canvas: hovering a wire lights its net, and clicking a node
  * lights everything that feeds it. Everything else dims.
  *
  * Like the values (`values.ts`), this lives in a small store beside the
- * drawing, not in it. Each wire and part reads only whether it is lit, so a
+ * drawing, not in it. Each wire and node reads only whether it is lit, so a
  * hover re-renders the wires whose answer changed, and a value update never
  * touches the trace.
  */
@@ -23,12 +23,12 @@ import { CanvasContext } from './values';
 /** How far a trace fades what it leaves out. */
 const TRACE_DIM = 0.15;
 
-/** Fading for a part or wire a trace leaves out. */
+/** Fading for a node or wire a trace leaves out. */
 export function traceFade(lit: boolean) {
   return { opacity: lit ? 1 : TRACE_DIM, transition: 'opacity 0.2s' };
 }
 
-/** The parts and wires a trace lights, by id. */
+/** The nodes and wires a trace lights, by id. */
 export interface Cone {
   nodes: ReadonlySet<string>;
   edges: ReadonlySet<string>;
@@ -42,8 +42,8 @@ export function netOf(wire: Pick<Wire, 'source' | 'sourceHandle'>): string {
 }
 
 /**
- * The part `nodeId` and everything that feeds it: every wire into it, the parts
- * they come from, and so on back to the inputs. Each part is walked once, so
+ * The node `nodeId` and everything that feeds it: every wire into it, the nodes
+ * they come from, and so on back to the inputs. Each node is walked once, so
  * the feedback loops of sequential circuits end.
  */
 export function upstreamCone(wires: readonly Wire[], nodeId: string): Cone {
@@ -77,11 +77,11 @@ export function formatValue(value: number | undefined, width: number | undefined
 interface TraceState {
   /** The wire under the pointer and its net. */
   hovered: { id: string; net: string } | null;
-  /** The part clicked, and what feeds it. */
+  /** The node clicked, and what feeds it. */
   traced: Cone | null;
 }
 
-/** A canvas's trace, for its wires and parts to subscribe to. */
+/** A canvas's trace, for its wires and nodes to subscribe to. */
 export interface TraceStore {
   get(): TraceState;
   subscribe(listener: () => void): () => void;
@@ -121,7 +121,7 @@ function useTraceState<T>(select: (state: TraceState) => T): T {
 
 /**
  * How a wire draws. A hovered net wins over a trace, so hovering still reads
- * a wire's net while a part is traced. `pointed` is the wire under the
+ * a wire's net while a node is traced. `pointed` is the wire under the
  * pointer, which shows the value.
  */
 export function useWireTrace(wire: Wire): 'pointed' | 'lit' | 'dim' {
@@ -132,25 +132,25 @@ export function useWireTrace(wire: Wire): 'pointed' | 'lit' | 'dim' {
   });
 }
 
-/** Whether a part is lit: always, unless a trace leaves it out. */
-export function usePartLit(id: string): boolean {
+/** Whether a node is lit: always, unless a trace leaves it out. */
+export function useNodeLit(id: string): boolean {
   return useTraceState(({ traced }) => traced === null || traced.nodes.has(id));
 }
 
 /**
  * Every node type, faded when a trace leaves it out. In a wrapper, so the
- * parts themselves don't need to know about tracing. Each part is looked up
- * in `types` as it renders, so a part swapped there is the one drawn.
+ * nodes themselves don't need to know about tracing. Each node is looked up
+ * in `types` as it renders, so a node swapped there is the one drawn.
  */
 export function withTrace(types: NodeTypes): NodeTypes {
   return Object.fromEntries(
     Object.keys(types).map((name) => [
       name,
       function Traced(props: ComponentProps<NodeTypes[string]>) {
-        const Part = types[name];
+        const Drawn = types[name];
         return (
-          <div style={traceFade(usePartLit(props.id))}>
-            <Part {...props} />
+          <div style={traceFade(useNodeLit(props.id))}>
+            <Drawn {...props} />
           </div>
         );
       },
@@ -160,20 +160,21 @@ export function withTrace(types: NodeTypes): NodeTypes {
 
 /**
  * The React Flow handlers that drive the canvas's trace store. A trace is
- * kept by the part clicked, and walked again when the wires change. Escape
+ * kept by the node clicked, and walked again when the wires change. Escape
  * clears it.
  */
-export function useTrace(edges: readonly Wire[], onPartClick?: (node: Node) => void) {
+export function useTrace(edges: readonly Wire[], onNodeClick?: (node: Node) => void) {
   const store = useStore();
-  const [part, setPart] = useState<string | null>(null);
+  const [clicked, setClicked] = useState<string | null>(null);
   // A redrawn circuit can drop the hovered wire without a mouse-leave, so a
   // redraw clears the hover too.
   useEffect(
-    () => store.set({ hovered: null, traced: part === null ? null : upstreamCone(edges, part) }),
-    [store, edges, part],
+    () =>
+      store.set({ hovered: null, traced: clicked === null ? null : upstreamCone(edges, clicked) }),
+    [store, edges, clicked],
   );
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setPart(null);
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setClicked(null);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -183,11 +184,11 @@ export function useTrace(edges: readonly Wire[], onPartClick?: (node: Node) => v
         store.set({ hovered: { id: edge.id, net: netOf(edge) } }),
       onEdgeMouseLeave: () => store.set({ hovered: null }),
       onNodeClick: (_: React.MouseEvent, node: Node) => {
-        setPart(node.id);
-        onPartClick?.(node);
+        setClicked(node.id);
+        onNodeClick?.(node);
       },
-      onPaneClick: () => setPart(null),
+      onPaneClick: () => setClicked(null),
     }),
-    [store, onPartClick],
+    [store, onNodeClick],
   );
 }

@@ -6,7 +6,7 @@ import { opening } from './OpenButton';
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
-/** Parts with a short face of their own. */
+/** Circuits with a short face of their own. */
 const SYMBOLS: Record<string, string> = { DFlipFlop: 'D', Register: 'REG', RAM: 'RAM' };
 
 /**
@@ -96,7 +96,7 @@ export function LogicGateNode({ data, selected }: LogicGateNodeProps) {
       opens={opens}
     >
       {opens ? (
-        // A part that opens is titled by what it is, with its name in the circuit under it.
+        // A node that opens is titled by what it is, with its name in the circuit under it.
         <div className="flex flex-col items-center">
           <div className="text-xs font-semibold text-[var(--embed-text-primary)]">{symbol}</div>
           {name && <div className="text-[10px] text-[var(--embed-text-secondary)]">{name}</div>}

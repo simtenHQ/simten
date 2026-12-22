@@ -5,9 +5,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { elkLayout, type LaidWire, type MeasuredPart, type XY } from '../elk-layout';
+import { elkLayout, type LaidWire, type MeasuredNode, type XY } from '../elk-layout';
 
-const io = (id: string, side: 'in' | 'out', rail: 'first' | 'last'): MeasuredPart => ({
+const io = (id: string, side: 'in' | 'out', rail: 'first' | 'last'): MeasuredNode => ({
   id,
   width: 100,
   height: 80,
@@ -21,7 +21,7 @@ const io = (id: string, side: 'in' | 'out', rail: 'first' | 'last'): MeasuredPar
   ],
 });
 
-const gate = (id: string): MeasuredPart => ({
+const gate = (id: string): MeasuredNode => ({
   id,
   width: 72,
   height: 64,
@@ -41,7 +41,7 @@ const wire = (id: string, source: string, target: string, pin: string): LaidWire
 });
 
 // Listed with the outputs first: the rails put them last all the same.
-const parts = [
+const nodes = [
   io('sum', 'in', 'last'),
   io('carry', 'in', 'last'),
   io('a', 'out', 'first'),
@@ -59,7 +59,7 @@ const wires = [
 ];
 
 describe('ELK layout', async () => {
-  const { positions, routes } = await elkLayout(parts, wires);
+  const { positions, routes } = await elkLayout(nodes, wires);
   const at = (id: string) => positions[id] ?? { x: Number.NaN, y: Number.NaN };
 
   it('puts inputs in the first column and outputs in the last, in order', () => {
@@ -76,9 +76,9 @@ describe('ELK layout', async () => {
   it('routes every wire from its source pin to its target pin', () => {
     for (const w of wires) {
       const route = routes[w.id] ?? [];
-      const pin = (part: string, handle: string) => {
-        const p = parts.find((x) => x.id === part)?.pins.find((x) => x.handle === handle);
-        return { x: at(part).x + (p?.at.x ?? 0), y: at(part).y + (p?.at.y ?? 0) };
+      const pin = (node: string, handle: string) => {
+        const p = nodes.find((x) => x.id === node)?.pins.find((x) => x.handle === handle);
+        return { x: at(node).x + (p?.at.x ?? 0), y: at(node).y + (p?.at.y ?? 0) };
       };
       expect(route[0]).toEqual(pin(w.source, w.sourceHandle));
       expect(route.at(-1)).toEqual(pin(w.target, w.targetHandle));

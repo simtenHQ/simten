@@ -1,7 +1,7 @@
 /**
  * Wire thickness: buses draw heavier than single bits, so you can tell them
  * apart without a width label on every wire. The width comes from the
- * connection's own `portType`, which is already resolved for parametric parts
+ * connection's own `portType`, which is already resolved for parametric circuits
  * like `BitSlice({ low: 5, high: 7 })`.
  */
 

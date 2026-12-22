@@ -1,5 +1,5 @@
 /**
- * Tracing: which wires share a net, what feeds a part, and how a hovered
+ * Tracing: which wires share a net, what feeds a node, and how a hovered
  * wire's value reads.
  */
 
@@ -23,7 +23,7 @@ describe('netOf', () => {
 });
 
 describe('upstreamCone', () => {
-  it('walks back from a part to the inputs, leaving out what it feeds and its siblings', () => {
+  it('walks back from a node to the inputs, leaving out what it feeds and its siblings', () => {
     // a, b -> and1 -> or1 -> led;  c -> or1;  a -> other
     const wires = [
       wire('w1', 'a', 'and1'),
@@ -46,7 +46,7 @@ describe('upstreamCone', () => {
     expect([...cone.edges].sort()).toEqual(['w1', 'w2', 'w3']);
   });
 
-  it('is the part alone when nothing feeds it', () => {
+  it('is the node alone when nothing feeds it', () => {
     const cone = upstreamCone([wire('w1', 'a', 'led')], 'a');
     expect([...cone.nodes]).toEqual(['a']);
     expect(cone.edges.size).toBe(0);

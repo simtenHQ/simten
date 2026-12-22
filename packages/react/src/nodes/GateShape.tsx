@@ -18,7 +18,7 @@ import { OpenButton } from './OpenButton';
 
 interface GateShapeProps {
   componentRef: string;
-  /** The part's name in the circuit, shown above the shape when it says more than the gate. */
+  /** The node's name in the circuit, shown above the shape when it says more than the gate. */
   label?: string;
   /** The gate's width or input count, from its options, shown after its name. */
   size?: number;
@@ -26,7 +26,7 @@ interface GateShapeProps {
   outputPorts: PortConfig[];
   selected?: boolean;
   showPortLabels?: boolean;
-  /** The part, when it opens (`opening`): it gets a button that opens it. */
+  /** The node, when it opens (`opening`): it gets a button that opens it. */
   opens?: NodeData;
 }
 

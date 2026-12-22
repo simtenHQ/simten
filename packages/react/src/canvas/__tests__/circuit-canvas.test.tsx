@@ -193,7 +193,7 @@ describe('CircuitCanvas when a circuit fails to open', () => {
       </SandboxProvider>,
     );
     await waitFor(() =>
-      expect(seen.sim?.state.compileError?.message).toMatch(/Can't compile a part:\n'.*' \(Boom\)/),
+      expect(seen.sim?.state.compileError?.message).toMatch(/Can't compile a node:\n'.*' \(Boom\)/),
     );
     expect(seen.sim?.state.error).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -273,8 +273,8 @@ describe('CircuitCanvas with placements', () => {
 });
 
 describe('CircuitCanvas tracing', () => {
-  /** A drawn part, and whether a trace has faded it. */
-  const part = (id: string) =>
+  /** A drawn node, and whether a trace has faded it. */
+  const drawn = (id: string) =>
     waitFor(() => {
       const node = document.querySelector(`.react-flow__node[data-id="${id}"]`);
       const wrapper = node?.firstElementChild;
@@ -282,19 +282,19 @@ describe('CircuitCanvas tracing', () => {
       return { node, faded: () => wrapper.style.opacity !== '1' };
     });
 
-  it('lights what feeds a clicked part, reports it, and clears on the pane', async () => {
-    const onPartClick = vi.fn();
+  it('lights what feeds a clicked node, reports it, and clears on the pane', async () => {
+    const onNodeClick = vi.fn();
     function Demo() {
       return (
-        <CircuitCanvas simulation={useSimulation(Chain)} onPartClick={onPartClick} height={300} />
+        <CircuitCanvas simulation={useSimulation(Chain)} onNodeClick={onNodeClick} height={300} />
       );
     }
     inSandbox(<Demo />);
     fireEvent.doubleClick(await nodeShowing('Chain'));
-    const [g1, g2] = [await part('g1'), await part('g2')];
+    const [g1, g2] = [await drawn('g1'), await drawn('g2')];
 
     fireEvent.click(g1.node);
-    expect(onPartClick).toHaveBeenCalledWith('g1');
+    expect(onNodeClick).toHaveBeenCalledWith('g1');
     await waitFor(() => expect(g2.faded()).toBe(true));
     expect(g1.faded()).toBe(false);
 
@@ -304,45 +304,45 @@ describe('CircuitCanvas tracing', () => {
     await waitFor(() => expect(g2.faded()).toBe(false));
   });
 
-  it('reports each part opened, how deep, and whether it is from the library', async () => {
-    const onPartOpen = vi.fn();
+  it('reports each node opened, how deep, and whether it is from the library', async () => {
+    const onNodeOpen = vi.fn();
     function Demo() {
       return (
-        <CircuitCanvas simulation={useSimulation(Choose)} onPartOpen={onPartOpen} height={300} />
+        <CircuitCanvas simulation={useSimulation(Choose)} onNodeOpen={onNodeOpen} height={300} />
       );
     }
     inSandbox(<Demo />);
     fireEvent.doubleClick(await nodeShowing('Choose'));
-    expect(onPartOpen).toHaveBeenLastCalledWith({
-      component: 'Choose',
+    expect(onNodeOpen).toHaveBeenLastCalledWith({
+      circuit: 'Choose',
       depth: 1,
       library: false,
       reference: false,
     });
 
     // A Mux, from the standard library, opens to the gates it's made of.
-    fireEvent.doubleClick((await part('m')).node);
+    fireEvent.doubleClick((await drawn('m')).node);
     await waitFor(() =>
-      expect(onPartOpen).toHaveBeenLastCalledWith(
-        expect.objectContaining({ component: 'Mux', depth: 2, library: true, reference: true }),
+      expect(onNodeOpen).toHaveBeenLastCalledWith(
+        expect.objectContaining({ circuit: 'Mux', depth: 2, library: true, reference: true }),
       ),
     );
   });
 });
 
-describe('CircuitCanvas with the open part in a URL', () => {
-  it('opens down to a given path, and reports the path as parts open', async () => {
+describe('CircuitCanvas with the open node in a URL', () => {
+  it('opens down to a given path, and reports the path as nodes open', async () => {
     const changes: string[] = [];
     function Demo({ start }: { start: string }) {
-      const [part, setPart] = useState(start);
+      const [node, setNode] = useState(start);
       return (
         <CircuitCanvas
           simulation={useSimulation(Choose)}
           height={300}
-          openPart={part}
-          onOpenPartChange={(next) => {
+          openNode={node}
+          onOpenNodeChange={(next) => {
             changes.push(next);
-            setPart(next);
+            setNode(next);
           }}
         />
       );
@@ -362,15 +362,15 @@ describe('CircuitCanvas with the open part in a URL', () => {
   it('opens as far as a path matches, and reports where it got to', async () => {
     const changes: string[] = [];
     function Demo() {
-      const [part, setPart] = useState('nope.m');
+      const [node, setNode] = useState('nope.m');
       return (
         <CircuitCanvas
           simulation={useSimulation(Choose)}
           height={300}
-          openPart={part}
-          onOpenPartChange={(next) => {
+          openNode={node}
+          onOpenNodeChange={(next) => {
             changes.push(next);
-            setPart(next);
+            setNode(next);
           }}
         />
       );
@@ -380,8 +380,8 @@ describe('CircuitCanvas with the open part in a URL', () => {
   });
 });
 
-describe('CircuitCanvas getting a part ready', () => {
-  it('lays out the insides of a part the pointer rests on, unseen, and opens with them', async () => {
+describe('CircuitCanvas getting a node ready', () => {
+  it('lays out the insides of a node the pointer rests on, unseen, and opens with them', async () => {
     function Demo() {
       return <CircuitCanvas simulation={useSimulation(Choose)} height={300} />;
     }

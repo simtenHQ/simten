@@ -2,7 +2,7 @@ import { bus, circuit } from '@simten/core';
 import { createDefinitions, internalsOf } from '@simten/core/internal';
 import { Console, PaletteDisplay } from '@simten/core/std';
 import { describe, expect, it } from 'vitest';
-import { nodeAt, sideParts } from '../side-parts';
+import { nodeAt, sideNodes } from '../side-nodes';
 
 // A display and a console, nested one level down, as the NES example's
 // screen sits inside the NesDemo box.
@@ -32,7 +32,7 @@ const definitions = createDefinitions(
   [Outer, ...internalsOf(Outer).dependencies.values()].map((c) => ir(c)),
 );
 
-describe('side parts', () => {
+describe('side nodes', () => {
   it('finds a nested node by its path', () => {
     expect(nodeAt(ir(Outer), definitions, 'box.tv')?.componentRef).toBe('PaletteDisplay');
     expect(nodeAt(ir(Outer), definitions, 'box.log')?.componentRef).toBe('Console');
@@ -46,12 +46,12 @@ describe('side parts', () => {
       ['box.tv', 'pixels'],
       ['box.log', 'hello'],
     ]);
-    const parts = sideParts(peripherals, new Set(), ir(Outer), definitions);
-    expect(parts.map((p) => [p.path, p.kind])).toEqual([
+    const nodes = sideNodes(peripherals, new Set(), ir(Outer), definitions);
+    expect(nodes.map((p) => [p.path, p.kind])).toEqual([
       ['box.tv', 'PaletteDisplay'],
       ['box.log', 'Console'],
     ]);
-    expect(parts[0].arguments).toMatchObject({ width: 64, height: 32 });
+    expect(nodes[0].arguments).toMatchObject({ width: 64, height: 32 });
   });
 
   it('leaves out what the canvas already draws, and keeps unresolved text as a console', () => {
@@ -59,7 +59,7 @@ describe('side parts', () => {
       ['box.tv', 'pixels'],
       ['gone.uart', 'text'],
     ]);
-    const parts = sideParts(peripherals, new Set(['box.tv']), ir(Outer), definitions);
-    expect(parts).toEqual([{ path: 'gone.uart', kind: 'UART_TX' }]);
+    const nodes = sideNodes(peripherals, new Set(['box.tv']), ir(Outer), definitions);
+    expect(nodes).toEqual([{ path: 'gone.uart', kind: 'UART_TX' }]);
   });
 });

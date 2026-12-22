@@ -40,7 +40,7 @@ const STEPS: TourStep[] = [
     // driver.js renders descriptions as HTML.
     description:
       '<p>Your circuit is TypeScript, written with <code>circuit()</code>:</p>' +
-      '<ul><li><code>nodes</code> lists the parts: switches, gates, LEDs</li>' +
+      '<ul><li><code>nodes</code> lists the circuits it uses: switches, gates, LEDs</li>' +
       '<li><code>connect</code> wires them, like <code>a.out.to(n1.a)</code></li></ul>' +
       '<p>The circuit on the right redraws as you type.</p>',
     side: 'right',

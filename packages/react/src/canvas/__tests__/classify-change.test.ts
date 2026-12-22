@@ -1,6 +1,6 @@
 /**
  * What the canvas keeps when the circuit changes: nothing on a different
- * circuit, a fresh layout around any placed parts when a part, pin or wire
+ * circuit, a fresh layout around any placed nodes when a node, pin or wire
  * changed, and everything when nothing structural did.
  */
 
@@ -45,7 +45,7 @@ describe('classifyChange', () => {
     });
   });
 
-  it('lays out again when a wire is added to the same parts', () => {
+  it('lays out again when a wire is added to the same nodes', () => {
     const wired = shape('Top', gates, 'a.out>g.a');
     expect(classifyChange(wired, shape('Top', gates))).toMatchObject({
       kind: 'edited',

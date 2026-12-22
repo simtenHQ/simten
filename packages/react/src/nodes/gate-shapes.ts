@@ -41,7 +41,7 @@ const STYLES: Record<string, GateStyle> = {
 export const GATE_WIDTH = 72;
 /** A two-input gate's height; more inputs make it taller, one pin per `PIN_PITCH`. */
 const GATE_MIN_HEIGHT = 48;
-/** Room above the shape for the part's name. */
+/** Room above the shape for the node's name. */
 export const GATE_LABEL_HEIGHT = 16;
 
 /** The extra curve behind an XOR's back sits this far behind it. */

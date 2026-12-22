@@ -20,7 +20,7 @@
  * `SandboxProvider` says otherwise. The code editor is `@simten/react/code-editor`.
  */
 
-export { CircuitCanvas, type CircuitCanvasProps, type OpenedPart } from './canvas/CircuitCanvas';
+export { CircuitCanvas, type CircuitCanvasProps, type OpenedNode } from './canvas/CircuitCanvas';
 export { ClockControls, type ClockControlsProps } from './canvas/ClockControls';
 export {
   SandboxProvider,

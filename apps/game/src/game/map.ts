@@ -119,7 +119,7 @@ export const MAP_REQUIRES: Record<string, string[]> = {
   'making-a-component': ['xnor'],
 
   // Every branch needs every gate, the multiplexer and numbers on wires, so the
-  // fork comes after all three: nothing downstream can hand over a part the
+  // fork comes after all three: nothing downstream can hand over a circuit the
   // player skipped. Memory uses the multiplexer to hold or load, and every
   // branch has 4-bit levels.
   multiplexer: ['making-a-component'],
@@ -155,7 +155,7 @@ export const MAP_REQUIRES: Record<string, string[]> = {
   'program-counter': ['register-file'],
 
   // Where logic and arithmetic meet. It needs both columns finished: by then
-  // the player has every part an ALU is made of.
+  // the player has every circuit an ALU is made of.
   'arithmetic-logic-unit': ['parity', 'less-than'],
 
   // Where everything meets: the ALU, and the program counter at the top of

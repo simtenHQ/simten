@@ -111,14 +111,14 @@ export interface CompileReport {
   compileMs: number;
 }
 
-/** A part whose eval or onTick can't compile: which node, its type, and why. */
+/** A node whose eval or onTick can't compile: which node, its circuit, and why. */
 export interface CompileProblem {
   node: string;
   type: string;
   why: string;
 }
 
-/** Parts that can't compile. The message names each kind of part once, with the reason. */
+/** Nodes that can't compile. The message names each circuit once, with the reason. */
 export class CompileError extends Error {
   constructor(readonly problems: CompileProblem[]) {
     const byType = new Map<string, CompileProblem[]>();
@@ -127,7 +127,7 @@ export class CompileError extends Error {
       const more = ps.length > 1 ? ` (and ${ps.length - 1} more like it)` : '';
       return `'${ps[0].node}' (${ps[0].type})${more}: ${ps[0].why}`;
     });
-    super(`Can't compile ${problems.length === 1 ? 'a part' : 'parts'}:\n${lines.join('\n')}`);
+    super(`Can't compile ${problems.length === 1 ? 'a node' : 'nodes'}:\n${lines.join('\n')}`);
     this.name = 'CompileError';
   }
 }

@@ -184,7 +184,7 @@ describe('useSimulation', () => {
     hook.rerender({ source: { source: throws }, options: undefined });
     await waitFor(() =>
       expect(hook.result.current.state.compileError?.message).toMatch(
-        /Can't compile a part:\n'.*' \(Boom\)/,
+        /Can't compile a node:\n'.*' \(Boom\)/,
       ),
     );
     expect(hook.result.current.state.error).toBeNull();

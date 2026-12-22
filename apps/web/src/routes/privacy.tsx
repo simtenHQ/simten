@@ -75,10 +75,10 @@ function PrivacyPage() {
             docs)
           </li>
           <li>
-            on both: a part opened to see inside it, with how deep and whether it was a
-            standard-library part. The part&apos;s name is sent only when it&apos;s a
-            standard-library part, such as <code>HalfAdder</code>; a part you defined yourself is
-            sent as <code>custom</code>.
+            on both: a node opened to see inside it, with how deep and whether its circuit is from
+            the standard library. The circuit&apos;s name is sent only when it&apos;s from the
+            standard library, such as <code>HalfAdder</code>; a circuit you defined yourself is sent
+            as <code>custom</code>.
           </li>
           <li>crashes in Simten&apos;s own code, with the error message and stack trace</li>
         </ul>
@@ -86,7 +86,7 @@ function PrivacyPage() {
           Each event also carries the app it came from, your country (from Cloudflare, without your
           IP), and what PostHog&apos;s library records about the page by default: browser, operating
           system, screen and window size, language and timezone. Events never include circuit
-          source, part or wire names, or a share link&apos;s hash: URLs are cleaned in your browser
+          source, node or wire names, or a share link&apos;s hash: URLs are cleaned in your browser
           before anything is sent, keeping only the page path and <code>utm_</code> campaign tags.
         </p>
         <p>
@@ -164,7 +164,7 @@ function PrivacyPage() {
             <code>simten:game:drafts</code>: your code for each level.
           </li>
           <li>
-            <code>simten:game:layouts</code>: where you dragged parts on each level&apos;s canvas.
+            <code>simten:game:layouts</code>: where you dragged nodes on each level&apos;s canvas.
           </li>
           <li>
             <code>simten:game:onboarded</code>, <code>simten:game:intro-seen</code>,{' '}

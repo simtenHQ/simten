@@ -19,10 +19,10 @@ The details are below so you don't have to take that on faith.
 - page views
 - in the game: a level opened (with how many levels you've solved), your first change to its code (how long after opening it), leaving a level without passing it (how long you stayed, whether you'd changed the code, how many times you'd submitted), the notice that the game needs a bigger screen, a submission (passed or failed, the grader's reason, such as a wrong output, which attempt it was and the time on the level), a level passed (attempts, time taken, gate count), a level reset, a node added from the Add node menu (which circuit from the menu, such as `Nand` or `Mux2`, and the time on the level), the page tour started and finished or closed early (at which card), a level's circuit opened from the map
 - on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and the main links clicked (Play, GitHub, and the homepage's links into the editor and docs)
-- on both: a part opened to see inside it, with how deep and whether it was a standard-library part. The part's name is sent only when it's a standard-library part, such as `HalfAdder`; a part you defined yourself is sent as `custom`.
+- on both: a node opened to see inside it, with how deep and whether its circuit is from the standard library. The circuit's name is sent only when it's from the standard library, such as `HalfAdder`; a circuit you defined yourself is sent as `custom`.
 - crashes in Simten's own code, with the error message and stack trace
 
-Each event also carries the app it came from, your country (from Cloudflare, without your IP), and what PostHog's library records about the page by default: browser, operating system, screen and window size, language and timezone. Events never include circuit source, part or wire names, or a share link's hash: URLs are cleaned in your browser before anything is sent, keeping only the page path and `utm_` campaign tags.
+Each event also carries the app it came from, your country (from Cloudflare, without your IP), and what PostHog's library records about the page by default: browser, operating system, screen and window size, language and timezone. Events never include circuit source, node or wire names, or a share link's hash: URLs are cleaned in your browser before anything is sent, keeping only the page path and `utm_` campaign tags.
 
 This analytics is cookieless. Nothing is stored on your device, and PostHog doesn't build a profile of you. To count unique visitors it hashes your IP address and browser with a salt that changes every day, then discards the IP, so a visit can't be linked to you or to your visits on other days. Events travel through simten.dev's own servers to PostHog's EU Cloud in Frankfurt. If your browser sends Do Not Track or Global Privacy Control, nothing is sent at all.
 
@@ -54,7 +54,7 @@ On play.simten.dev:
 
 - `simten:game:progress`: the levels you've solved.
 - `simten:game:drafts`: your code for each level.
-- `simten:game:layouts`: where you dragged parts on each level's canvas.
+- `simten:game:layouts`: where you dragged nodes on each level's canvas.
 - `simten:game:onboarded`, `simten:game:intro-seen`, `simten:game:level-intros-seen`: that you've seen the tour and intros, so they don't show again.
 
 On both, only if you visit a page with `?analytics=internal` (we do, to leave our own visits out of the numbers):

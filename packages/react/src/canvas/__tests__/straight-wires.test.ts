@@ -1,5 +1,5 @@
 /**
- * Near-level wires draw straight. Layout centres parts of different heights,
+ * Near-level wires draw straight. Layout centres nodes of different heights,
  * so two pins that line up by eye can sit a few pixels apart, and a step wire
  * turns that into a small jog halfway along.
  */

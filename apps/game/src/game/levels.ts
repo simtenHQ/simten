@@ -57,7 +57,7 @@ const ARITHMETIC_GATES = ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'];
 const MEMORY_GATES = [...ARITHMETIC_GATES, 'DFlipFlop'];
 
 /**
- * Finished parts handed over in later stubs, written once so every stub that
+ * Finished circuits handed over in later stubs, written once so every stub that
  * hands one over hands over the same thing. Each is the reference answer to
  * the level that introduced it, rewritten with ports so it can be used as a
  * component. The matching files in `solutions/` repeat them, because each
@@ -539,7 +539,7 @@ export const LEVELS: Level[] = [
     outputs: ['result'],
     allowed: ['Nand'],
     stub: `// A circuit is built from two things:
-// - nodes: the parts you are using
+// - nodes: the circuits you are using
 // - connect: the wires between them
 //
 // A wire reads left to right: \`a.out.to(n1.a)\` runs a wire from a's
@@ -787,7 +787,7 @@ export default circuit('Xor1', {
     par: 2,
     outro: {
       headline: 'Every gate, from one gate',
-      body: 'Six gates built from the NAND you started with. Next you turn one into a part other circuits can use.',
+      body: 'Six gates built from the NAND you started with. Next you turn one into a circuit you can use inside others.',
     },
   },
 
@@ -1084,9 +1084,9 @@ export default circuit('Decoder2', {
     allowed: ARITHMETIC_GATES,
     numbers: { s: 'unsigned' },
     stub: `// Your multiplexer from earlier, finished, with ports so it
-// works as a part.
+// works as a node in another circuit.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 // #endregion
 
@@ -1131,7 +1131,7 @@ export default circuit('Mux4', {
     ],
     par: 9,
     outro: {
-      headline: 'Built from parts',
+      headline: 'Built from circuits',
       body: 'Three multiplexers in a tree. The decoder plus some ANDs and an OR works too, but the tree is cheaper.',
     },
   },
@@ -1344,7 +1344,7 @@ export default circuit('FullAdder', {
     allowed: ARITHMETIC_GATES,
     stub: `// Your half adder and full adder, finished, with ports.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${HALF_ADDER}
 
 ${FULL_ADDER}
@@ -1468,7 +1468,7 @@ export default circuit('Negate4', {
     stub: `// Your 4-bit adder, finished, and Invert4, your circuit from
 // Buses that flips every bit of a number.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${HALF_ADDER}
 
 ${FULL_ADDER}
@@ -1529,9 +1529,9 @@ export default circuit('Subtract4', {
     inputs: ['a', 'b'],
     outputs: ['lt'],
     allowed: ARITHMETIC_GATES,
-    stub: `// Your subtractor, finished, with the parts it is made of.
+    stub: `// Your subtractor, finished, with the circuits it is made of.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${HALF_ADDER}
 
 ${FULL_ADDER}
@@ -1807,7 +1807,7 @@ const Counter2 = circuit('Counter2', {
     sequential: true,
     stub: `// Your multiplexer, finished, below.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 // #endregion
 
@@ -1867,7 +1867,7 @@ export default circuit('Register4', {
     sequential: true,
     stub: `// Your register, finished, below.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 
 ${REGISTER_BIT}
@@ -1935,7 +1935,7 @@ export default circuit('RegFile2', {
     sequential: true,
     stub: `// Your multiplexer and half adder, finished, below.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 
 ${HALF_ADDER}
@@ -2004,7 +2004,7 @@ export default circuit('ProgramCounter4', {
     allowed: ARITHMETIC_GATES,
     stub: `// Your multiplexers, adder and subtractor, finished, below.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 
 ${MUX4}
@@ -2024,11 +2024,11 @@ ${SUBTRACT4}
 // op1 op0 pick one.
 //
 // Adder4 and Subtract4 take whole numbers. For AND, OR and the
-// picking, build your own parts: a circuit() that ANDs two 4-bit
+// picking, build your own circuits: a circuit() that ANDs two 4-bit
 // numbers bit by bit, one that ORs them, and one that picks one of
 // four numbers (a Mux4 for each bit). Their ports can carry
 // numbers, like inputs: { a: bus(4), b: bus(4) }. Then the ALU
-// is five parts.
+// is five nodes.
 
 export default circuit('Alu4', {
   nodes: {
@@ -2103,9 +2103,9 @@ export default circuit('Alu4', {
     ],
     stub: `// Your register file is folded away below, with r0 and r1 outputs
 // added so you can watch both registers, and Instruction, a new
-// part that splits an instruction into named fields.
+// circuit that splits an instruction into named fields.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 
 ${REGISTER_BIT}
@@ -2215,9 +2215,9 @@ export default circuit('Cpu4', {
       'AND r1, r0',
     ],
     stub: `// Your CPU from the last level, with your ALU and BusMux2 added.
-// The parts are folded away below.
+// The circuits are folded away below.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 
 ${MUX4}
@@ -2370,9 +2370,9 @@ export default circuit('Cpu4', {
       'JUMP 8',
     ],
     stub: `// Your CPU so far, with your program counter and LessThan added.
-// The parts are folded away below.
+// The circuits are folded away below.
 
-// #region Your parts, finished (click the arrow to read them)
+// #region Your circuits, finished (click the arrow to read them)
 ${MUX2}
 
 ${MUX4}

@@ -24,7 +24,7 @@ import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { createDrillDownViewCircuit } from './drill-down-view';
 import { resolveDrillTarget } from './drill-target';
 import { FlowCanvas } from './FlowCanvas';
-import { clearZooms, partElement, rectOfPart, zoomIn, zoomOut } from './reveal';
+import { clearZooms, nodeElement, rectOfNode, zoomIn, zoomOut } from './reveal';
 import type { InspectorFrame } from './types';
 import { useReferenceSession } from './useReferenceSession';
 import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
@@ -39,7 +39,7 @@ interface InspectorCanvasProps {
   actions: CanvasActions;
   onPushLevel: (frame: InspectorFrame) => void;
   onNodeClick?: (nodeData: NodeData) => void;
-  /** The pointer rests on a part here, or left it: its insides can be got ready. */
+  /** The pointer rests on a node here, or left it: its insides can be got ready. */
   onPrepare?: (nodeData: NodeData | null, definitions: CircuitDefinitions) => void;
   theme?: 'light' | 'dark';
 }
@@ -71,7 +71,7 @@ function InspectorCanvas({
       if (next) {
         onPushLevel({
           ...next,
-          from: rectOfPart(canvas.current, nodeData.nodeId),
+          from: rectOfNode(canvas.current, nodeData.nodeId),
           fromNode: nodeData.nodeId,
         });
       }
@@ -105,7 +105,7 @@ function InspectorCanvas({
 // ── One level of the stack ──
 
 /**
- * Out of sight, everything in it: React Flow marks each part visible itself,
+ * Out of sight, everything in it: React Flow marks each node visible itself,
  * which outdoes a hidden parent. With `inert`, it takes no pointer or keys.
  * A class, not a stylesheet rule, so every app that compiles this package's
  * classes has it.
@@ -122,7 +122,7 @@ interface InspectorLevelProps extends InspectorCanvasProps {
 
 /**
  * A level stays mounted while deeper ones are open, so going back shrinks the
- * deeper one into a part that's still there. Out of sight it holds its values
+ * deeper one into a node that's still there. Out of sight it holds its values
  * and doesn't render.
  */
 function InspectorLevel({ visible, layerRef, values, theme, ...canvas }: InspectorLevelProps) {
@@ -198,24 +198,24 @@ interface CompositeInspectorDialogProps {
   /** What the canvas does when a program is loaded onto a memory. */
   loadMemory?: CanvasActions['loadMemory'];
   theme?: 'light' | 'dark';
-  /** The canvas the dialog opens over, whose part grows into it. */
+  /** The canvas the dialog opens over, whose node grows into it. */
   canvas?: React.RefObject<HTMLElement | null>;
   /** The circuit the canvas shows, the first step of the trail back out. */
   rootLabel?: string;
   /**
-   * The next level down, got ready while the pointer rests on its part: laid
+   * The next level down, got ready while the pointer rests on its node: laid
    * out unseen, so opening it shows it at once. It must be opened from the
    * level on top of `stack` (or the canvas, with `stack` empty).
    */
   prepared?: InspectorFrame | null;
-  /** The pointer rests on a part at a depth, or left it (see `CircuitCanvas`). */
+  /** The pointer rests on a node at a depth, or left it (see `CircuitCanvas`). */
   onPrepare?: (nodeData: NodeData | null, depth: number, definitions: CircuitDefinitions) => void;
   onClose: () => void;
   onPopLevel: () => void;
   onPushLevel: (frame: InspectorFrame) => void;
   onNavigate: (index: number) => void;
-  /** A part of the simulated circuit itself was clicked, not one inside a part of it. */
-  onPartClick?: (nodeData: NodeData) => void;
+  /** A node of the simulated circuit itself was clicked, not one inside a node of it. */
+  onNodeClick?: (nodeData: NodeData) => void;
 }
 
 export function CompositeInspectorDialog({
@@ -233,12 +233,12 @@ export function CompositeInspectorDialog({
   onPopLevel,
   onPushLevel,
   onNavigate,
-  onPartClick,
+  onNodeClick,
 }: CompositeInspectorDialogProps) {
   const isOpen = stack.length > 0;
 
-  // The panel grows out of the part it was opened from, and a level opened
-  // inside it out of that part; closing or going back up shrinks them back.
+  // The panel grows out of the node it was opened from, and a level opened
+  // inside it out of that node; closing or going back up shrinks them back.
   const panel = useRef<HTMLDivElement>(null);
   const layers = useRef<(HTMLDivElement | null)[]>([]);
   const shown = useRef(0);
@@ -249,7 +249,7 @@ export function CompositeInspectorDialog({
     const before = shown.current;
     shown.current = stack.length;
     leaving.current = false;
-    // Closed, but kept for a part being got ready: a canvas laid out in it
+    // Closed, but kept for a node being got ready: a canvas laid out in it
     // measures its pins as drawn, so it mustn't still be shrunk from closing.
     // This runs once it's hidden and before it's painted, so nothing flashes.
     if (stack.length === 0) clearZooms(panel.current);
@@ -257,8 +257,8 @@ export function CompositeInspectorDialog({
     const top = stack[stack.length - 1];
     const fromNode = top?.fromNode;
     if (before === 0) {
-      const part = fromNode ? partElement(canvas?.current ?? null, fromNode) : null;
-      void zoomIn({ view: panel.current, part, box: top?.from });
+      const node = fromNode ? nodeElement(canvas?.current ?? null, fromNode) : null;
+      void zoomIn({ view: panel.current, node, box: top?.from });
       return;
     }
     const below = stack.length - 2;
@@ -267,7 +267,7 @@ export function CompositeInspectorDialog({
     void zoomIn({
       view: layers.current[stack.length - 1] ?? null,
       under,
-      part: fromNode ? partElement(under ?? null, fromNode) : null,
+      node: fromNode ? nodeElement(under ?? null, fromNode) : null,
       box: top?.from,
     }).then(() => setBeneath(null));
   }, [stack, canvas]);
@@ -278,7 +278,7 @@ export function CompositeInspectorDialog({
     const root = stack[0];
     void zoomOut({ view: panel.current, box: root?.from }).then(onClose);
   }, [stack, onClose]);
-  /** Back up to the level at `index`, shrinking the view into the part it was opened from. */
+  /** Back up to the level at `index`, shrinking the view into the node it was opened from. */
   const backTo = useCallback(
     (index: number) => {
       if (leaving.current) return;
@@ -397,8 +397,8 @@ export function CompositeInspectorDialog({
         actions={inReference ? noActions : mainActions}
         onPushLevel={onPushLevel}
         // Only the circuit's own level: deeper ones show the insides of
-        // its parts, whose labels belong to other circuits.
-        onNodeClick={frame.path === '' && !inReference ? onPartClick : undefined}
+        // its nodes, whose labels belong to other circuits.
+        onNodeClick={frame.path === '' && !inReference ? onNodeClick : undefined}
         onPrepare={
           onPrepare && !inReference ? (node, defs) => onPrepare(node, i + 1, defs) : undefined
         }
@@ -416,7 +416,7 @@ export function CompositeInspectorDialog({
     </div>
   );
 
-  // Each level grows out of the part it was opened from (`reveal`), a Web
+  // Each level grows out of the node it was opened from (`reveal`), a Web
   // Animation that leaves nothing behind when it ends; framer-motion's fades
   // jumped back at the end and made the dialog flicker. Closing shrinks the
   // view back before the canvas unmounts it.

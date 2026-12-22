@@ -16,7 +16,7 @@ import {
   type UseSimulationResult,
   useSimulation,
 } from '@simten/react';
-import { partOpened } from '@simten/shared/analytics';
+import { nodeOpened } from '@simten/shared/analytics';
 import { ForkButton } from '@simten/shared/fork';
 import type { CSSProperties, ReactElement } from 'react';
 import { useTheme } from '@/components/ThemeProvider';
@@ -79,7 +79,7 @@ function inferAspectFromLayout(layout: Record<string, Position> | undefined): nu
   return w / h;
 }
 
-const PAGE_PART_OPENED = partOpened('page');
+const PAGE_NODE_OPENED = nodeOpened('page');
 
 export function CircuitCard<C extends Circuit>({
   circuit,
@@ -154,7 +154,7 @@ export function SimulationCard({
               <CircuitCanvas
                 simulation={simulation}
                 layout={layout}
-                onPartOpen={PAGE_PART_OPENED}
+                onNodeOpen={PAGE_NODE_OPENED}
               />
             </div>
             {showControls && <ClockControls simulation={simulation} />}

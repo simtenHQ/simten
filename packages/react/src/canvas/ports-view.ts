@@ -131,12 +131,12 @@ export function portsView(circuit: CircuitIR): DrawnCircuit {
 }
 
 /** The controls and indicators the drawing adds, built once. */
-let portParts: CircuitDefinitions | null = null;
+let portCircuits: CircuitDefinitions | null = null;
 
 /** `definitions`, plus the controls and indicators the drawing adds. */
-export function withPortParts(definitions: CircuitDefinitions): CircuitDefinitions {
-  portParts ??= createDefinitions(
+export function withPortCircuits(definitions: CircuitDefinitions): CircuitDefinitions {
+  portCircuits ??= createDefinitions(
     [Switch, Led, Input(), HexDisplay()].map((c) => internalsOf(c).ir),
   );
-  return createDefinitions([], definitions, portParts);
+  return createDefinitions([], definitions, portCircuits);
 }

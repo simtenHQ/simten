@@ -1,6 +1,6 @@
 /**
- * Placements: where someone dragged parts to, by node label (or id). They win
- * over the layout engine for those parts, so a part stays where it was put
+ * Placements: where someone dragged nodes to, by node label (or id). They win
+ * over the layout engine for those nodes, so a node stays where it was put
  * while everything around it is laid out again.
  */
 
@@ -20,7 +20,7 @@ export function positionsFromLayout(circuit: DrawnCircuit, layout: CircuitLayout
 
 /**
  * `placements` with `moved` written over them, keeping only those whose key
- * is in `keys`, the parts still drawn. A part renamed or deleted is forgotten
+ * is in `keys`, the nodes still drawn. A node renamed or deleted is forgotten
  * here, the next time anything is placed.
  */
 export function updatePlacements(

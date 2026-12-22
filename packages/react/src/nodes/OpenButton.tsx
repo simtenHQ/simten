@@ -9,9 +9,9 @@ export function opening(data: NodeData): NodeData | undefined {
 }
 
 /**
- * Opens a part, as double-clicking it does. It shows while the part is hovered
+ * Opens a node, as double-clicking it does. It shows while the node is hovered
  * or selected, and always on touch, where there is no hover and a double-tap
- * zooms. The part's root carries `group/node` for the hover.
+ * zooms. The node's root carries `group/node` for the hover.
  */
 export function OpenButton({ node, selected }: { node: NodeData; selected?: boolean }) {
   const { open } = useCanvasActions();
