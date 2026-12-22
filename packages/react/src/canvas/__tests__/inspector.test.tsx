@@ -172,20 +172,34 @@ describe('drill paths', () => {
 });
 
 describe('CompositeInspectorDialog', () => {
-  /** The dialog open on `ha`, over a live simulation of Bench. */
-  function Inspector({ onSimulation }: { onSimulation: (s: UseSimulationResult) => void }) {
+  const HA_FRAME: InspectorFrame = {
+    componentName: 'HalfAdder',
+    componentDef: HALF_ADDER,
+    nodeLabel: 'ha',
+    path: 'ha',
+  };
+
+  /**
+   * The dialog over a live simulation of Bench: open on `ha`, or closed with
+   * `ha` kept got ready, as when the pointer rests on it after closing.
+   */
+  function Inspector({
+    onSimulation,
+    open = true,
+  }: {
+    onSimulation: (s: UseSimulationResult) => void;
+    open?: boolean;
+  }) {
     const simulation = useSimulation(Bench);
     onSimulation(simulation);
     const values = useValueStore(simulation.state.portValues);
     const definitions = simulation.state.definitions;
     if (!definitions) return null;
-    const stack: InspectorFrame[] = [
-      { componentName: 'HalfAdder', componentDef: HALF_ADDER, nodeLabel: 'ha', path: 'ha' },
-    ];
     const noop = () => {};
     return (
       <CompositeInspectorDialog
-        stack={stack}
+        stack={open ? [HA_FRAME] : []}
+        prepared={open ? null : HA_FRAME}
         definitions={definitions}
         simulation={simulation}
         values={values}
@@ -218,6 +232,37 @@ describe('CompositeInspectorDialog', () => {
 
     // Nothing the dialog did wrote to the circuit: the one input write is ours.
     expect(sets).toHaveLength(1);
+  });
+
+  it('goes see-through on closing, kept for a level got ready, and comes back on opening', async () => {
+    const { client } = sandbox();
+    const panel = () => screen.getByLabelText('a: off').closest<HTMLElement>('.z-30');
+    const view = render(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={() => {}} />
+      </SandboxProvider>,
+    );
+    await waitFor(() => expect(screen.getByLabelText('a: off')).toBeTruthy());
+    expect(panel()?.style.opacity).toBe('');
+
+    // Closed with `ha` kept: hidden, and see-through, so cancelling the
+    // close's shrink can't show it for a frame.
+    view.rerender(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={() => {}} open={false} />
+      </SandboxProvider>,
+    );
+    expect(panel()?.hasAttribute('inert')).toBe(true);
+    expect(panel()?.style.opacity).toBe('0');
+
+    // Opened again: seen, whether or not it zooms.
+    view.rerender(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={() => {}} />
+      </SandboxProvider>,
+    );
+    expect(panel()?.hasAttribute('inert')).toBe(false);
+    expect(panel()?.style.opacity).toBe('');
   });
 });
 

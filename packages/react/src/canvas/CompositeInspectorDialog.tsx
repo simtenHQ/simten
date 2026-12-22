@@ -251,12 +251,20 @@ export function CompositeInspectorDialog({
     leaving.current = false;
     // Closed, but kept for a node being got ready: a canvas laid out in it
     // measures its pins as drawn, so it mustn't still be shrunk from closing.
-    // This runs once it's hidden and before it's painted, so nothing flashes.
-    if (stack.length === 0) clearZooms(panel.current);
+    // The shrink runs on the compositor, though, and cancelling it there lands
+    // a frame before the repaint that hides the panel, so for one frame the
+    // nodes showed full size where the view was. Opacity is a compositor
+    // property too, so setting it with the cancel takes effect in that frame.
+    if (stack.length === 0 && panel.current) {
+      panel.current.style.opacity = '0';
+      clearZooms(panel.current);
+    }
     if (stack.length === 0 || stack.length <= before) return;
     const top = stack[stack.length - 1];
     const fromNode = top?.fromNode;
     if (before === 0) {
+      // Seen again, whether or not it zooms (reduced motion doesn't).
+      if (panel.current) panel.current.style.opacity = '';
       const node = fromNode ? nodeElement(canvas?.current ?? null, fromNode) : null;
       void zoomIn({ view: panel.current, node, box: top?.from });
       return;
