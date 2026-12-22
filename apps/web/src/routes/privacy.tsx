@@ -27,7 +27,7 @@ function PrivacyPage() {
     <article className="mx-auto max-w-3xl px-4 py-16 text-foreground">
       <header className="mb-10">
         <h1 className="text-3xl font-semibold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Effective: 2026-12-18</p>
+        <p className="mt-2 text-sm text-muted-foreground">Effective: 2026-12-22</p>
       </header>
 
       <Prose>
@@ -64,9 +64,10 @@ function PrivacyPage() {
             you stayed, whether you&apos;d changed the code, how many times you&apos;d submitted),
             the notice that the game needs a bigger screen, a submission (passed or failed, the
             grader&apos;s reason, such as a wrong output, which attempt it was and the time on the
-            level), a level passed (attempts, time taken, gate count), a level reset, the page tour
-            started and finished or closed early (at which card), a level&apos;s circuit opened from
-            the map
+            level), a level passed (attempts, time taken, gate count), a level reset, a node added
+            from the Add node menu (which circuit from the menu, such as <code>Nand</code> or{' '}
+            <code>Mux2</code>, and the time on the level), the page tour started and finished or
+            closed early (at which card), a level&apos;s circuit opened from the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and

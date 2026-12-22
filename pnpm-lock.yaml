@@ -540,6 +540,9 @@ importers:
       '@xyflow/react':
         specifier: ^12.10.0
         version: 12.10.1(@types/react@19.2.14)(react-dom@19.2.0)(react@19.2.0)
+      acorn:
+        specifier: ^8.14.1
+        version: 8.16.0
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -5514,7 +5517,7 @@ packages:
       '@vitest/spy': 5.0.5
       estree-walker: 3.0.3
       magic-string: 1.4.5
-      vite: 8.3.5(@types/node@20.19.33)(esbuild@0.28.2)(tsx@4.23.15)
+      vite: 8.3.5(@types/node@22.20.1)(tsx@4.23.15)
     dev: true
 
   /@vitest/spy@5.0.5:

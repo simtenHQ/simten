@@ -52,6 +52,12 @@ export interface Events {
   };
   level_passed: { level: string; attempts: number; seconds: number; gates: number };
   level_reset: { level: string };
+  /**
+   * A node added from the "+ Add node" menu, and how long after opening the
+   * level. `circuit` is from the menu: a standard-library circuit or one the
+   * level hands over, never one the player named.
+   */
+  node_added: { level: string; circuit: string; seconds: number };
   /** The page tour began: a newcomer's first, or one replayed from "What is this?". */
   tour_started: { level: string; replay: boolean; steps: number };
   /** The player went through to the last card. */

@@ -155,6 +155,8 @@ interface FlowCanvasProps {
   values: ValueStore;
   /** What clicks on the canvas do. Without them its switches and inputs are indicators. */
   actions?: CanvasActions;
+  /** Controls for the top-left corner, such as "+ Add node". */
+  toolbar?: React.ReactNode;
   /** Consoles, UARTs and displays nested out of sight, drawn at the side. */
   sideParts?: readonly SidePart[];
   draggable?: boolean;
@@ -486,6 +488,7 @@ interface FlowCanvasInnerProps
     | 'height'
     | 'theme'
     | 'panOnMobile'
+    | 'toolbar'
   > {
   drawing: Drawing;
   change: Change;
@@ -514,6 +517,7 @@ function FlowCanvasInner({
   height = '100%',
   theme: themeProp,
   panOnMobile = false,
+  toolbar,
 }: FlowCanvasInnerProps) {
   const detectedTheme = useDetectTheme();
   const theme = themeProp ?? detectedTheme;
@@ -691,6 +695,7 @@ function FlowCanvasInner({
           size={1}
           color="var(--embed-dot-color)"
         />
+        {toolbar && <Panel position="top-left">{toolbar}</Panel>}
         <Panel position="bottom-left">
           <CanvasControls onReset={onResetLayout} />
         </Panel>

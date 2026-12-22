@@ -4,6 +4,8 @@
  * `useSimulation({ source })` and `diagnostics` from `state.compileError`.
  *
  *   - `CodeEditor`: an editor, pre-wired. Reach for this first.
+ *   - `AddNodeButton`: "+ Add node", a menu of circuits that adds a node to the
+ *     circuit in a `CodeEditor`, via `insertNode`.
  *   - `registerSimtenThemes`, `SIMTEN_DARK` and `SIMTEN_LIGHT`: Simten's Monaco themes.
  *   - `setupSimtenIntellisense` + `useTypeAcquisition`: the same setup without
  *     the editor, for when you already own a Monaco instance (a collaborative
@@ -18,6 +20,7 @@
  * (`monaco-editor` follows automatically as a peer of `@monaco-editor/react`.)
  */
 
+export { AddNodeButton, type AddNodeButtonProps, type NodeAdded } from './AddNodeButton';
 export {
   CodeEditor,
   type CodeEditorDiagnostic,
@@ -26,6 +29,13 @@ export {
   preloadMonaco,
 } from './CodeEditor';
 export { buildGlobalsFor } from './globals-subset';
+export {
+  type InsertNodeFailure,
+  type InsertNodeOptions,
+  type InsertNodeResult,
+  insertNode,
+  type NodeEdit,
+} from './insert-node';
 export { type IntellisenseOptions, setupSimtenIntellisense } from './setup';
 export {
   type RegisterThemesOptions,

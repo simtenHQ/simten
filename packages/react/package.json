@@ -60,6 +60,7 @@
     "@simten/sandbox": "workspace:^",
     "@typescript/ata": "^0.9.8",
     "@xyflow/react": "^12.10.0",
+    "acorn": "^8.14.1",
     "clsx": "^2.1.1",
     "elkjs": "^0.12.2",
     "lucide-react": "^0.562.0",

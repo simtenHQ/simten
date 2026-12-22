@@ -5,6 +5,7 @@
 import { type CircuitIR, elaborate } from '@simten/core/internal';
 import { CircuitCanvas, ClockControls, useSandboxClient, useSimulation } from '@simten/react';
 import {
+  AddNodeButton,
   buildGlobalsFor,
   CodeEditor,
   type CodeEditorHandle,
@@ -35,7 +36,7 @@ import ThemeToggle from '../components/ThemeToggle';
 import { forbiddenPrimitives, grade, permittedFor } from '../game/grade';
 import { nameDiagnostics } from '../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../game/levels';
-import { isSkeleton } from '../game/parts';
+import { givenParts, isSkeleton } from '../game/parts';
 import {
   clearDraft,
   clearLayout,
@@ -476,6 +477,9 @@ function PlayLevel({ level }: { level: Level }) {
 
   // Autocomplete only what this level allows. `permittedFor` adds the parts
   // that are always free, like `Switch`.
+  // "+ Add node" offers the circuits the level hands over, then the gates it
+  // allows, so nothing it adds is refused.
+  const menu = useMemo(() => [...givenParts(level), ...level.allowed], [level]);
   const intellisense = useMemo(
     () => ({
       globals: false,
@@ -636,6 +640,19 @@ function PlayLevel({ level }: { level: Level }) {
                       onPlacementsChange={place}
                       onPartClick={revealPart}
                       onPartOpen={onPartOpen}
+                      toolbar={
+                        <AddNodeButton
+                          editor={editor}
+                          circuits={menu}
+                          onAdded={({ circuit }) =>
+                            track('node_added', {
+                              level: level.id,
+                              circuit,
+                              seconds: secondsSince(visit.current.opened),
+                            })
+                          }
+                        />
+                      }
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">
