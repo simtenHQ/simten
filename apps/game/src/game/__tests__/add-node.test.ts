@@ -1,5 +1,6 @@
 /**
- * "+ Add node" on every level: each circuit a level allows, added to its stub,
+ * "+ Add node" on every level: each circuit its menu offers (the ones the level
+ * hands over, then the gates it allows), added to its stub,
  * gives code that still compiles with the new node in the target circuit, and
  * keeps doing so as a player adds more.
  */
@@ -8,6 +9,7 @@ import { executeCircuitCode, internalsOf } from '@simten/core/internal';
 import { insertNode } from '@simten/react/code-editor';
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
+import { givenParts } from '../parts';
 
 const nodesOf = (source: string, target: string) => {
   const result = executeCircuitCode(source);
@@ -20,7 +22,7 @@ const nodesOf = (source: string, target: string) => {
 describe('adding a node to a level stub', () => {
   it.each(LEVELS.map((l) => [l.id, l] as const))('%s', (_id, level) => {
     let source = level.stub;
-    for (const circuit of level.allowed) {
+    for (const circuit of [...givenParts(level), ...level.allowed]) {
       const r = insertNode(source, circuit);
       if (!r.ok) throw new Error(`${circuit}: ${r.reason}`);
       source = r.source;

@@ -22,6 +22,7 @@ import {
 } from '@simten/core/internal';
 import {
   type ReactElement,
+  type ReactNode,
   startTransition,
   useCallback,
   useEffect,
@@ -103,6 +104,12 @@ export interface CircuitCanvasProps {
    */
   openPart?: string;
   onOpenPartChange?: (path: string) => void;
+  /**
+   * Controls for the canvas's top-left corner, inset like its zoom controls,
+   * such as `AddNodeButton` from `@simten/react/code-editor`. Hidden while a
+   * part is open in the drill-down, which covers the canvas.
+   */
+  toolbar?: ReactNode;
 }
 
 /** A part whose insides were opened in the drill-down. */
@@ -162,6 +169,7 @@ export function CircuitCanvas({
   onPartOpen,
   openPart,
   onOpenPartChange,
+  toolbar,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
   const { circuit, definitions } = state;
@@ -333,6 +341,7 @@ export function CircuitCanvas({
           focus={stableFocus}
           draggable={draggable}
           autoLayout={autoLayout}
+          toolbar={toolbar}
         />
       </div>
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (

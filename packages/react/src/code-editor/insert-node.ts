@@ -122,7 +122,9 @@ function connectNodesPattern(options: N): N | null {
 }
 
 function freeName(circuit: string, taken: Set<string>): string {
-  const stem = circuit.charAt(0).toLowerCase() + circuit.slice(1);
+  // `Mux2` numbers as `mux2_1`, since `mux21` reads as twenty-one.
+  const lowered = circuit.charAt(0).toLowerCase() + circuit.slice(1);
+  const stem = /\d$/.test(lowered) ? `${lowered}_` : lowered;
   for (let i = 1; ; i++) if (!taken.has(`${stem}${i}`)) return `${stem}${i}`;
 }
 

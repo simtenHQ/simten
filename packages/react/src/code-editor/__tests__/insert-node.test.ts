@@ -69,6 +69,7 @@ export default circuit('X', {
   it('names a node after its circuit, first letter lowered', () => {
     expect(ok(insertNode(STUB, 'DFlipFlop')).name).toBe('dFlipFlop1');
     expect(ok(insertNode(STUB, 'Not')).name).toBe('not1');
+    expect(ok(insertNode(STUB, 'Mux2')).name).toBe('mux2_1');
   });
 
   it('writes a circuit that takes options as a call', () => {

@@ -36,7 +36,7 @@ import ThemeToggle from '../components/ThemeToggle';
 import { forbiddenPrimitives, grade, permittedFor } from '../game/grade';
 import { nameDiagnostics } from '../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../game/levels';
-import { isSkeleton } from '../game/parts';
+import { givenParts, isSkeleton } from '../game/parts';
 import {
   clearDraft,
   clearLayout,
@@ -477,6 +477,9 @@ function PlayLevel({ level }: { level: Level }) {
 
   // Autocomplete only what this level allows. `permittedFor` adds the parts
   // that are always free, like `Switch`.
+  // "+ Add node" offers the circuits the level hands over, then the gates it
+  // allows, so nothing it adds is refused.
+  const menu = useMemo(() => [...givenParts(level), ...level.allowed], [level]);
   const intellisense = useMemo(
     () => ({
       globals: false,
@@ -567,77 +570,58 @@ function PlayLevel({ level }: { level: Level }) {
           <ResizablePanel minSize="120px" style={CLIP}>
             <ResizablePanelGroup>
               <ResizablePanel defaultSize={45} minSize={20} className="flex flex-col" style={CLIP}>
-                <div
-                  data-tour="editor"
-                  className={`flex min-h-0 flex-1 flex-col ${fadeIn(editorShown)}`}
-                >
-                  {/* The menu offers what the level allows, so nothing it adds is refused. */}
-                  <div className="flex h-9 shrink-0 items-center border-b border-border px-2">
-                    <AddNodeButton
-                      editor={editor}
-                      circuits={level.allowed}
-                      onAdded={({ circuit }) =>
-                        track('node_added', {
+                <div data-tour="editor" className={`min-h-0 flex-1 ${fadeIn(editorShown)}`}>
+                  <CodeEditor
+                    ref={editor}
+                    value={source}
+                    onChange={(v) => {
+                      const next = v ?? '';
+                      setSource(next);
+                      saveDraft(next);
+                      if (!visit.current.edited) {
+                        visit.current.edited = true;
+                        track('level_edited', {
                           level: level.id,
-                          circuit,
                           seconds: secondsSince(visit.current.opened),
-                        })
+                        });
                       }
-                    />
-                  </div>
-                  <div className="min-h-0 flex-1">
-                    <CodeEditor
-                      ref={editor}
-                      value={source}
-                      onChange={(v) => {
-                        const next = v ?? '';
-                        setSource(next);
-                        saveDraft(next);
-                        if (!visit.current.edited) {
-                          visit.current.edited = true;
-                          track('level_edited', {
-                            level: level.id,
-                            seconds: secondsSince(visit.current.opened),
-                          });
-                        }
-                        // An edit invalidates the verdict.
-                        if (result) {
-                          setResult(null);
-                          victory.reset();
-                        }
-                      }}
-                      diagnostics={diagnostics}
-                      intellisense={intellisense}
-                      onMount={(ed) => {
-                        stopWatchingColour.current = onFirstColour(ed.getDomNode(), () =>
-                          setEditorReady(true),
-                        );
-                        const at = givenPreambleEnd(ed.getModel()?.getLinesContent() ?? []);
-                        const reveal = () => {
-                          if (at !== null) ed.revealLineNearTop(at, 0);
-                        };
-                        // Fold the given parts (`#region`). Monaco finds regions
-                        // after mount, so wait for the first decorations pass.
-                        const fold = ed.getAction('editor.foldAllMarkerRegions');
-                        const folds = ed.getModel()?.getValue().includes('// #region') ?? false;
-                        if (!fold || !folds) {
-                          reveal();
-                          return;
-                        }
-                        let done = false;
-                        const run = () => {
-                          if (done) return;
-                          done = true;
-                          listener.dispose();
-                          void fold.run();
-                        };
-                        const listener = ed.onDidChangeModelDecorations(run);
-                        setTimeout(run, 400);
-                      }}
-                      beforeMount={registerSimtenThemes}
-                      theme={SIMTEN_DARK}
-                    />
-                  </div>
+                      // An edit invalidates the verdict.
+                      if (result) {
+                        setResult(null);
+                        victory.reset();
+                      }
+                    }}
+                    diagnostics={diagnostics}
+                    intellisense={intellisense}
+                    onMount={(ed) => {
+                      stopWatchingColour.current = onFirstColour(ed.getDomNode(), () =>
+                        setEditorReady(true),
+                      );
+                      const at = givenPreambleEnd(ed.getModel()?.getLinesContent() ?? []);
+                      const reveal = () => {
+                        if (at !== null) ed.revealLineNearTop(at, 0);
+                      };
+                      // Fold the given parts (`#region`). Monaco finds regions
+                      // after mount, so wait for the first decorations pass.
+                      const fold = ed.getAction('editor.foldAllMarkerRegions');
+                      const folds = ed.getModel()?.getValue().includes('// #region') ?? false;
+                      if (!fold || !folds) {
+                        reveal();
+                        return;
+                      }
+                      let done = false;
+                      const run = () => {
+                        if (done) return;
+                        done = true;
+                        listener.dispose();
+                        void fold.run();
+                      };
+                      const listener = ed.onDidChangeModelDecorations(run);
+                      setTimeout(run, 400);
+                    }}
+                    beforeMount={registerSimtenThemes}
+                    theme={SIMTEN_DARK}
+                  />
                 </div>
                 {/* Errors go here, not over the canvas, so the diagram survives typos. */}
                 {previewError && <ErrorDisplay error={previewError} />}
@@ -656,6 +640,19 @@ function PlayLevel({ level }: { level: Level }) {
                       onPlacementsChange={place}
                       onPartClick={revealPart}
                       onPartOpen={onPartOpen}
+                      toolbar={
+                        <AddNodeButton
+                          editor={editor}
+                          circuits={menu}
+                          onAdded={({ circuit }) =>
+                            track('node_added', {
+                              level: level.id,
+                              circuit,
+                              seconds: secondsSince(visit.current.opened),
+                            })
+                          }
+                        />
+                      }
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">

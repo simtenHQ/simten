@@ -8,7 +8,6 @@ import { Plus } from 'lucide-react';
 import type { editor } from 'monaco-editor';
 import { Popover } from 'radix-ui';
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { cn } from '../lib/utils';
 import type { CodeEditorHandle } from './CodeEditor';
 import { insertNode } from './insert-node';
 
@@ -46,7 +45,6 @@ export interface AddNodeButtonProps {
   into?: string;
   /** Called after a node is added. */
   onAdded?: (added: NodeAdded) => void;
-  className?: string;
 }
 
 /** Select and highlight the new entry, and bring it into view. */
@@ -74,7 +72,7 @@ function showAdded(ed: editor.IStandaloneCodeEditor, offset: number, entry: stri
   ed.focus();
 }
 
-export function AddNodeButton({ editor, circuits, into, onAdded, className }: AddNodeButtonProps) {
+export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButtonProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -141,7 +139,7 @@ export function AddNodeButton({ editor, circuits, into, onAdded, className }: Ad
   };
 
   return (
-    <div className={cn('flex min-w-0 items-center gap-2', className)}>
+    <div className="flex min-w-0 items-center gap-2">
       <Popover.Root
         open={open}
         onOpenChange={(next) => {
@@ -153,9 +151,10 @@ export function AddNodeButton({ editor, circuits, into, onAdded, className }: Ad
           <button
             type="button"
             disabled={circuits.length === 0}
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
+            // Styled like the canvas's zoom controls, which it sits above.
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] p-1.5 pr-2 text-xs font-medium text-[var(--embed-text-secondary)] transition-colors hover:opacity-80 disabled:opacity-50"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
             Add node
           </button>
         </Popover.Trigger>
@@ -204,7 +203,7 @@ export function AddNodeButton({ editor, circuits, into, onAdded, className }: Ad
       {problem && (
         <p
           role="status"
-          className="truncate text-xs text-amber-600 dark:text-amber-400"
+          className="truncate rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] px-2 py-1 text-xs text-amber-600 dark:text-amber-400"
           title={problem}
         >
           {problem}

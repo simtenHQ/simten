@@ -54,7 +54,8 @@ export interface Events {
   level_reset: { level: string };
   /**
    * A node added from the "+ Add node" menu, and how long after opening the
-   * level. `circuit` is from the menu, so always a standard-library circuit.
+   * level. `circuit` is from the menu: a standard-library circuit or one the
+   * level hands over, never one the player named.
    */
   node_added: { level: string; circuit: string; seconds: number };
   /** The page tour began: a newcomer's first, or one replayed from "What is this?". */
