@@ -5,29 +5,11 @@
  */
 
 import { Plus } from 'lucide-react';
-import type { editor } from 'monaco-editor';
 import { Popover } from 'radix-ui';
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { applySourceChange } from './apply-change';
 import type { CodeEditorHandle } from './CodeEditor';
 import { insertNode } from './insert-node';
-
-/** How long the new line stays highlighted. */
-const HIGHLIGHT_MS = 1600;
-
-const HIGHLIGHT_CLASS = 'simten-node-added';
-
-/**
- * Monaco draws decorations inside its own DOM, so the highlight needs a real
- * stylesheet rule rather than a utility class. Added once, on first use.
- */
-function ensureHighlightStyle() {
-  if (typeof document === 'undefined' || document.getElementById(HIGHLIGHT_CLASS)) return;
-  const style = document.createElement('style');
-  style.id = HIGHLIGHT_CLASS;
-  style.textContent = `@keyframes ${HIGHLIGHT_CLASS} { from { background: rgba(250, 204, 21, 0.28); } to { background: transparent; } }
-.${HIGHLIGHT_CLASS} { animation: ${HIGHLIGHT_CLASS} ${HIGHLIGHT_MS}ms ease-out forwards; }`;
-  document.head.appendChild(style);
-}
 
 export interface NodeAdded {
   /** The circuit chosen, such as `Nand`. */
@@ -45,31 +27,6 @@ export interface AddNodeButtonProps {
   into?: string;
   /** Called after a node is added. */
   onAdded?: (added: NodeAdded) => void;
-}
-
-/** Select and highlight the new entry, and bring it into view. */
-function showAdded(ed: editor.IStandaloneCodeEditor, offset: number, entry: string) {
-  const model = ed.getModel();
-  if (!model) return;
-  const at = model.getPositionAt(offset);
-  ensureHighlightStyle();
-  const highlight = ed.createDecorationsCollection([
-    {
-      range: {
-        startLineNumber: at.lineNumber,
-        startColumn: 1,
-        endLineNumber: at.lineNumber,
-        endColumn: 1,
-      },
-      options: { isWholeLine: true, className: HIGHLIGHT_CLASS },
-    },
-  ]);
-  setTimeout(() => highlight.clear(), HIGHLIGHT_MS);
-  // The cursor goes at the end of the entry, where a person would keep typing.
-  const end = model.getPositionAt(offset + entry.length);
-  ed.setPosition(end);
-  ed.revealLineInCenterIfOutsideViewport(at.lineNumber);
-  ed.focus();
 }
 
 export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButtonProps) {
@@ -102,24 +59,8 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
       return;
     }
     setProblem(null);
-    const range = (start: number, end: number) => {
-      const s = model.getPositionAt(start);
-      const e = model.getPositionAt(end);
-      return {
-        startLineNumber: s.lineNumber,
-        startColumn: s.column,
-        endLineNumber: e.lineNumber,
-        endColumn: e.column,
-      };
-    };
-    // Undo stops on both sides make the whole insert one ⌘Z.
-    ed.pushUndoStop();
-    ed.executeEdits(
-      'add-node',
-      r.edits.map((e) => ({ range: range(e.start, e.end), text: e.text })),
-    );
-    ed.pushUndoStop();
-    showAdded(ed, r.offset, r.entry);
+    // The cursor goes at the end of the entry, where a person would keep typing.
+    applySourceChange(ed, r, r.entry.length);
     onAdded?.({ circuit, name: r.name });
   };
 
