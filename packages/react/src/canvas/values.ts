@@ -15,6 +15,7 @@ import type { PeripheralValue } from '@simten/core/internal';
 import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { NodeData } from '../nodes';
 import type { TraceStore } from './trace';
+import type { WireEnd } from './wiring';
 
 /** A session's values, keyed as the session keys them. */
 export interface SessionValues {
@@ -40,6 +41,8 @@ export interface CanvasActions {
   loadMemory?: (path: string, contents: Map<number, number>) => void;
   /** Open a node that opens, as double-clicking it does. `FlowCanvas` sets it from `onNodeDoubleClick`. */
   open?: (node: NodeData) => void;
+  /** Delete a wire. `FlowCanvas` sets it from `onUnwire`, and a selected wire shows a × for it. */
+  unwire?: (from: WireEnd, to: WireEnd) => void;
 }
 
 const NO_PERIPHERALS: ReadonlyMap<string, PeripheralValue> = new Map();

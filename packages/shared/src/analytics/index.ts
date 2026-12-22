@@ -58,6 +58,10 @@ export interface Events {
    * level hands over, never one the player named.
    */
   node_added: { level: string; circuit: string; seconds: number };
+  /** A wire drawn on the canvas into the level's code, and how long after opening the level. */
+  wire_added: { level: string; seconds: number };
+  /** A wire deleted on the canvas. */
+  wire_removed: { level: string; seconds: number };
   /** The page tour began: a newcomer's first, or one replayed from "What is this?". */
   tour_started: { level: string; replay: boolean; steps: number };
   /** The player went through to the last card. */

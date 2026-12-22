@@ -28,12 +28,13 @@ function ensureHighlightStyle() {
 /**
  * Apply `change` to `ed`, as one undo step. The line at `change.offset`
  * flashes and comes into view, and the cursor goes `cursorAfter` characters
- * past it: the end of what was added, say.
+ * past it: the end of what was added, say. `focus` moves focus to the editor.
  */
 export function applySourceChange(
   ed: editor.IStandaloneCodeEditor,
   change: SourceChange,
   cursorAfter = 0,
+  focus = true,
 ): void {
   const model = ed.getModel();
   if (!model) return;
@@ -71,5 +72,5 @@ export function applySourceChange(
   setTimeout(() => highlight.clear(), HIGHLIGHT_MS);
   ed.setPosition(model.getPositionAt(change.offset + cursorAfter));
   ed.revealLineInCenterIfOutsideViewport(at.lineNumber);
-  ed.focus();
+  if (focus) ed.focus();
 }

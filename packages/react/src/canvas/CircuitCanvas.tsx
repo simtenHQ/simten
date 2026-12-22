@@ -43,6 +43,7 @@ import { rectOfNode } from './reveal';
 import { type SideNode, sideNodes } from './side-nodes';
 import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
 import { type CanvasActions, useValueStore } from './values';
+import type { WireEnd } from './wiring';
 
 export interface CircuitCanvasProps {
   /** What `useSimulation` returned. */
@@ -66,7 +67,7 @@ export interface CircuitCanvasProps {
   placements?: Record<string, { x: number; y: number }>;
   /**
    * Called with every placement when a drag ends, without those for nodes no
-   * longer drawn, and with `{}` from the canvas's "Reset layout" button.
+   * longer drawn, and with `{}` from the canvas's "Tidy" button.
    */
   onPlacementsChange?: (next: Record<string, { x: number; y: number }>) => void;
   /** Dim every node but these, by label. */
@@ -110,6 +111,20 @@ export interface CircuitCanvasProps {
    * node is open in the drill-down, which covers the canvas.
    */
   toolbar?: ReactNode;
+  /**
+   * Turns wiring on: a wire drawn from an output pin to an input pin, by
+   * dragging or by tapping one then the other, is reported here, by node name
+   * and port. Pair it with `insertWire` from `@simten/react/code-editor`, and
+   * return false when the wire wasn't made. When it was, every node is pinned,
+   * through `onPlacementsChange`, so nothing moves under the pointer.
+   *
+   * Only for a circuit drawn whole, one without ports of its own. A circuit
+   * with ports is drawn as a box between its inputs and outputs, and wiring
+   * inside it, in the drill-down, isn't offered.
+   */
+  onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
+  /** A wire deleted from the canvas. Pair it with `removeWire`. Same limits as `onWire`. */
+  onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
 }
 
 /** A node whose insides were opened in the drill-down. */
@@ -170,6 +185,8 @@ export function CircuitCanvas({
   openNode,
   onOpenNodeChange,
   toolbar,
+  onWire,
+  onUnwire,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
   const { circuit, definitions } = state;
@@ -342,6 +359,9 @@ export function CircuitCanvas({
           draggable={draggable}
           autoLayout={autoLayout}
           toolbar={toolbar}
+          // On a circuit drawn whole, canvas nodes are the circuit's own nodes.
+          onWire={drawn === circuit ? onWire : undefined}
+          onUnwire={drawn === circuit ? onUnwire : undefined}
         />
       </div>
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (

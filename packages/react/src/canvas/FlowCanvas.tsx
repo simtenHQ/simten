@@ -10,10 +10,13 @@
 
 import type { CircuitDefinitions } from '@simten/core/internal';
 import {
+  applyEdgeChanges,
   applyNodeChanges,
   Background,
   BackgroundVariant,
+  type Connection,
   type Edge,
+  type EdgeChange,
   type Node,
   type OnNodesChange,
   Panel,
@@ -28,6 +31,7 @@ import {
   type CSSProperties,
   memo,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -53,6 +57,7 @@ import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
 import type { CircuitLayout, DrawnCircuit, DrawnNode, Positions } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
+import { type WireEnd, wireOf } from './wiring';
 
 /**
  * Frames the circuit: its nodes and its wires' corners, since a wire looping
@@ -118,27 +123,14 @@ function CanvasControls({ onReset }: { onReset?: () => void }) {
         </svg>
       </button>
       {onReset && (
+        // Words, not an icon: an arrow here read as Undo.
         <button
           type="button"
           onClick={onReset}
-          className={btn}
-          title="Reset layout"
-          aria-label="Reset layout"
+          className={`${btn} px-2 text-xs leading-4 font-medium`}
+          title="Lay the circuit out again, left to right"
         >
-          <svg
-            aria-hidden="true"
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            strokeWidth={1.5}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"
-            />
-          </svg>
+          Tidy
         </button>
       )}
     </div>
@@ -203,6 +195,15 @@ interface FlowCanvasProps {
    * no page scroll to compete with.
    */
   panOnMobile?: boolean;
+  /**
+   * Turns wiring on: dragging from an output pin to an input pin, or tapping
+   * one then the other, reports the wire here. Return false when it wasn't
+   * made. When it was, every node is pinned where it is, through
+   * `onPlacementsChange`, so the new wire doesn't set the layout moving.
+   */
+  onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
+  /** A wire deleted: tap it, then its ×, or select it and press Delete. Pins nodes like `onWire`. */
+  onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
 }
 
 /**
@@ -211,6 +212,13 @@ interface FlowCanvasProps {
  * starter centres `body` with flexbox, so `#root` is as wide as what's in it,
  * and a canvas that only fills would be 0px wide and draw nothing.
  */
+/** Only an output into an input can be drawn. */
+const isWire = (c: Connection | Edge) => wireOf(c) !== null;
+
+/** A pin's touch target while wiring: its dot, plus 10px all round. */
+const WIRING_PINS =
+  "[&_.react-flow__handle]:cursor-crosshair [&_.react-flow__handle]:after:absolute [&_.react-flow__handle]:after:-inset-2.5 [&_.react-flow__handle]:after:content-['']";
+
 export const CANVAS_WIDTH = { width: '100%', minWidth: 280 } as const;
 
 /** Below this zoom an 11px pin label is too small to read, so the canvas drops them. */
@@ -489,6 +497,8 @@ interface FlowCanvasInnerProps
     | 'theme'
     | 'panOnMobile'
     | 'toolbar'
+    | 'onWire'
+    | 'onUnwire'
   > {
   drawing: Drawing;
   change: Change;
@@ -518,6 +528,8 @@ function FlowCanvasInner({
   theme: themeProp,
   panOnMobile = false,
   toolbar,
+  onWire,
+  onUnwire,
 }: FlowCanvasInnerProps) {
   const detectedTheme = useDetectTheme();
   const theme = themeProp ?? detectedTheme;
@@ -528,7 +540,7 @@ function FlowCanvasInner({
   // React Flow's own copy, which it moves nodes in as they're dragged.
   const [nodes, setNodes] = useState<Node[]>(drawing.nodes);
   const [edges, setEdges] = useState<Edge[]>(drawing.edges);
-  const { fitView, getInternalNode } = useReactFlow();
+  const { fitView, getInternalNode, getNodes } = useReactFlow();
   const frame = useFrame();
   const updateNodeInternals = useUpdateNodeInternals();
 
@@ -637,74 +649,127 @@ function FlowCanvasInner({
     [onNodeHover],
   );
   const handleNodeLeave = useCallback(() => onNodeHover?.(null), [onNodeHover]);
+  // A wire made or deleted pins every node where it is, so the changed wires
+  // don't set the layout moving under the pointer. In the same update as the
+  // change, so the pins are in place before the new drawing arrives.
+  const pinAll = useCallback(() => onPlace?.(getNodes()), [onPlace, getNodes]);
+  const connect = useCallback(
+    (c: Connection) => {
+      const wire = wireOf(c);
+      if (wire && onWire?.(wire.from, wire.to) !== false) pinAll();
+    },
+    [onWire, pinAll],
+  );
+  const unwire = useMemo(
+    () =>
+      onUnwire &&
+      ((from: WireEnd, to: WireEnd) => {
+        if (onUnwire(from, to) !== false) pinAll();
+      }),
+    [onUnwire, pinAll],
+  );
+  // Wires remember being selected, so a selected one can show its ×.
+  const selectEdges = useCallback(
+    (changes: EdgeChange[]) =>
+      setEdges((es) =>
+        applyEdgeChanges(
+          changes.filter((c) => c.type === 'select'),
+          es,
+        ),
+      ),
+    [],
+  );
+  const deleteSelected = (e: React.KeyboardEvent) => {
+    if (!unwire || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
+    const selected = edges.find((edge) => edge.selected);
+    const wire = selected && wireOf(selected);
+    if (!wire) return;
+    e.preventDefault();
+    unwire(wire.from, wire.to);
+  };
+  // Wires on this canvas, and only this one, can be deleted from their ×.
+  const parent = useContext(CanvasContext);
+  const context = useMemo(
+    () => (unwire ? { ...parent, actions: { ...parent.actions, unwire } } : parent),
+    [parent, unwire],
+  );
+
   const traceHandlers = useTrace(
     edges,
     useCallback((node: Node) => onNodeClick?.(node.data as NodeData), [onNodeClick]),
   );
 
   return (
-    <div
-      data-embed-theme={theme}
-      className="bg-[var(--embed-bg-primary)] overflow-hidden relative"
-      style={
-        {
-          height,
-          ...CANVAS_WIDTH,
-          '--simten-pin-labels': pinLabelsReadable ? 'block' : 'none',
-        } as CSSProperties
-      }
-      aria-label="Circuit diagram"
-    >
-      <ReactFlow
-        {...traceHandlers}
-        className={hidden ? 'invisible' : undefined}
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodesChange={onNodesChange}
-        onNodeDoubleClick={handleNodeDoubleClick}
-        onNodeMouseEnter={onNodeHover ? handleNodeEnter : undefined}
-        onNodeMouseLeave={onNodeHover ? handleNodeLeave : undefined}
-        onNodeDragStop={(_event, _node, moved) => onPlace?.(moved)}
-        fitView
-        minZoom={0.1}
-        maxZoom={3}
-        fitViewOptions={{
-          padding: FIT_PADDING,
-          ...(focusLabels && {
-            nodes: nodes.filter((n) => focusLabels.has((n.data as NodeData).label ?? n.id)),
-          }),
-        }}
-        nodesDraggable={draggable && !isMobile}
-        nodesConnectable={false}
-        elementsSelectable={true}
-        selectionOnDrag={false}
-        panOnDrag={!isMobile || panOnMobile}
-        zoomOnScroll={true}
-        zoomOnPinch={true}
-        zoomOnDoubleClick={false}
-        preventScrolling={false}
-        proOptions={{ hideAttribution: true }}
-        deleteKeyCode={null}
-        panActivationKeyCode={null}
+    <CanvasContext.Provider value={context}>
+      <div
+        data-embed-theme={theme}
+        onKeyDown={deleteSelected}
+        // While wiring, each pin gets a larger invisible target, for fingers.
+        className={`bg-[var(--embed-bg-primary)] overflow-hidden relative ${onWire ? WIRING_PINS : ''}`}
+        style={
+          {
+            height,
+            ...CANVAS_WIDTH,
+            '--simten-pin-labels': pinLabelsReadable ? 'block' : 'none',
+          } as CSSProperties
+        }
+        aria-label="Circuit diagram"
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={20}
-          size={1}
-          color="var(--embed-dot-color)"
-        />
-        {toolbar && <Panel position="top-left">{toolbar}</Panel>}
-        <Panel position="bottom-left">
-          <CanvasControls onReset={onResetLayout} />
-        </Panel>
-      </ReactFlow>
-      {empty && (
-        <div className="absolute inset-0 flex items-center justify-center text-[var(--embed-text-muted)]">
-          No circuit
-        </div>
-      )}
-    </div>
+        <ReactFlow
+          {...traceHandlers}
+          className={hidden ? 'invisible' : undefined}
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onNodeDoubleClick={handleNodeDoubleClick}
+          onNodeMouseEnter={onNodeHover ? handleNodeEnter : undefined}
+          onNodeMouseLeave={onNodeHover ? handleNodeLeave : undefined}
+          onNodeDragStop={(_event, _node, moved) => onPlace?.(moved)}
+          fitView
+          minZoom={0.1}
+          maxZoom={3}
+          fitViewOptions={{
+            padding: FIT_PADDING,
+            ...(focusLabels && {
+              nodes: nodes.filter((n) => focusLabels.has((n.data as NodeData).label ?? n.id)),
+            }),
+          }}
+          nodesDraggable={draggable && !isMobile}
+          nodesConnectable={!!onWire}
+          onConnect={onWire ? connect : undefined}
+          isValidConnection={isWire}
+          connectionRadius={28}
+          onEdgesChange={unwire ? selectEdges : undefined}
+          elementsSelectable={true}
+          selectionOnDrag={false}
+          panOnDrag={!isMobile || panOnMobile}
+          zoomOnScroll={true}
+          zoomOnPinch={true}
+          zoomOnDoubleClick={false}
+          preventScrolling={false}
+          proOptions={{ hideAttribution: true }}
+          deleteKeyCode={null}
+          panActivationKeyCode={null}
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={20}
+            size={1}
+            color="var(--embed-dot-color)"
+          />
+          {toolbar && <Panel position="top-left">{toolbar}</Panel>}
+          <Panel position="bottom-left">
+            <CanvasControls onReset={onResetLayout} />
+          </Panel>
+        </ReactFlow>
+        {empty && (
+          <div className="absolute inset-0 flex items-center justify-center text-[var(--embed-text-muted)]">
+            No circuit
+          </div>
+        )}
+      </div>
+    </CanvasContext.Provider>
   );
 }

@@ -3,15 +3,25 @@
  */
 
 import { type CircuitIR, elaborate } from '@simten/core/internal';
-import { CircuitCanvas, ClockControls, useSandboxClient, useSimulation } from '@simten/react';
+import {
+  CircuitCanvas,
+  ClockControls,
+  useSandboxClient,
+  useSimulation,
+  type WireEnd,
+} from '@simten/react';
 import {
   AddNodeButton,
   buildGlobalsFor,
   CodeEditor,
   type CodeEditorHandle,
+  EditProblem,
+  insertWire,
   preloadMonaco,
   registerSimtenThemes,
+  removeWire,
   SIMTEN_DARK,
+  useSourceEdits,
 } from '@simten/react/code-editor';
 import { nodeOpened, track } from '@simten/shared/analytics';
 import { ErrorDisplay } from '@simten/shared/error-display';
@@ -289,6 +299,26 @@ function PlayLevel({ level }: { level: Level }) {
   // Clicking a node on the canvas selects its declaration. The last one in the
   // file, since given circuits come before the circuit being built.
   const editor = useRef<CodeEditorHandle>(null);
+  // Wires drawn or deleted on the canvas, written into the code as `.to(…)`.
+  const wiring = useSourceEdits(editor);
+  const wire = useCallback(
+    (from: WireEnd, to: WireEnd) => {
+      const r = wiring.run((src) => insertWire(src, from, to), { focus: false });
+      const seconds = secondsSince(visit.current.opened);
+      if (r?.ok) track('wire_added', { level: level.id, seconds });
+      return r?.ok ?? false;
+    },
+    [wiring, level.id],
+  );
+  const unwire = useCallback(
+    (from: WireEnd, to: WireEnd) => {
+      const r = wiring.run((src) => removeWire(src, from, to), { focus: false });
+      const seconds = secondsSince(visit.current.opened);
+      if (r?.ok) track('wire_removed', { level: level.id, seconds });
+      return r?.ok ?? false;
+    },
+    [wiring, level.id],
+  );
   const revealNode = useCallback((label: string) => {
     const ed = editor.current?.getEditor();
     const lines = ed?.getModel()?.getLinesContent() ?? [];
@@ -640,18 +670,23 @@ function PlayLevel({ level }: { level: Level }) {
                       onPlacementsChange={place}
                       onNodeClick={revealNode}
                       onNodeOpen={onNodeOpen}
+                      onWire={wire}
+                      onUnwire={unwire}
                       toolbar={
-                        <AddNodeButton
-                          editor={editor}
-                          circuits={menu}
-                          onAdded={({ circuit }) =>
-                            track('node_added', {
-                              level: level.id,
-                              circuit,
-                              seconds: secondsSince(visit.current.opened),
-                            })
-                          }
-                        />
+                        <div className="flex min-w-0 items-center gap-2">
+                          <AddNodeButton
+                            editor={editor}
+                            circuits={menu}
+                            onAdded={({ circuit }) =>
+                              track('node_added', {
+                                level: level.id,
+                                circuit,
+                                seconds: secondsSince(visit.current.opened),
+                              })
+                            }
+                          />
+                          <EditProblem problem={wiring.problem} />
+                        </div>
                       }
                     />
                   ) : (
