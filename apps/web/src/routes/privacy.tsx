@@ -66,8 +66,9 @@ function PrivacyPage() {
             grader&apos;s reason, such as a wrong output, which attempt it was and the time on the
             level), a level passed (attempts, time taken, gate count), a level reset, a node added
             from the Add node menu (which circuit from the menu, such as <code>Nand</code> or{' '}
-            <code>Mux2</code>, and the time on the level), the page tour started and finished or
-            closed early (at which card), a level&apos;s circuit opened from the map
+            <code>Mux2</code>, and the time on the level), a wire drawn or deleted on the canvas
+            (with the time on the level), the page tour started and finished or closed early (at
+            which card), a level&apos;s circuit opened from the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and

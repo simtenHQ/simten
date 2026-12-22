@@ -55,4 +55,5 @@ export {
   SIMTEN_DARK,
   SIMTEN_LIGHT,
 } from './themes';
+export { EditProblem, type RunOptions, useSourceEdits } from './useSourceEdits';
 export { type TypeAcquisitionOptions, useTypeAcquisition } from './useTypeAcquisition';

@@ -8,7 +8,8 @@ import {
 import type { WireData } from './circuit-to-flow';
 import type { XY } from './elk-layout';
 import { formatValue, traceFade, useWireTrace } from './trace';
-import { usePortValue } from './values';
+import { useCanvasActions, usePortValue } from './values';
+import { wireOf } from './wiring';
 
 const WIRE_COLORS = {
   TRUE: '#22c55e',
@@ -22,6 +23,9 @@ const WIRE_COLORS = {
  * apart, and a step wire draws that as a small jog halfway along.
  */
 export const STRAIGHT_WIRE_TOLERANCE = 6;
+
+/** How far a selected wire's × sits from the wire, up and to the right. */
+const X_OFFSET = 18;
 
 /** How round a routed wire's corners are, as on React Flow's stepped wires. */
 const CORNER_RADIUS = 5;
@@ -87,7 +91,16 @@ export function WireEdge(props: EdgeProps<Edge<WireData>>) {
       : value !== 0
         ? WIRE_COLORS.TRUE
         : WIRE_COLORS.FALSE;
-  const style = { ...props.style, stroke, ...traceFade(trace !== 'dim') };
+  const { unwire } = useCanvasActions();
+  // A wire that can be deleted shows it's selected by standing out.
+  const chosen = props.selected && unwire !== undefined;
+  const width = Number(props.style?.strokeWidth ?? 2);
+  const style = {
+    ...props.style,
+    stroke,
+    ...(chosen && { strokeWidth: width + 2 }),
+    ...traceFade(trace !== 'dim'),
+  };
   const { sourceX, sourceY, targetX, targetY } = props;
   const route = props.data?.route;
   // The layout's route, while neither end has moved since. A node dragged
@@ -119,7 +132,35 @@ export function WireEdge(props: EdgeProps<Edge<WireData>>) {
         markerEnd={props.markerEnd}
         interactionWidth={props.interactionWidth}
       />
-      {trace === 'pointed' && (
+      {chosen && (
+        <EdgeLabelRenderer>
+          <button
+            type="button"
+            aria-label="Delete wire"
+            title="Delete wire"
+            onClick={() => {
+              const wire = wireOf({
+                source: props.source,
+                target: props.target,
+                sourceHandle: props.sourceHandleId,
+                targetHandle: props.targetHandleId,
+              });
+              if (wire) unwire?.(wire.from, wire.to);
+            }}
+            // `nodrag nopan` keep React Flow from taking the tap as a pan. It
+            // sits off to the side, so a second click where the wire was
+            // clicked, as in a double-click, lands on the wire, not on this.
+            className="nodrag nopan absolute flex h-6 w-6 items-center justify-center rounded-full border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] text-sm leading-none text-[var(--embed-text-primary)] shadow-md hover:border-red-500 hover:text-red-500"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX + X_OFFSET}px, ${labelY - X_OFFSET}px)`,
+              pointerEvents: 'all',
+            }}
+          >
+            ×
+          </button>
+        </EdgeLabelRenderer>
+      )}
+      {trace === 'pointed' && !chosen && (
         <EdgeLabelRenderer>
           <div
             className="absolute pointer-events-none rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--embed-text-secondary)]"

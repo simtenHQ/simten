@@ -11,6 +11,7 @@
  * say why when they can't, rather than guess.
  */
 
+import type { WireEnd } from '../canvas/wiring';
 import {
   appendTo,
   commaBetween,
@@ -32,11 +33,9 @@ import {
 /**
  * One end of a wire: a node's port, or (with `node: ''`) one of the circuit's
  * own ports, written `inputs.x` as a source and `outputs.x` as a target.
+ * The same type the canvas reports wires drawn on it with.
  */
-export interface WireEnd {
-  node: string;
-  port: string;
-}
+export type { WireEnd };
 
 export type InsertWireFailure =
   | 'syntax'

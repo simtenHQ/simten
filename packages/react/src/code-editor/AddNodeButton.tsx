@@ -6,10 +6,10 @@
 
 import { Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { applySourceChange } from './apply-change';
+import { type KeyboardEvent, type RefObject, useMemo, useRef, useState } from 'react';
 import type { CodeEditorHandle } from './CodeEditor';
 import { insertNode } from './insert-node';
+import { EditProblem, useSourceEdits } from './useSourceEdits';
 
 export interface NodeAdded {
   /** The circuit chosen, such as `Nand`. */
@@ -32,7 +32,7 @@ export interface AddNodeButtonProps {
 export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButtonProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { problem, run } = useSourceEdits(editor);
   const list = useRef<HTMLDivElement>(null);
 
   const shown = useMemo(() => {
@@ -40,28 +40,13 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
     return q ? circuits.filter((c) => c.toLowerCase().includes(q)) : circuits;
   }, [circuits, query]);
 
-  // A message about the last try goes stale once the code changes.
-  useEffect(() => {
-    if (!problem) return;
-    const ed = editor.current?.getEditor();
-    const sub = ed?.onDidChangeModelContent(() => setProblem(null));
-    return () => sub?.dispose();
-  }, [problem, editor]);
-
   const add = (circuit: string) => {
     setOpen(false);
-    const ed = editor.current?.getEditor();
-    const model = ed?.getModel();
-    if (!ed || !model) return;
-    const r = insertNode(model.getValue(), circuit, { into });
-    if (!r.ok) {
-      setProblem(r.message);
-      return;
-    }
-    setProblem(null);
-    // The cursor goes at the end of the entry, where a person would keep typing.
-    applySourceChange(ed, r, r.entry.length);
-    onAdded?.({ circuit, name: r.name });
+    const r = run((source) => insertNode(source, circuit, { into }), {
+      // The cursor goes at the end of the entry, where a person would keep typing.
+      cursorAfter: (added) => added.entry.length,
+    });
+    if (r?.ok) onAdded?.({ circuit, name: r.name });
   };
 
   // Up and down move through the list, from the search box too.
@@ -93,7 +78,7 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
             type="button"
             disabled={circuits.length === 0}
             // Styled like the canvas's zoom controls, which it sits above.
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] p-1.5 pr-2 text-xs font-medium text-[var(--embed-text-secondary)] transition-colors hover:opacity-80 disabled:opacity-50"
+            className="flex shrink-0 select-none items-center gap-1 whitespace-nowrap rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] p-1.5 pr-2 text-xs font-medium text-[var(--embed-text-secondary)] transition-colors hover:opacity-80 disabled:opacity-50"
           >
             <Plus className="h-4 w-4" strokeWidth={1.5} />
             Add node
@@ -141,15 +126,7 @@ export function AddNodeButton({ editor, circuits, into, onAdded }: AddNodeButton
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {problem && (
-        <p
-          role="status"
-          className="truncate rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] px-2 py-1 text-xs text-amber-600 dark:text-amber-400"
-          title={problem}
-        >
-          {problem}
-        </p>
-      )}
+      <EditProblem problem={problem} />
     </div>
   );
 }
