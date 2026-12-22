@@ -16,7 +16,7 @@ import {
   SIMTEN_DARK,
   SIMTEN_LIGHT,
 } from '@simten/react/code-editor';
-import { partOpened, track } from '@simten/shared/analytics';
+import { nodeOpened, track } from '@simten/shared/analytics';
 import { Button } from '@simten/shared/primitives/button';
 import {
   ResizableHandle,
@@ -139,7 +139,7 @@ interface EditorWorkspaceProps {
   standalone?: boolean;
 }
 
-const EDITOR_PART_OPENED = partOpened('editor');
+const EDITOR_NODE_OPENED = nodeOpened('editor');
 
 export function EditorWorkspace({
   theme = 'light',
@@ -404,8 +404,8 @@ export function EditorWorkspace({
     [loadExample],
   );
 
-  // The part open on the canvas, in the URL (`?part=cpu.alu`), so it can be linked and Back closes it.
-  const [openPart, setOpenPart] = useUrlParam('part');
+  // The node open on the canvas, in the URL (`?node=cpu.alu`), so it can be linked and Back closes it.
+  const [openNode, setOpenNode] = useUrlParam('node');
 
   // With no code there's nothing to compile, so the example picker stands in.
   const canvas =
@@ -418,9 +418,9 @@ export function EditorWorkspace({
         simulation={simulation}
         theme={theme}
         onLoadMemory={onLoadMemory}
-        onPartOpen={EDITOR_PART_OPENED}
-        openPart={openPart}
-        onOpenPartChange={setOpenPart}
+        onNodeOpen={EDITOR_NODE_OPENED}
+        openNode={openNode}
+        onOpenNodeChange={setOpenNode}
       />
     );
 
