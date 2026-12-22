@@ -9,7 +9,7 @@
  * each output, around the circuit as one box (`ports-view.ts`). Clicking a
  * switch, or typing into a number input, calls the simulation's actions.
  * Double-clicking a composite opens its insides as a live view of the same
- * simulation, with breadcrumbs (`CompositeInspectorDialog`). Clicking a part
+ * simulation, with breadcrumbs (`CompositeInspectorDialog`). Clicking a node
  * lights what feeds it, and hovering a wire lights its net (`trace.tsx`).
  * Everything else here is how it looks.
  */
@@ -39,7 +39,7 @@ import { resolveDrillTarget } from './drill-target';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import { hasPorts, portsView, withPortParts } from './ports-view';
-import { rectOfPart } from './reveal';
+import { rectOfNode } from './reveal';
 import { type SidePart, sideParts } from './side-parts';
 import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
 import { type CanvasActions, useValueStore } from './values';
@@ -87,49 +87,49 @@ export interface CircuitCanvasProps {
    */
   onLoadMemory?: (path: string, contents: Map<number, number>) => void;
   /**
-   * Called with a part's label when someone clicks it on the canvas, or in the
-   * circuit's own level of the drill-down, so a page can show where the part
-   * is declared. The canvas lights what feeds the part either way.
+   * Called with a node's label when someone clicks it on the canvas, or in the
+   * circuit's own level of the drill-down, so a page can show where the node
+   * is declared. The canvas lights what feeds the node either way.
    */
-  onPartClick?: (label: string) => void;
+  onNodeClick?: (label: string) => void;
   /**
-   * Called when a part's insides open in the drill-down, so a page can see
-   * which parts people look inside. The canvas reports nothing itself.
+   * Called when a node's insides open in the drill-down, so a page can see
+   * which circuits people look inside. The canvas reports nothing itself.
    */
-  onPartOpen?: (part: OpenedPart) => void;
+  onNodeOpen?: (node: OpenedNode) => void;
   /**
-   * The part open in the drill-down, as its dotted path (`cpu.alu`), '' for
-   * none. Give it with `onOpenPartChange` to keep the open part in a URL:
-   * the canvas opens down to it, and reports each part opened or closed.
+   * The node open in the drill-down, as its dotted path (`cpu.alu`), '' for
+   * none. Give it with `onOpenNodeChange` to keep the open node in a URL:
+   * the canvas opens down to it, and reports each node opened or closed.
    */
-  openPart?: string;
-  onOpenPartChange?: (path: string) => void;
+  openNode?: string;
+  onOpenNodeChange?: (path: string) => void;
   /**
    * Controls for the canvas's top-left corner, inset like its zoom controls,
    * such as `AddNodeButton` from `@simten/react/code-editor`. Hidden while a
-   * part is open in the drill-down, which covers the canvas.
+   * node is open in the drill-down, which covers the canvas.
    */
   toolbar?: ReactNode;
 }
 
-/** A part whose insides were opened in the drill-down. */
-export interface OpenedPart {
-  /** Its component, such as `HalfAdder`. */
-  component: string;
-  /** How deep: 1 for a part on the canvas, 2 for a part inside that, and so on. */
+/** A node whose insides were opened in the drill-down. */
+export interface OpenedNode {
+  /** Its circuit, such as `HalfAdder`. */
+  circuit: string;
+  /** How deep: 1 for a node on the canvas, 2 for a node inside that, and so on. */
   depth: number;
-  /** Whether Simten's standard library has a component of this name, rather than only the page's circuit. */
+  /** Whether Simten's standard library has a circuit of this name, rather than only the page's circuit. */
   library: boolean;
   /** Whether this is the gate-level build of a primitive, opened from the primitive. */
   reference: boolean;
 }
 
-const inLibrary = (component: string) =>
-  getStdLibrary().definitions.resolveCircuit(component) !== undefined;
+const inLibrary = (circuit: string) =>
+  getStdLibrary().definitions.resolveCircuit(circuit) !== undefined;
 
-function opened(frame: InspectorFrame, depth: number): OpenedPart {
+function opened(frame: InspectorFrame, depth: number): OpenedNode {
   return {
-    component: frame.componentName,
+    circuit: frame.componentName,
     depth,
     library: inLibrary(frame.componentName),
     reference: frame.reference !== undefined,
@@ -151,7 +151,7 @@ function useSideParts(
   return useByValue(sideParts(peripherals, onCanvas, circuit, definitions));
 }
 
-/** How long the pointer rests on a part before its insides are got ready. */
+/** How long the pointer rests on a node before its insides are got ready. */
 const REST_MS = 150;
 
 export function CircuitCanvas({
@@ -165,10 +165,10 @@ export function CircuitCanvas({
   draggable,
   autoLayout,
   onLoadMemory,
-  onPartClick,
-  onPartOpen,
-  openPart,
-  onOpenPartChange,
+  onNodeClick,
+  onNodeOpen,
+  openNode,
+  onOpenNodeChange,
   toolbar,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
@@ -206,12 +206,12 @@ export function CircuitCanvas({
     [actions, loadMemory],
   );
 
-  /** Holds the canvas, to find where an opened part is drawn. */
+  /** Holds the canvas, to find where an opened node is drawn. */
   const canvasRef = useRef<HTMLDivElement>(null);
   // The drill-down: a stack of frames, the composite opened and each opened inside it.
   const [stack, setStack] = useState<InspectorFrame[]>([]);
 
-  // The part the pointer rests on, got ready to open: its insides mounted and
+  // The node the pointer rests on, got ready to open: its insides mounted and
   // laid out unseen, at low priority so it never gets in the way, so opening
   // it shows them at once. `depth` is how deep the level it's in is.
   const [prepared, setPrepared] = useState<{ frame: InspectorFrame; depth: number } | null>(null);
@@ -244,55 +244,55 @@ export function CircuitCanvas({
       const frame = drawnDefinitions && resolveDrillTarget(node, drawnDefinitions);
       if (!frame) return;
       setStack([
-        { ...frame, from: rectOfPart(canvasRef.current, node.nodeId), fromNode: node.nodeId },
+        { ...frame, from: rectOfNode(canvasRef.current, node.nodeId), fromNode: node.nodeId },
       ]);
-      onPartOpen?.(opened(frame, 1));
+      onNodeOpen?.(opened(frame, 1));
     },
-    [drawnDefinitions, onPartOpen],
+    [drawnDefinitions, onNodeOpen],
   );
   const push = useCallback(
     (frame: InspectorFrame) => {
       setStack((s) => [...s, frame]);
-      onPartOpen?.(opened(frame, stack.length + 1));
+      onNodeOpen?.(opened(frame, stack.length + 1));
     },
-    [onPartOpen, stack.length],
+    [onNodeOpen, stack.length],
   );
-  const partClicked = useCallback(
-    (node: NodeData) => onPartClick?.(node.label ?? node.nodeId),
-    [onPartClick],
+  const nodeClicked = useCallback(
+    (node: NodeData) => onNodeClick?.(node.label ?? node.nodeId),
+    [onNodeClick],
   );
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const close = useCallback(() => setStack([]), []);
   const navigate = useCallback((index: number) => setStack((s) => s.slice(0, index + 1)), []);
 
-  // The open part, kept in step with `openPart`. A new `openPart` came from
+  // The open node, kept in step with `openNode`. A new `openNode` came from
   // outside (a link, the back button), so the canvas opens down to it; a new
-  // open part came from here, so it's reported, and `synced` remembers it so
+  // open node came from here, so it's reported, and `synced` remembers it so
   // the page's echo of it isn't taken for a change from outside. A path that
   // stops matching opens as far as it can, and that's reported back.
   const openedPath = pathOfStack(stack);
-  const reportRef = useRef(onOpenPartChange);
-  reportRef.current = onOpenPartChange;
+  const reportRef = useRef(onOpenNodeChange);
+  reportRef.current = onOpenNodeChange;
   const synced = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (openPart === undefined || !drawn || !drawnDefinitions) return;
-    if (openPart !== synced.current) {
-      synced.current = openPart;
-      if (openPart === openedPath) return;
-      const opened = stackForPath(drawn, drawnDefinitions, openPart);
+    if (openNode === undefined || !drawn || !drawnDefinitions) return;
+    if (openNode !== synced.current) {
+      synced.current = openNode;
+      if (openNode === openedPath) return;
+      const opened = stackForPath(drawn, drawnDefinitions, openNode);
       setStack(opened);
       const reached = pathOfStack(opened);
-      if (reached !== openPart) {
+      if (reached !== openNode) {
         synced.current = reached;
         reportRef.current?.(reached);
       }
       return;
     }
-    if (openedPath !== openPart) {
+    if (openedPath !== openNode) {
       synced.current = openedPath;
       reportRef.current?.(openedPath);
     }
-  }, [openPart, openedPath, drawn, drawnDefinitions]);
+  }, [openNode, openedPath, drawn, drawnDefinitions]);
 
   // Inline layouts, placements and focus lists are new objects on every render; compare them by value.
   const stableLayout = useByValue(layout);
@@ -331,7 +331,7 @@ export function CircuitCanvas({
           actions={canvasActions}
           sideParts={side}
           onNodeDoubleClick={open}
-          onNodeClick={partClicked}
+          onNodeClick={nodeClicked}
           onNodeHover={prepareOnCanvas}
           height={height}
           theme={theme}
@@ -362,7 +362,7 @@ export function CircuitCanvas({
             onPopLevel={pop}
             onPushLevel={push}
             onNavigate={navigate}
-            onPartClick={partClicked}
+            onNodeClick={nodeClicked}
           />
         </div>
       )}
@@ -371,7 +371,7 @@ export function CircuitCanvas({
 }
 
 /**
- * The open part's dotted path: the deepest frame's, or for a primitive's
+ * The open node's dotted path: the deepest frame's, or for a primitive's
  * gate-level reference build, that primitive's. '' with nothing open.
  */
 function pathOfStack(stack: readonly InspectorFrame[]): string {
@@ -381,9 +381,9 @@ function pathOfStack(stack: readonly InspectorFrame[]): string {
 }
 
 /**
- * The frames that open down to `path`, a part at a time, as double-clicking
+ * The frames that open down to `path`, a node at a time, as double-clicking
  * each would (`resolveDrillTarget`), for as far as the path matches. A circuit
- * drawn as one box opens first, since its parts are inside it.
+ * drawn as one box opens first, since its nodes are inside it.
  */
 function stackForPath(
   drawn: DrawnCircuit,
@@ -416,7 +416,7 @@ function stackForPath(
     const node = nodes.find((n) => n.id === id);
     const at = prefix ? `${prefix}.${id}` : id;
     const frame = node && open(node, at);
-    // A primitive's reference build is the end of a path: its parts aren't in the session.
+    // A primitive's reference build is the end of a path: its nodes aren't in the session.
     if (!frame || frame.reference) break;
     nodes = frame.componentDef.nodes;
     prefix = at;

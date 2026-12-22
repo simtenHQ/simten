@@ -188,9 +188,9 @@ interface FlowCanvasProps {
   /** Called with every placement when a drag ends, and with none to reset the layout. */
   onPlacementsChange?: (next: Placements) => void;
   onNodeDoubleClick?: (nodeData: NodeData) => void;
-  /** A part was clicked. The canvas also lights what feeds it. */
+  /** A node was clicked. The canvas also lights what feeds it. */
   onNodeClick?: (nodeData: NodeData) => void;
-  /** The pointer moved onto a part, or off it (`null`). */
+  /** The pointer moved onto a node, or off it (`null`). */
   onNodeHover?: (nodeData: NodeData | null) => void;
   height?: number | string;
   focus?: string | readonly string[];

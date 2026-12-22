@@ -5,7 +5,7 @@
  * Cookieless: nothing is stored in the browser, so there is no consent
  * banner, and PostHog counts visitors with a hash it rotates daily. Only the
  * events and properties declared in `Events` are sent, plus pageviews and
- * crashes, with every URL redacted (`./redact`): never circuit source, part
+ * crashes, with every URL redacted (`./redact`): never circuit source, node
  * or wire names, or share links.
  *
  * Production builds send (`startAnalytics`'s `production`); development
@@ -70,12 +70,12 @@ export interface Events {
    */
   level_previewed: { level: string };
   /**
-   * A part's insides opened in a canvas's drill-down. `component` is the
-   * component's name only when the standard library has it; a component the
+   * A node's insides opened in a canvas's drill-down. `circuit` is the
+   * circuit's name only when the standard library has it; a circuit the
    * player or page defined is `custom`, since its name is theirs.
    */
-  part_opened: {
-    component: string;
+  node_opened: {
+    circuit: string;
     depth: number;
     reference: boolean;
     where: 'level' | 'map' | 'editor' | 'page';
@@ -209,21 +209,21 @@ export function track<E extends keyof Events>(
   else early.push(send);
 }
 
-/** What a canvas reports about a part it opened (`CircuitCanvas`'s `onPartOpen`). */
-interface OpenedPart {
-  component: string;
+/** What a canvas reports about a node it opened (`CircuitCanvas`'s `onNodeOpen`). */
+interface OpenedNode {
+  circuit: string;
   depth: number;
   library: boolean;
   reference: boolean;
 }
 
-/** An `onPartOpen` handler recording `part_opened` for a canvas at `where`. */
-export const partOpened =
-  (where: Events['part_opened']['where'], level?: string) => (part: OpenedPart) =>
-    track('part_opened', {
-      component: part.library ? part.component : 'custom',
-      depth: part.depth,
-      reference: part.reference,
+/** An `onNodeOpen` handler recording `node_opened` for a canvas at `where`. */
+export const nodeOpened =
+  (where: Events['node_opened']['where'], level?: string) => (node: OpenedNode) =>
+    track('node_opened', {
+      circuit: node.library ? node.circuit : 'custom',
+      depth: node.depth,
+      reference: node.reference,
       where,
       ...(level !== undefined && { level }),
     });

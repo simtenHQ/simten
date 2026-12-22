@@ -1,12 +1,12 @@
 /**
- * Opening a part grows the view of its insides out of the part's box, and
+ * Opening a node grows the view of its insides out of the node's box, and
  * closing shrinks it back in. One thing moves a long way, the view; the level
- * the part is in only dims and leans in a little, for depth.
+ * the node is in only dims and leans in a little, for depth.
  *
  * The zoom starts on the click, whether or not the view is ready. The view
  * mounts a canvas, which takes a few frames to lay out, and the canvas
  * measures its pins as drawn, so it lays out unseen at full size. Meanwhile a
- * plain card in the part's colour grows from the part, just behind the view,
+ * plain card in the node's colour grows from the node, just behind the view,
  * with a spinner if the wait gets long enough to notice; these run on the
  * compositor and keep moving while the page is busy. When the view is ready
  * it fades in over the card, in step with the zoom wherever it has got to.
@@ -15,7 +15,7 @@
  * React renders during the animation.
  */
 
-/** A part's box on screen, in viewport pixels. */
+/** A node's box on screen, in viewport pixels. */
 export interface ScreenRect {
   x: number;
   y: number;
@@ -27,7 +27,7 @@ const OPEN_MS = 320;
 const CLOSE_MS = 260;
 const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 const RADIUS = 8;
-/** How far the level behind leans in, and how far it dims, as a part opens. */
+/** How far the level behind leans in, and how far it dims, as a node opens. */
 const LEAN = 1.04;
 const DIM = 0.35;
 /** How long the insides take to fade in over the card once they're ready. */
@@ -42,21 +42,21 @@ const QUIET_FRAMES = 2;
 /** Start anyway after this long, so a slow page still opens. */
 const MAX_WAIT_MS = 800;
 
-/** A part as a canvas draws it, by node id. */
-export function partElement(canvas: Element | null, nodeId: string): HTMLElement | undefined {
+/** A node as a canvas draws it, by node id. */
+export function nodeElement(canvas: Element | null, nodeId: string): HTMLElement | undefined {
   const nodes = canvas?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [];
   return [...nodes].find((n) => n.getAttribute('data-id') === nodeId);
 }
 
-/** Where a canvas draws one of its parts, by node id. */
-export function rectOfPart(canvas: Element | null, nodeId: string): ScreenRect | undefined {
-  const r = partElement(canvas, nodeId)?.getBoundingClientRect();
+/** Where a canvas draws one of its nodes, by node id. */
+export function rectOfNode(canvas: Element | null, nodeId: string): ScreenRect | undefined {
+  const r = nodeElement(canvas, nodeId)?.getBoundingClientRect();
   return r && { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
-/** A part's colour: the first element in it that has one. */
-function colourOf(part: Element | null | undefined): string {
-  const painted = [part, ...(part?.querySelectorAll('*') ?? [])].find((el) => {
+/** A node's colour: the first element in it that has one. */
+function colourOf(node: Element | null | undefined): string {
+  const painted = [node, ...(node?.querySelectorAll('*') ?? [])].find((el) => {
     const bg = el && getComputedStyle(el).backgroundColor;
     return bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)';
   });
@@ -64,12 +64,12 @@ function colourOf(part: Element | null | undefined): string {
 }
 
 /**
- * Laid just behind `view`, the size of `frame`: a plain card in the part's
- * colour that grows from the part, and a spinner in the middle that shows
+ * Laid just behind `view`, the size of `frame`: a plain card in the node's
+ * colour that grows from the node, and a spinner in the middle that shows
  * once the wait passes `SPINNER_DELAY_MS`. They share the view's stacking
  * context and come before it, so the view fades in over them.
  */
-function standIn(view: HTMLElement, frame: DOMRect, part: Element | null | undefined) {
+function standIn(view: HTMLElement, frame: DOMRect, node: Element | null | undefined) {
   const origin = (view.offsetParent ?? document.body).getBoundingClientRect();
   const z = getComputedStyle(view).zIndex;
   const place = (el: HTMLElement, style: Partial<CSSStyleDeclaration>) => {
@@ -83,7 +83,7 @@ function standIn(view: HTMLElement, frame: DOMRect, part: Element | null | undef
     top: `${frame.top - origin.top}px`,
     width: `${frame.width}px`,
     height: `${frame.height}px`,
-    background: colourOf(part),
+    background: colourOf(node),
     borderRadius: `${RADIUS}px`,
   });
   const spinner = place(document.createElement('div'), {
@@ -120,9 +120,9 @@ function standIn(view: HTMLElement, frame: DOMRect, part: Element | null | undef
 }
 
 /**
- * Takes the marks a click left (a part's open button and blue outline) off a
+ * Takes the marks a click left (a node's open button and blue outline) off a
  * level while it moves, and gives back a function that puts them back. It's
- * an attribute the button's and part's own classes look for, never the parts'
+ * an attribute the button's and node's own classes look for, never the nodes'
  * inline styles, which React draws and would lose track of.
  */
 function quieten(level: HTMLElement | null | undefined): () => void {
@@ -155,7 +155,7 @@ function settled(view: HTMLElement): Promise<void> {
 /**
  * Clears what an earlier zoom left on an element. A view that closed is left
  * shrunk into its box and see-through, and the canvas keeps its elements
- * mounted to reuse (a part got ready, a level gone back to), so the next zoom
+ * mounted to reuse (a node got ready, a level gone back to), so the next zoom
  * starts from that unless it's cleared.
  */
 export function clearZooms(...elements: (HTMLElement | null | undefined)[]) {
@@ -168,7 +168,7 @@ const stillPlease = () =>
 
 const centre = (r: DOMRect) => [r.left + r.width / 2, r.top + r.height / 2] as const;
 
-/** The view, shrunk to cover the part's box and clipped to its shape, and whole. */
+/** The view, shrunk to cover the node's box and clipped to its shape, and whole. */
 function viewEnds(frame: DOMRect, box: ScreenRect): Keyframe[] {
   const s = Math.max(box.w / frame.width, box.h / frame.height);
   const [vx, vy] = centre(frame);
@@ -183,10 +183,10 @@ function viewEnds(frame: DOMRect, box: ScreenRect): Keyframe[] {
   ];
 }
 
-/** The level behind, at rest and leaning in towards the part, dimmed. */
+/** The level behind, at rest and leaning in towards the node, dimmed. */
 function leanEnds(level: DOMRect, box: ScreenRect): Keyframe[] {
   const [ux, uy] = centre(level);
-  // Scaling about the level's centre, then moving, keeps the part where it is.
+  // Scaling about the level's centre, then moving, keeps the node where it is.
   const tx = (box.x + box.w / 2 - ux) * (1 - LEAN);
   const ty = (box.y + box.h / 2 - uy) * (1 - LEAN);
   return [
@@ -195,7 +195,7 @@ function leanEnds(level: DOMRect, box: ScreenRect): Keyframe[] {
   ];
 }
 
-/** The card: the part's box, stretched to the view's frame. A plain card can stretch. */
+/** The card: the node's box, stretched to the view's frame. A plain card can stretch. */
 function cardEnds(frame: DOMRect, box: ScreenRect): Keyframe[] {
   const [vx, vy] = centre(frame);
   const dx = box.x + box.w / 2 - vx;
@@ -211,16 +211,16 @@ function cardEnds(frame: DOMRect, box: ScreenRect): Keyframe[] {
 export interface Zoom {
   /** The view that opens or closes. */
   view: HTMLElement | null;
-  /** The part's box on screen. */
+  /** The node's box on screen. */
   box: ScreenRect | undefined;
-  /** The part itself, when it's still drawn: the card takes its colour. */
-  part?: Element | null;
-  /** The level the part is drawn in, when it's behind the view: it leans in and dims. */
+  /** The node itself, when it's still drawn: the card takes its colour. */
+  node?: Element | null;
+  /** The level the node is drawn in, when it's behind the view: it leans in and dims. */
   under?: HTMLElement | null;
 }
 
-/** Zoom into a part: `view` grows out of its box. Resolves when done, with everything as it was. */
-export async function zoomIn({ view, box, part, under }: Zoom): Promise<void> {
+/** Zoom into a node: `view` grows out of its box. Resolves when done, with everything as it was. */
+export async function zoomIn({ view, box, node, under }: Zoom): Promise<void> {
   if (!view || typeof view.animate !== 'function') return;
   clearZooms(view, under);
   if (!box || stillPlease()) return;
@@ -228,7 +228,7 @@ export async function zoomIn({ view, box, part, under }: Zoom): Promise<void> {
   const timing: KeyframeAnimationOptions = { duration: OPEN_MS, easing: EASE, fill: 'both' };
   const restore = quieten(under);
   const lean = under?.animate(leanEnds(under.getBoundingClientRect(), box), timing);
-  const stand = standIn(view, frame, part);
+  const stand = standIn(view, frame, node);
   const stretch = stand.card.animate(cardEnds(frame, box), timing);
 
   view.style.opacity = '0';
@@ -252,7 +252,7 @@ export async function zoomIn({ view, box, part, under }: Zoom): Promise<void> {
 }
 
 /**
- * Zoom out of a part: `view` shrinks back into its box. Resolves when done,
+ * Zoom out of a node: `view` shrinks back into its box. Resolves when done,
  * with `view` left as the box, since it's about to go.
  */
 export async function zoomOut({ view, box, under }: Zoom): Promise<void> {
