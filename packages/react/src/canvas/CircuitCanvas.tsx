@@ -38,9 +38,9 @@ import { CompositeInspectorDialog } from './CompositeInspectorDialog';
 import { resolveDrillTarget } from './drill-target';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
-import { hasPorts, portsView, withPortParts } from './ports-view';
+import { hasPorts, portsView, withPortCircuits } from './ports-view';
 import { rectOfNode } from './reveal';
-import { type SidePart, sideParts } from './side-parts';
+import { type SideNode, sideNodes } from './side-nodes';
 import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
 import { type CanvasActions, useValueStore } from './values';
 
@@ -141,14 +141,14 @@ function opened(frame: InspectorFrame, depth: number): OpenedNode {
  * by session path: nested inside a composite, or inside the box. Kept by
  * value, so it changes only when the set of them does, not on every update.
  */
-function useSideParts(
+function useSideNodes(
   peripherals: ReadonlyMap<string, PeripheralValue>,
   drawn: DrawnCircuit | null,
   circuit: CircuitIR | null,
   definitions: CircuitDefinitions | null,
-): readonly SidePart[] {
+): readonly SideNode[] {
   const onCanvas = new Set(drawn?.nodes.map((n) => n.id));
-  return useByValue(sideParts(peripherals, onCanvas, circuit, definitions));
+  return useByValue(sideNodes(peripherals, onCanvas, circuit, definitions));
 }
 
 /** How long the pointer rests on a node before its insides are got ready. */
@@ -182,11 +182,11 @@ export function CircuitCanvas({
     [circuit],
   );
   const drawnDefinitions = useMemo(
-    () => (definitions ? withPortParts(definitions) : null),
+    () => (definitions ? withPortCircuits(definitions) : null),
     [definitions],
   );
   const values = useValueStore(state.portValues, state.peripheralState);
-  const side = useSideParts(state.peripheralState, drawn, circuit, definitions);
+  const side = useSideNodes(state.peripheralState, drawn, circuit, definitions);
 
   // One identity for the canvas's life, so an update redraws only what changed.
   const loadMemoryRef = useRef(onLoadMemory);
@@ -329,7 +329,7 @@ export function CircuitCanvas({
           definitions={drawnDefinitions}
           values={values}
           actions={canvasActions}
-          sideParts={side}
+          sideNodes={side}
           onNodeDoubleClick={open}
           onNodeClick={nodeClicked}
           onNodeHover={prepareOnCanvas}

@@ -12,7 +12,7 @@ import type { Edge, Node as ReactFlowNode } from '@xyflow/react';
 import type { NodeData, PixelSource } from '../nodes';
 import { nodeWidth } from './dagre-layout';
 import type { XY } from './elk-layout';
-import type { SidePart } from './side-parts';
+import type { SideNode } from './side-nodes';
 import type { DrawnCircuit, DrawnNode, Positions } from './types';
 
 /** Buses draw heavier than single bits, as on a schematic. Width isn't shown, only bit vs bus. */
@@ -258,40 +258,40 @@ function projectNode(
   };
 }
 
-/** The start of a side part's node id. */
-export const SIDE_PART_PREFIX = '__virtual_side_';
+/** The start of a side node's id. */
+export const SIDE_NODE_PREFIX = '__virtual_side_';
 
-/** Heights the side parts are stacked by: a console or UART, and a display. */
+/** Heights the side nodes are stacked by: a console or UART, and a display. */
 const SIDE_HEIGHT = { text: 250, display: 600 };
 
 /**
  * Consoles, UARTs and displays nested inside composites, drawn as nodes of
  * their own at the side, so their output shows on the top-level canvas.
  */
-function sideNodes(parts: readonly SidePart[], x: number): ReactFlowNode<NodeData>[] {
+function sideFlowNodes(sides: readonly SideNode[], x: number): ReactFlowNode<NodeData>[] {
   let y = 50;
-  return parts.map((part, index) => {
-    const segments = part.path.split('.');
-    const shortLabel = segments.length > 1 ? segments.slice(-2).join('.') : part.path;
+  return sides.map((side, index) => {
+    const segments = side.path.split('.');
+    const shortLabel = segments.length > 1 ? segments.slice(-2).join('.') : side.path;
     const position = { x, y };
     const base = {
-      id: `${SIDE_PART_PREFIX}${index}`,
+      id: `${SIDE_NODE_PREFIX}${index}`,
       position,
       selected: false,
       selectable: false,
       deletable: false,
     };
-    if (part.kind === 'PaletteDisplay') {
+    if (side.kind === 'PaletteDisplay') {
       y += SIDE_HEIGHT.display;
       return {
         ...base,
         type: 'paletteDisplayNode',
         data: {
-          nodeId: part.path,
-          path: part.path,
+          nodeId: side.path,
+          path: side.path,
           componentRef: 'PaletteDisplay',
           label: shortLabel,
-          arguments: part.arguments,
+          arguments: side.arguments,
           inputCount: 4,
           outputCount: 0,
           inputNames: ['x', 'y', 'color', 'we'],
@@ -300,14 +300,14 @@ function sideNodes(parts: readonly SidePart[], x: number): ReactFlowNode<NodeDat
       };
     }
     y += SIDE_HEIGHT.text;
-    const isUart = part.kind === 'UART_TX';
+    const isUart = side.kind === 'UART_TX';
     return {
       ...base,
       type: isUart ? 'uartTxNode' : 'consoleNode',
       data: {
-        nodeId: part.path,
-        path: part.path,
-        componentRef: part.kind,
+        nodeId: side.path,
+        path: side.path,
+        componentRef: side.kind,
         label: isUart ? `UART (${shortLabel})` : `Console (${shortLabel})`,
         inputCount: isUart ? 4 : 2,
         outputCount: 1,
@@ -325,7 +325,7 @@ export interface Projection {
 
 /**
  * The nodes and wires for `circuit`, which sits at `path` in its session.
- * A node without a position isn't drawn. `sideParts` are the consoles, UARTs
+ * A node without a position isn't drawn. `sideNodes` are the consoles, UARTs
  * and displays nested out of sight, to draw at the side.
  */
 export function projectCircuit(
@@ -333,7 +333,7 @@ export function projectCircuit(
   positions: Positions,
   definitions: CircuitDefinitions,
   path = '',
-  sideParts: readonly SidePart[] = [],
+  sideNodes: readonly SideNode[] = [],
 ): Projection {
   const keys = new SessionKeys(circuit, definitions, path);
 
@@ -354,7 +354,7 @@ export function projectCircuit(
     0,
     ...circuit.nodes.map((n) => (positions[n.id]?.x ?? 0) + nodeWidth(n.componentRef)),
   );
-  nodes.push(...sideNodes(sideParts, right + 60));
+  nodes.push(...sideFlowNodes(sideNodes, right + 60));
 
   const edges = circuit.connections.map(
     (connection): Edge<WireData> => ({

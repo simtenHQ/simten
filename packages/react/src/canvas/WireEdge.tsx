@@ -17,7 +17,7 @@ const WIRE_COLORS = {
 };
 
 /**
- * Pins closer than this vertically get a level wire. Layout centres parts
+ * Pins closer than this vertically get a level wire. Layout centres nodes
  * of different heights, so two pins that read as level often sit a few pixels
  * apart, and a step wire draws that as a small jog halfway along.
  */
@@ -90,7 +90,7 @@ export function WireEdge(props: EdgeProps<Edge<WireData>>) {
   const style = { ...props.style, stroke, ...traceFade(trace !== 'dim') };
   const { sourceX, sourceY, targetX, targetY } = props;
   const route = props.data?.route;
-  // The layout's route, while neither end has moved since. A part dragged
+  // The layout's route, while neither end has moved since. A node dragged
   // away takes its wires back to a plain stepped path.
   const routed =
     route && at(route[0], sourceX, sourceY) && at(route.at(-1), targetX, targetY) ? route : null;

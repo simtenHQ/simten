@@ -6,10 +6,10 @@
 
 import type { CircuitDefinitions, CircuitIR, PeripheralValue } from '@simten/core/internal';
 
-/** The parts drawn at the side, by the std part each one is. */
+/** The nodes drawn at the side, by the std circuit each one is. */
 export type SideKind = 'Console' | 'UART_TX' | 'PaletteDisplay';
 
-export interface SidePart {
+export interface SideNode {
   /** Its session path, which keys its peripheral state. */
   path: string;
   kind: SideKind;
@@ -38,25 +38,25 @@ export function nodeAt(
 
 /**
  * The peripherals in `peripherals` the canvas doesn't already draw (`onCanvas`
- * holds the drawn nodes' ids), each with the part it is. A path that doesn't
- * resolve but holds text is taken for a console, as before the parts were
+ * holds the drawn nodes' ids), each with the circuit it is. A path that doesn't
+ * resolve but holds text is taken for a console, as before the nodes were
  * looked up.
  */
-export function sideParts(
+export function sideNodes(
   peripherals: ReadonlyMap<string, PeripheralValue>,
   onCanvas: ReadonlySet<string>,
   circuit: CircuitIR | null,
   definitions: CircuitDefinitions | null,
-): SidePart[] {
-  const parts: SidePart[] = [];
+): SideNode[] {
+  const found: SideNode[] = [];
   for (const [path, value] of peripherals) {
     if (onCanvas.has(path)) continue;
     const node = circuit && definitions ? nodeAt(circuit, definitions, path) : undefined;
     if (node && isSideKind(node.componentRef)) {
-      parts.push({ path, kind: node.componentRef, arguments: node.arguments });
+      found.push({ path, kind: node.componentRef, arguments: node.arguments });
     } else if (!node && typeof value === 'string') {
-      parts.push({ path, kind: path.toLowerCase().includes('uart') ? 'UART_TX' : 'Console' });
+      found.push({ path, kind: path.toLowerCase().includes('uart') ? 'UART_TX' : 'Console' });
     }
   }
-  return parts;
+  return found;
 }

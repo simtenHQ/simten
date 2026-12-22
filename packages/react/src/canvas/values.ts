@@ -38,7 +38,7 @@ export interface CanvasActions {
   set?: (path: string, value: number) => void;
   /** Load a program onto a memory, or clear it with an empty map. */
   loadMemory?: (path: string, contents: Map<number, number>) => void;
-  /** Open a part that opens, as double-clicking it does. `FlowCanvas` sets it from `onNodeDoubleClick`. */
+  /** Open a node that opens, as double-clicking it does. `FlowCanvas` sets it from `onNodeDoubleClick`. */
   open?: (node: NodeData) => void;
 }
 
@@ -116,7 +116,7 @@ const EMPTY_STORE: ValueStore = { get: () => NO_VALUES, subscribe: () => () => {
 export const CanvasContext = createContext<{
   values: ValueStore;
   actions: CanvasActions;
-  /** What's traced: a hovered wire's net, a clicked part's inputs (`trace.tsx`). */
+  /** What's traced: a hovered wire's net, a clicked node's inputs (`trace.tsx`). */
   trace?: TraceStore;
 }>({
   values: EMPTY_STORE,

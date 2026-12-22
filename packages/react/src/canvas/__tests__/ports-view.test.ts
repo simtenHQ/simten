@@ -9,7 +9,7 @@ import { internalsOf, nodesOf } from '@simten/core/internal';
 import { And, Xor } from '@simten/core/std';
 import { describe, expect, it } from 'vitest';
 import { projectCircuit } from '../circuit-to-flow';
-import { hasPorts, portsView, withPortParts } from '../ports-view';
+import { hasPorts, portsView, withPortCircuits } from '../ports-view';
 
 const HalfAdder = circuit('ViewHalfAdder', {
   inputs: { a: bit, b: bit, unused: bus(4) },
@@ -23,7 +23,7 @@ const HalfAdder = circuit('ViewHalfAdder', {
   ],
 });
 const IR = internalsOf(HalfAdder).ir;
-const definitions = withPortParts({
+const definitions = withPortCircuits({
   resolveCircuit: (name) => (name === IR.name ? IR : undefined),
 });
 

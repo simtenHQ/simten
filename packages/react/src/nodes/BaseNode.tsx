@@ -16,7 +16,7 @@ export interface PortConfig {
 /** Vertical room per pin, so a block with many pins grows instead of squeezing them together. */
 export const PIN_PITCH = 18;
 /**
- * How far a pin's dot sits outside its part, so the dot reads as a connector
+ * How far a pin's dot sits outside its node, so the dot reads as a connector
  * on the edge rather than part of the outline. Shared with gates.
  */
 export const PIN_OFFSET = 6;
@@ -71,7 +71,7 @@ interface BaseNodeProps {
   selected?: boolean;
   className?: string;
   showPortLabels?: boolean;
-  /** The part, when it opens (`opening`): it gets a button that opens it. */
+  /** The node, when it opens (`opening`): it gets a button that opens it. */
   opens?: NodeData;
 }
 
@@ -88,7 +88,7 @@ export function BaseNode({
     <div
       className={cn(
         'group/node relative flex flex-col justify-center rounded-lg border-2 bg-[var(--embed-bg-secondary)] shadow-md transition-all',
-        // A selected part's outline drops while its level zooms (`canvas/reveal.ts`).
+        // A selected node's outline drops while its level zooms (`canvas/reveal.ts`).
         selected
           ? 'border-blue-500 shadow-lg [[data-zooming]_&]:border-[var(--embed-border-node)]'
           : 'border-[var(--embed-border-node)]',

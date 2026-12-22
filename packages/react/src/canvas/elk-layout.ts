@@ -1,10 +1,10 @@
 /**
- * ELK layout: parts in columns with the circuit's inputs down the left and its
+ * ELK layout: nodes in columns with the circuit's inputs down the left and its
  * outputs down the right, each in the order they were declared, and every wire
  * routed at right angles in a track of its own.
  *
- * It runs on the parts as React Flow measured them, so each pin is exactly
- * where its dot is drawn and a wire ends on it, whatever kind of part it is.
+ * It runs on the nodes as React Flow measured them, so each pin is exactly
+ * where its dot is drawn and a wire ends on it, whatever kind of node it is.
  * ELK itself is about 470 KB, so it loads on first use (`loadElk`), which the
  * canvas starts as it mounts, while the sandbox compiles the circuit.
  */
@@ -17,8 +17,8 @@ export interface XY {
   y: number;
 }
 
-/** A part as drawn: its size, and where each pin's wire ends, from its top left. */
-export interface MeasuredPart {
+/** A node as drawn: its size, and where each pin's wire ends, from its top left. */
+export interface MeasuredNode {
   id: string;
   width: number;
   height: number;
@@ -64,24 +64,24 @@ const OPTIONS = {
 
 const RAIL = { first: 'FIRST', last: 'LAST' } as const;
 
-const portId = (part: string, handle: string) => `${part}\u0000${handle}`;
+const portId = (node: string, handle: string) => `${node}\u0000${handle}`;
 
 /**
- * The graph ELK lays out. Parts keep their circuit order down each column,
+ * The graph ELK lays out. Nodes keep their circuit order down each column,
  * so the rails read in the order the ports were declared, as a truth table does.
  */
-export function elkGraph(parts: readonly MeasuredPart[], wires: readonly LaidWire[]): ElkNode {
+export function elkGraph(nodes: readonly MeasuredNode[], wires: readonly LaidWire[]): ElkNode {
   const ports = new Set<string>();
-  const children = parts.map((part) => ({
-    id: part.id,
-    width: part.width,
-    height: part.height,
+  const children = nodes.map((node) => ({
+    id: node.id,
+    width: node.width,
+    height: node.height,
     layoutOptions: {
       'elk.portConstraints': 'FIXED_POS',
-      ...(part.rail && { 'elk.layered.layering.layerConstraint': RAIL[part.rail] }),
+      ...(node.rail && { 'elk.layered.layering.layerConstraint': RAIL[node.rail] }),
     },
-    ports: part.pins.map((pin) => {
-      const id = portId(part.id, pin.handle);
+    ports: node.pins.map((pin) => {
+      const id = portId(node.id, pin.handle);
       ports.add(id);
       return {
         id,
@@ -104,20 +104,20 @@ export function elkGraph(parts: readonly MeasuredPart[], wires: readonly LaidWir
 
 /**
  * Positions and wire routes from ELK's answer. ELK moves a pin drawn outside
- * its part onto the part's edge, at the same height, so a route keeps ELK's
+ * its node onto the node's edge, at the same height, so a route keeps ELK's
  * corners but starts and ends on the pins as drawn.
  */
 export function fromElk(
   laid: ElkNode,
-  parts: readonly MeasuredPart[],
+  nodes: readonly MeasuredNode[],
   wires: readonly LaidWire[],
 ): Laid {
   const positions: Positions = {};
   for (const child of laid.children ?? [])
     positions[child.id] = { x: child.x ?? 0, y: child.y ?? 0 };
-  const pin = (part: string, handle: string): XY | undefined => {
-    const at = parts.find((p) => p.id === part)?.pins.find((p) => p.handle === handle)?.at;
-    const origin = positions[part];
+  const pin = (node: string, handle: string): XY | undefined => {
+    const at = nodes.find((p) => p.id === node)?.pins.find((p) => p.handle === handle)?.at;
+    const origin = positions[node];
     return at && origin && { x: origin.x + at.x, y: origin.y + at.y };
   };
   const bends = new Map((laid.edges ?? []).map((e) => [e.id, e.sections?.[0]?.bendPoints ?? []]));
@@ -128,7 +128,7 @@ export function fromElk(
     const corners = bends.get(wire.id);
     if (from && to && corners) routes[wire.id] = [from, ...corners, to];
   }
-  besideTheRest(parts, positions);
+  besideTheRest(nodes, positions);
   return { positions, routes };
 }
 
@@ -137,8 +137,8 @@ export function fromElk(
  * still go right of the rest, centred on it. Moved after routing, so a wire
  * into one no longer fits its route and draws stepped.
  */
-function besideTheRest(parts: readonly MeasuredPart[], positions: Positions) {
-  const span = (of: readonly MeasuredPart[]) => {
+function besideTheRest(nodes: readonly MeasuredNode[], positions: Positions) {
+  const span = (of: readonly MeasuredNode[]) => {
     const at = of.map((p) => ({ p, at: positions[p.id] ?? { x: 0, y: 0 } }));
     return {
       right: Math.max(...at.map(({ p, at }) => at.x + p.width)),
@@ -148,15 +148,15 @@ function besideTheRest(parts: readonly MeasuredPart[], positions: Positions) {
         2,
     };
   };
-  const outputs = parts.filter((p) => p.rail === 'last');
-  const rest = parts.filter((p) => p.rail !== 'last');
+  const outputs = nodes.filter((p) => p.rail === 'last');
+  const rest = nodes.filter((p) => p.rail !== 'last');
   if (outputs.length === 0 || rest.length === 0) return;
   const before = span(rest);
   if (outputs.every((p) => (positions[p.id]?.x ?? 0) >= before.right)) return;
   const dy = before.middle - span(outputs).middle;
-  for (const part of outputs) {
-    const at = positions[part.id];
-    if (at) positions[part.id] = { x: before.right + LAYER_GAP, y: at.y + dy };
+  for (const node of outputs) {
+    const at = positions[node.id];
+    if (at) positions[node.id] = { x: before.right + LAYER_GAP, y: at.y + dy };
   }
 }
 
@@ -173,19 +173,19 @@ export function loadElk(): Promise<ELK> {
 }
 
 /**
- * Layouts already worked out, by the graph that was laid out. A part's insides
+ * Layouts already worked out, by the graph that was laid out. A node's insides
  * draw the same graph every time it's opened, and so does every instance of
- * the same part, so most layouts after the first are a lookup. Oldest first,
+ * the same node, so most layouts after the first are a lookup. Oldest first,
  * so the least recently used goes when it's full.
  */
 const laidOut = new Map<string, Promise<Laid>>();
 const REMEMBERED = 64;
 
 export function elkLayout(
-  parts: readonly MeasuredPart[],
+  nodes: readonly MeasuredNode[],
   wires: readonly LaidWire[],
 ): Promise<Laid> {
-  const graph = elkGraph(parts, wires);
+  const graph = elkGraph(nodes, wires);
   const key = JSON.stringify(graph);
   const known = laidOut.get(key);
   if (known) {
@@ -195,7 +195,7 @@ export function elkLayout(
   }
   const laid = loadElk()
     .then((engine) => engine.layout(graph))
-    .then((out) => fromElk(out, parts, wires));
+    .then((out) => fromElk(out, nodes, wires));
   laidOut.set(key, laid);
   // A failed layout can be tried again next time.
   laid.catch(() => laidOut.delete(key));

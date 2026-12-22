@@ -53,9 +53,9 @@ export interface InspectorFrame {
    * read that session too.
    */
   reference?: { instance: string; circuit: Circuit };
-  /** Where the part was on screen when it was opened, for growing the view out of it and back. */
+  /** Where the node was on screen when it was opened, for growing the view out of it and back. */
   from?: ScreenRect;
-  /** The node id of the part it was opened from, on the canvas behind the dialog. */
+  /** The node id of the node it was opened from, on the canvas behind the dialog. */
   fromNode?: string;
 }
 

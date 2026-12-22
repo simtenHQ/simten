@@ -1,6 +1,6 @@
 /**
- * Placements: positions people dragged parts to, read by label then id, and
- * forgotten for parts no longer drawn the next time any are written.
+ * Placements: positions people dragged nodes to, read by label then id, and
+ * forgotten for nodes no longer drawn the next time any are written.
  */
 
 import { bit, circuit } from '@simten/core';
@@ -34,7 +34,7 @@ describe('positionsFromLayout', () => {
 });
 
 describe('updatePlacements', () => {
-  it('writes the moved parts over the rest and drops parts no longer drawn', () => {
+  it('writes the moved nodes over the rest and drops nodes no longer drawn', () => {
     const next = updatePlacements(
       { g: { x: 0, y: 0 }, n: { x: 5, y: 5 }, removed: { x: 9, y: 9 } },
       new Set(['g', 'n']),

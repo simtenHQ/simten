@@ -5,7 +5,7 @@
  * - `replaced`: a different circuit (a new name, or fewer than half the nodes
  *   survive). Start React Flow over, so nothing of the old one lingers.
  * - `edited`: the same circuit, edited. Lay it out again if its structure
- *   changed at all, a part, a pin or a wire (`relayout`); parts someone
+ *   changed at all, a node, a pin or a wire (`relayout`); nodes someone
  *   dragged keep their places either way. Re-measure the nodes whose pins
  *   changed (`handlesChanged`).
  */
@@ -45,9 +45,9 @@ export function classifyChange(prev: Shape, next: Shape, autoLayout = false): Ch
     const before = prev.pins.get(id);
     if (before !== undefined && before !== pins) handlesChanged.push(id);
   }
-  // Laid out for different parts or wires, the kept positions draw the new
-  // ones badly: a wire typed in after its parts took a stepped detour across
-  // a column laid out with no wires at all. Placed parts stay put regardless.
+  // Laid out for different nodes or wires, the kept positions draw the new
+  // ones badly: a wire typed in after its nodes took a stepped detour across
+  // a column laid out with no wires at all. Placed nodes stay put regardless.
   const relayout =
     autoLayout ||
     added > 0 ||
