@@ -22,7 +22,7 @@
 
 import type { CircuitIR } from '@simten/core/internal';
 import { CircuitCanvas, ClockControls, useSimulation } from '@simten/react';
-import { partOpened } from '@simten/shared/analytics';
+import { nodeOpened } from '@simten/shared/analytics';
 import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { SOLUTIONS } from '../game/solutions';
@@ -45,7 +45,7 @@ const canvasInspectorOpen = () =>
   document.querySelector('button[aria-label="Close inspector"]') !== null;
 
 export function LevelDrilldown({ level, draft, expanded, onCloseExpanded }: LevelDrilldownProps) {
-  const onPartOpen = useMemo(() => partOpened('map', level.id), [level.id]);
+  const onNodeOpen = useMemo(() => nodeOpened('map', level.id), [level.id]);
   const source = draft ?? SOLUTIONS[level.id];
 
   // `select` is a picker over the compiled circuits, not a name; the default
@@ -116,7 +116,7 @@ export function LevelDrilldown({ level, draft, expanded, onCloseExpanded }: Leve
             </button>
           </div>
           <div className="relative flex-1 overflow-hidden">
-            <CircuitCanvas simulation={preview} onPartOpen={onPartOpen} />
+            <CircuitCanvas simulation={preview} onNodeOpen={onNodeOpen} />
             <ClockControls simulation={preview} floating showScrubber />
           </div>
         </div>

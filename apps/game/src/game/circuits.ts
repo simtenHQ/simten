@@ -1,8 +1,8 @@
 /**
- * The finished parts a level's starter code hands over.
+ * The finished circuits a level's starter code hands over.
  *
  * Read from the level's own stub, never from the editor, so nothing a player
- * types can change it. Every stub hands a part over the same way, as a
+ * types can change it. Every stub hands a circuit over the same way, as a
  * `const Name = circuit('Name', ...)` above the circuit the player writes, so
  * the list cannot drift from what the editor actually shows.
  *
@@ -12,25 +12,25 @@
 
 import type { Level } from './types';
 
-export function givenParts(level: Level): string[] {
-  // Stubs that fold their parts keep them in one `#region`. Anything after it,
+export function givenCircuits(level: Level): string[] {
+  // Stubs that fold their circuits keep them in one `#region`. Anything after it,
   // like a CPU's Control carried over from the last level, is the player's.
   const start = level.stub.indexOf('// #region');
   const end = level.stub.indexOf('// #endregion');
   const source = start >= 0 && end > start ? level.stub.slice(start, end) : level.stub;
 
-  const parts: string[] = [];
+  const given: string[] = [];
   for (const match of source.matchAll(/^const (\w+) = circuit\('\1'/gm)) {
     const body = source.slice(match.index, source.indexOf('\n});', match.index));
-    if (match[1] !== level.target && !isSkeleton(body)) parts.push(match[1]);
+    if (match[1] !== level.target && !isSkeleton(body)) given.push(match[1]);
   }
-  return parts;
+  return given;
 }
 
 /**
- * Is this circuit the player's to finish? A stub can declare a part with its
+ * Is this circuit the player's to finish? A stub can declare a circuit with its
  * ports in place and nothing inside, for the player to fill (the CPU's
- * `Control`). Its wiring is only the `//` placeholder, which no finished part
+ * `Control`). Its wiring is only the `//` placeholder, which no finished circuit
  * ever has.
  */
 export function isSkeleton(circuitSource: string): boolean {

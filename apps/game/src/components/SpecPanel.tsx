@@ -13,9 +13,9 @@
  */
 
 import { useState } from 'react';
+import { givenCircuits } from '../game/circuits';
 import { explain } from '../game/explain';
 import { readNumbers } from '../game/numbers';
-import { givenParts } from '../game/parts';
 import type { GradeResult, Level } from '../game/types';
 import { TruthTable } from './TruthTable';
 
@@ -73,7 +73,7 @@ export function SpecPanel({ level, result, activeRow, provenRows, checking }: Sp
   const failure = result?.status === 'fail' ? result.failure : null;
   const failedIndex = failure?.kind === 'vector' ? failure.index : null;
   const reason = explain(result, level);
-  const parts = givenParts(level);
+  const given = givenCircuits(level);
   // Which column the decimal footnote reads: the one under the pointer, or
   // failing that the one the grader stopped on.
   const [hovered, setHovered] = useState<number | null>(null);
@@ -154,16 +154,16 @@ export function SpecPanel({ level, result, activeRow, provenRows, checking }: Sp
               </li>
             ))}
           </ul>
-          {/* Parts the starter code hands over. They were invisible here, so a
+          {/* Circuits the starter code hands over. They were invisible here, so a
               list of gates read as "only these", with a finished adder sitting
               at the top of the editor. */}
-          {parts.length > 0 && (
+          {given.length > 0 && (
             <>
               <p className="mt-3 mb-1.5 text-[11px] text-muted-foreground">
-                And these parts, finished, at the top of your code:
+                And these circuits, finished, at the top of your code:
               </p>
               <ul className="flex max-w-[240px] flex-wrap gap-1.5">
-                {parts.map((name) => (
+                {given.map((name) => (
                   <li key={name} className={CHIP}>
                     {name}
                   </li>

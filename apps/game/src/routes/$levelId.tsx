@@ -13,7 +13,7 @@ import {
   registerSimtenThemes,
   SIMTEN_DARK,
 } from '@simten/react/code-editor';
-import { partOpened, track } from '@simten/shared/analytics';
+import { nodeOpened, track } from '@simten/shared/analytics';
 import { ErrorDisplay } from '@simten/shared/error-display';
 import {
   ResizableHandle,
@@ -33,10 +33,10 @@ import { MobileNotice } from '../components/MobileNotice';
 import { useOnboardingTour } from '../components/OnboardingTour';
 import { SpecPanel } from '../components/SpecPanel';
 import ThemeToggle from '../components/ThemeToggle';
+import { givenCircuits, isSkeleton } from '../game/circuits';
 import { forbiddenPrimitives, grade, permittedFor } from '../game/grade';
 import { nameDiagnostics } from '../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../game/levels';
-import { givenParts, isSkeleton } from '../game/parts';
 import {
   clearDraft,
   clearLayout,
@@ -137,14 +137,14 @@ export const Route = createFileRoute('/$levelId')({
 
 /**
  * The line the player's own work starts on, or `null` to open at the top.
- * Skips past given parts (the full adder's half adder) but not past
+ * Skips past given circuits (the full adder's half adder) but not past
  * instructions in comments.
  */
 export function givenPreambleEnd(lines: string[]): number | null {
   const target = lines.findIndex((l) => l.startsWith('export default circuit('));
   if (target <= 0) return null;
   if (!lines.slice(0, target).some((l) => l.includes('circuit('))) return null;
-  // A part left for the player to finish sits above the target; open on that.
+  // A circuit left for the player to finish sits above the target; open on that.
   for (let start = 0; start < target; start++) {
     if (!/^const \w+ = circuit\(/.test(lines[start])) continue;
     const end = lines.findIndex((l, i) => i > start && l.startsWith('});'));
@@ -286,10 +286,10 @@ function PlayLevel({ level }: { level: Level }) {
   }, []);
   const stopWatchingColour = useRef<() => void>(() => {});
 
-  // Clicking a part on the canvas selects its declaration. The last one in the
-  // file, since given parts come before the circuit being built.
+  // Clicking a node on the canvas selects its declaration. The last one in the
+  // file, since given circuits come before the circuit being built.
   const editor = useRef<CodeEditorHandle>(null);
-  const revealPart = useCallback((label: string) => {
+  const revealNode = useCallback((label: string) => {
     const ed = editor.current?.getEditor();
     const lines = ed?.getModel()?.getLinesContent() ?? [];
     let line = lines.length - 1;
@@ -471,15 +471,15 @@ function PlayLevel({ level }: { level: Level }) {
     victory.reset();
   }, [level.id, level.stub, victory]);
 
-  const onPartOpen = useMemo(() => partOpened('level', level.id), [level.id]);
+  const onNodeOpen = useMemo(() => nodeOpened('level', level.id), [level.id]);
 
   const diagnostics = useMemo(() => nameDiagnostics(source, level.target), [source, level.target]);
 
-  // Autocomplete only what this level allows. `permittedFor` adds the parts
+  // Autocomplete only what this level allows. `permittedFor` adds the circuits
   // that are always free, like `Switch`.
   // "+ Add node" offers the circuits the level hands over, then the gates it
   // allows, so nothing it adds is refused.
-  const menu = useMemo(() => [...givenParts(level), ...level.allowed], [level]);
+  const menu = useMemo(() => [...givenCircuits(level), ...level.allowed], [level]);
   const intellisense = useMemo(
     () => ({
       globals: false,
@@ -601,7 +601,7 @@ function PlayLevel({ level }: { level: Level }) {
                       const reveal = () => {
                         if (at !== null) ed.revealLineNearTop(at, 0);
                       };
-                      // Fold the given parts (`#region`). Monaco finds regions
+                      // Fold the given circuits (`#region`). Monaco finds regions
                       // after mount, so wait for the first decorations pass.
                       const fold = ed.getAction('editor.foldAllMarkerRegions');
                       const folds = ed.getModel()?.getValue().includes('// #region') ?? false;
@@ -638,8 +638,8 @@ function PlayLevel({ level }: { level: Level }) {
                       autoLayout
                       placements={placements}
                       onPlacementsChange={place}
-                      onPartClick={revealPart}
-                      onPartOpen={onPartOpen}
+                      onNodeClick={revealNode}
+                      onNodeOpen={onNodeOpen}
                       toolbar={
                         <AddNodeButton
                           editor={editor}

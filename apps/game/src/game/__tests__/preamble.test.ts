@@ -47,7 +47,7 @@ describe('given-preamble detection', () => {
     expect(lines[at - 1]).toContain("export default circuit('FullAdder'");
   });
 
-  it('opens on a part the player has to finish, ahead of the target', () => {
+  it('opens on a circuit the player has to finish, ahead of the target', () => {
     const cpu = LEVELS.find((l) => l.id === 'load');
     if (!cpu) throw new Error('missing level');
     const lines = cpu.stub.split('\n');
