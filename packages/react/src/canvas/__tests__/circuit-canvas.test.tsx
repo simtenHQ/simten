@@ -193,7 +193,7 @@ describe('CircuitCanvas when a circuit fails to open', () => {
       </SandboxProvider>,
     );
     await waitFor(() =>
-      expect(seen.sim?.state.compileError?.message).toMatch(/Can't compile a part:\n'.*' \(Boom\)/),
+      expect(seen.sim?.state.compileError?.message).toMatch(/Can't compile a node:\n'.*' \(Boom\)/),
     );
     expect(seen.sim?.state.error).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
