@@ -105,6 +105,17 @@ interface Connect {
   wires: WrittenWire[];
 }
 
+/** Node name → the local name it's destructured as, from `nodes: { a, b: local }`. */
+function readLocals(pattern: N): Map<string, string> {
+  const locals = new Map<string, string>();
+  for (const p of pattern.properties as N[]) {
+    const key = keyName(p);
+    const value = unwrapDefault(p.value as N | undefined);
+    if (key && value?.type === 'Identifier') locals.set(key, value.name as string);
+  }
+  return locals;
+}
+
 function readNames(param: N | undefined): Names {
   const names: Names = {
     nodesPattern: null,
@@ -117,18 +128,14 @@ function readNames(param: N | undefined): Names {
   for (const prop of param.properties as N[]) {
     const key = keyName(prop);
     const value = unwrapDefault(prop.value as N | undefined);
-    if (!key || !value) continue;
-    if (key === 'nodes' && value.type === 'ObjectPattern') {
+    if (key === 'nodes' && value?.type === 'ObjectPattern') {
       names.nodesPattern = value;
-      for (const p of value.properties as N[]) {
-        const k = keyName(p);
-        const v = unwrapDefault(p.value as N | undefined);
-        if (k && v?.type === 'Identifier') names.locals.set(k, v.name as string);
-      }
-    } else if (value.type === 'Identifier') {
-      if (key === 'nodes') names.nodesWhole = value.name as string;
-      if (key === 'inputs') names.inputs = value.name as string;
-      if (key === 'outputs') names.outputs = value.name as string;
+      names.locals = readLocals(value);
+    } else if (value?.type === 'Identifier') {
+      const local = value.name as string;
+      if (key === 'nodes') names.nodesWhole = local;
+      if (key === 'inputs') names.inputs = local;
+      if (key === 'outputs') names.outputs = local;
     }
   }
   return names;
@@ -292,6 +299,38 @@ export function insertWire(
   return { ok: true, ...finish(source, edits, placement) };
 }
 
+/** Take one target out of a `.to(…)` with several: up to the next one, or back to the one before. */
+function cutTarget(wire: WrittenWire, to: WireEnd): TextEdit {
+  const i = wire.targets.findIndex((t) => same(t, to));
+  const arg = wire.args[i] as N;
+  const next = wire.args[i + 1];
+  if (next) return { start: arg.start, end: next.start, text: '' };
+  return { start: (wire.args[i - 1] as N).end, end: arg.end, text: '' };
+}
+
+/**
+ * Take a whole wire out of `connect`'s array: its line, with any comment on
+ * it, when it has a line of its own, and otherwise just it and a comma.
+ */
+function cutLine({ src, tokens }: Parsed, array: N, el: N): TextEdit {
+  const elements = (array.elements as (N | null)[]).filter((e): e is N => e !== null);
+  const i = elements.indexOf(el);
+  const next = elements[i + 1];
+  const prev = elements[i - 1];
+  const comma = commaBetween(tokens, el.end, next?.start ?? array.end - 1);
+  const afterComma = comma?.end ?? el.end;
+  const lineFrom = lineStart(src, el.start);
+  const newline = src.indexOf('\n', afterComma);
+  const lineTo = newline === -1 ? src.length : newline;
+  const rest = src.slice(afterComma, lineTo).trim();
+  if (!src.slice(lineFrom, el.start).trim() && (!rest || rest.startsWith('//'))) {
+    return { start: lineFrom, end: newline === -1 ? src.length : newline + 1, text: '' };
+  }
+  if (next) return { start: el.start, end: next.start, text: '' };
+  if (prev) return { start: prev.end, end: afterComma, text: '' };
+  return { start: el.start, end: afterComma, text: '' };
+}
+
 /**
  * Take the wire from `from` to `to` out of a circuit's `connect`: the target
  * from its `.to(…)`, or the whole line when it was the only one.
@@ -308,7 +347,6 @@ export function removeWire(
   }
   if (typeof ready === 'string') return fail(ready, COMMON[ready]);
   const { parsed, connect } = ready;
-  const { src, tokens } = parsed;
 
   const wire = connect.wires.find(
     (w) => same(w.source, from) && w.targets.some((t) => same(t, to)),
@@ -317,36 +355,7 @@ export function removeWire(
     return fail('not-found', 'That wire isn’t written as a .to(…) here, so delete it by hand.');
   }
 
-  let cut: TextEdit;
-  if (wire.args.length > 1) {
-    // Just this target: up to the next one, or back to the one before.
-    const i = wire.targets.findIndex((t) => same(t, to));
-    const arg = wire.args[i] as N;
-    const next = wire.args[i + 1];
-    const prev = wire.args[i - 1] as N;
-    cut = next
-      ? { start: arg.start, end: next.start, text: '' }
-      : { start: prev.end, end: arg.end, text: '' };
-  } else {
-    const elements = (connect.array.elements as (N | null)[]).filter((e): e is N => e !== null);
-    const i = elements.indexOf(wire.element);
-    const el = wire.element;
-    const comma = commaBetween(tokens, el.end, elements[i + 1]?.start ?? connect.array.end - 1);
-    const afterComma = comma?.end ?? el.end;
-    const lineFrom = lineStart(src, el.start);
-    const lineTo = src.indexOf('\n', afterComma);
-    const before = src.slice(lineFrom, el.start);
-    const after = src.slice(afterComma, lineTo === -1 ? src.length : lineTo);
-    if (!before.trim() && (!after.trim() || after.trim().startsWith('//'))) {
-      // On a line of its own: the whole line goes, with any comment on it.
-      cut = { start: lineFrom, end: lineTo === -1 ? src.length : lineTo + 1, text: '' };
-    } else {
-      const next = elements[i + 1];
-      const prev = elements[i - 1];
-      if (next) cut = { start: el.start, end: next.start, text: '' };
-      else if (prev) cut = { start: prev.end, end: afterComma, text: '' };
-      else cut = { start: el.start, end: afterComma, text: '' };
-    }
-  }
+  const cut =
+    wire.args.length > 1 ? cutTarget(wire, to) : cutLine(parsed, connect.array, wire.element);
   return { ok: true, ...finish(source, [cut], cut.start) };
 }
