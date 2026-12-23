@@ -554,14 +554,14 @@ describe('P-self-loop-feedback-through-composite — register feedback crossing 
 // ╚════════════════════════════════════════════════════════════════════════╝
 
 describe('P-width-bit-bus — bit counts as bus(1) in the width check (#144)', () => {
-  it('behavioral: bus(N) into bit truncates and throws, suggesting Slice', () => {
+  it('behavioral: bus(N) into bit throws, saying the widths and to wire a single bit', () => {
     expect(() =>
       circuit('BadWidthBusBit', {
         outputs: { out: bit },
         nodes: { wide: Constant({ value: 0xaa, width: 8 }) },
         connect: ({ outputs, nodes: { wide } }) => [wide.out.to(outputs.out)],
       }),
-    ).toThrow(/truncates.*bus\(8\).*into out bit.*Slice/i);
+    ).toThrow('wide.out is 8 bits wide, but out takes 1. Wire it a single bit.');
   });
 
   it('behavioral: bit into bus(N) widens with a warning and zero-extends', () => {
@@ -593,7 +593,7 @@ describe('P-width-mismatch — bus(M) → bus(N) split by direction (#145)', () 
         nodes: { wide: Constant({ value: 0xbeef, width: 16 }) },
         connect: ({ outputs, nodes: { wide } }) => [wide.out.to(outputs.out)],
       }),
-    ).toThrow(/truncates.*bus\(16\).*bus\(8\)/i);
+    ).toThrow('wide.out is 16 bits wide, but out takes 8. Wire it the 8 bits it needs.');
   });
 
   // Widening is permitted, not deferred: a port is uninterpreted `Bits` (no

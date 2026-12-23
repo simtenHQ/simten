@@ -22,7 +22,7 @@
 
 export { CircuitCanvas, type CircuitCanvasProps, type OpenedNode } from './canvas/CircuitCanvas';
 export { ClockControls, type ClockControlsProps } from './canvas/ClockControls';
-export type { WireEnd } from './canvas/wiring';
+export { portWidths, type WireEnd } from './canvas/wiring';
 export {
   SandboxProvider,
   type SandboxProviderProps,

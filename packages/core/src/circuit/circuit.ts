@@ -53,6 +53,7 @@ import {
   type FactoryCapture,
 } from './captured-options.js';
 import { internalsOf, makeCircuit } from './internals.js';
+import { tooWide } from './too-wide.js';
 
 // ============================================================================
 // Port reference creation (for connect callbacks)
@@ -862,7 +863,10 @@ function checkBusWidths(
         `${formatPath(conn.source)} ${typeName(sourceType)} ` +
         `into ${formatPath(target)} ${typeName(targetType)}`;
       if (sourceWidth > targetWidth) {
-        reportError(conn, `truncates ${describe} (take the bits you need with Slice)`);
+        reportError(
+          conn,
+          tooWide(formatPath(conn.source), formatPath(target), sourceWidth, targetWidth),
+        );
       } else {
         wideningWarnings.push(`widens ${describe}`);
       }

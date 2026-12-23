@@ -69,7 +69,7 @@ export const TwoDrivers = circuit('TwoDrivers', {
 });
 `;
     const { error } = executeCircuitCode(source);
-    expect(error).toContain('truncates a bus(8) into y bus(4)');
+    expect(error).toContain('a is 8 bits wide, but y takes 4. Wire it the 4 bits it needs.');
     expect(placeOf(error)?.line).toBe(4);
   });
 

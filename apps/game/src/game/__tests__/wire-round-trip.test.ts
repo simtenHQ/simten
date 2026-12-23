@@ -6,11 +6,13 @@
  * take each wire out with removeWire, and exactly that wire is gone. Between
  * them they cover fan-out, circuits with their own ports (`inputs.a`,
  * `outputs.sum`), helper circuits above the one being built, and buses
- * through Splitter and Combiner nodes, as the levels write them.
+ * through Splitter and Combiner nodes, as the levels write them. The rebuild
+ * checks port widths too, so no valid wire is ever refused as too wide.
  */
 
 import type { Circuit } from '@simten/core';
 import { executeCircuitCode, internalsOf } from '@simten/core/internal';
+import { portWidths } from '@simten/react';
 import { insertWire, removeWire, type WireEnd } from '@simten/react/code-editor';
 import { parse } from 'acorn';
 import { describe, expect, it } from 'vitest';
@@ -84,10 +86,12 @@ function unwired(source: string): string {
 describe('every level’s wires, rebuilt with insertWire', () => {
   it.each(levels)('%s', (_id, source) => {
     const want = wiresOf(source);
+    const widths = new Map(compile(source).map((c) => [c.name, portWidths(internalsOf(c).ir)]));
     let src = unwired(source);
     for (const [circuit, wires] of want) {
       for (const w of wires) {
-        const r = insertWire(src, w.from, w.to, { into: circuit });
+        // Widths from the finished circuit: a valid wire is never refused as too wide.
+        const r = insertWire(src, w.from, w.to, { into: circuit, widthOf: widths.get(circuit) });
         if (!r.ok) throw new Error(`${circuit} ${key(w)}: ${r.reason}: ${r.message}`);
         src = r.source;
       }

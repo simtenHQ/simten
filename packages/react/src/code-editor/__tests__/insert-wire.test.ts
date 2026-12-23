@@ -192,6 +192,42 @@ export default circuit('Outer', {
   });
 });
 
+describe('insertWire with port widths', () => {
+  const BUS = `export default circuit('X', {
+  nodes: { a: Input({ width: 4 }), bits: Splitter({ width: 4 }), wide: Splitter({ width: 4 }), g: Nand, w: Led },
+  connect: ({ nodes: { a, bits, wide, g, w } }) => [
+    a.out.to(bits.in),
+  ],
+});`;
+  /** a.out and both splitters' in are 4 wide; everything else is a bit. */
+  const widthOf = (e: WireEnd) =>
+    e.node === 'a' || (e.port === 'in' && e.node !== 'w' && e.node !== 'g') ? 4 : 1;
+
+  it('refuses a wide output into a one-bit input, saying what to wire instead', () => {
+    expect(insertWire(BUS, end('a.out'), end('g.a'), { widthOf })).toMatchObject({
+      ok: false,
+      reason: 'width',
+      message: 'a.out is 4 bits wide, but g.a takes 1. Wire it a single bit.',
+    });
+  });
+
+  it('says how many bits a wider input takes', () => {
+    const r = insertWire(BUS, end('a.out'), end('w.in'), {
+      widthOf: (e) => (e.node === 'a' ? 8 : 4),
+    });
+    expect(r).toMatchObject({
+      reason: 'width',
+      message: 'a.out is 8 bits wide, but w.in takes 4. Wire it the 4 bits it needs.',
+    });
+  });
+
+  it('allows equal widths, a narrow output into a wide input, and widths it doesn’t know', () => {
+    expect(insertWire(BUS, end('bits.bit0'), end('g.a'), { widthOf }).ok).toBe(true);
+    expect(insertWire(BUS, end('g.out'), end('wide.in'), { widthOf }).ok).toBe(true);
+    expect(insertWire(BUS, end('a.out'), end('g.a'), { widthOf: () => undefined }).ok).toBe(true);
+  });
+});
+
 describe('removeWire', () => {
   const FAN = `export default circuit('X', {
   nodes: { a: Switch, n1: Nand, n2: Nand, l: Led },

@@ -11,6 +11,7 @@
  * say why when they can't, rather than guess.
  */
 
+import { tooWide } from '@simten/core/internal';
 import type { WireEnd } from '../canvas/wiring';
 import {
   appendTo,
@@ -44,7 +45,8 @@ export type InsertWireFailure =
   | 'no-connect'
   | 'unsupported'
   | 'driven'
-  | 'exists';
+  | 'exists'
+  | 'width';
 
 export type RemoveWireFailure =
   | 'syntax'
@@ -61,6 +63,13 @@ export type WireResult<F extends string> =
 export interface WireOptions {
   /** The circuit whose `connect` to change, by the name in `circuit('Name', …)`. */
   into?: string;
+  /**
+   * A port's width in bits, or undefined when it isn't known yet (a node
+   * added since the last compile, say). With it, a wire from a wider output
+   * into a narrower input is refused, since it can't compile. `portWidths`
+   * from `@simten/react` makes one from a compiled circuit.
+   */
+  widthOf?: (end: WireEnd, side: 'from' | 'to') => number | undefined;
 }
 
 const COMMON = {
@@ -225,14 +234,15 @@ function prepare(
  * Names it needs that `connect` doesn't destructure yet (a node added by
  * hand, or `inputs`) are added to its parameter.
  *
- * Refused when `to` already has a driver (an input takes one), when this
+ * Refused when `to` already has a driver (an input takes one), when `from`
+ * is wider than `to` (given `widthOf`), when this
  * exact wire is already there, or when `connect` isn't a list of wires.
  */
 export function insertWire(
   source: string,
   from: WireEnd,
   to: WireEnd,
-  { into }: WireOptions = {},
+  { into, widthOf }: WireOptions = {},
 ): WireResult<InsertWireFailure> {
   const ready = prepare(source, into);
   if (ready === 'syntax')
@@ -272,6 +282,12 @@ export function insertWire(
       'driven',
       `${dst} is already driven by ${driver}, and an input can only have one driver. Delete that wire first.`,
     );
+  }
+
+  const fromWidth = widthOf?.(from, 'from');
+  const toWidth = widthOf?.(to, 'to');
+  if (fromWidth !== undefined && toWidth !== undefined && fromWidth > toWidth) {
+    return fail('width', tooWide(src, dst, fromWidth, toWidth));
   }
 
   const joining = connect.wires.find((w) => same(w.source, from));

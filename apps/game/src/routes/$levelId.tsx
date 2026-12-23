@@ -6,6 +6,7 @@ import { type CircuitIR, elaborate } from '@simten/core/internal';
 import {
   CircuitCanvas,
   ClockControls,
+  portWidths,
   useSandboxClient,
   useSimulation,
   type WireEnd,
@@ -44,6 +45,7 @@ import { useOnboardingTour } from '../components/OnboardingTour';
 import { SpecPanel } from '../components/SpecPanel';
 import ThemeToggle from '../components/ThemeToggle';
 import { givenCircuits, isSkeleton } from '../game/circuits';
+import { plainError } from '../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../game/grade';
 import { nameDiagnostics } from '../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../game/levels';
@@ -301,9 +303,13 @@ function PlayLevel({ level }: { level: Level }) {
   const editor = useRef<CodeEditorHandle>(null);
   // Wires drawn or deleted on the canvas, written into the code as `.to(…)`.
   const wiring = useSourceEdits(editor);
+  // The circuit as last compiled, for port widths: a wire too wide for the
+  // input it's dropped on is refused before it reaches the code.
+  const compiled = useRef<CircuitIR | null>(null);
   const wire = useCallback(
     (from: WireEnd, to: WireEnd) => {
-      const r = wiring.run((src) => insertWire(src, from, to), { focus: false });
+      const widthOf = compiled.current ? portWidths(compiled.current) : undefined;
+      const r = wiring.run((src) => insertWire(src, from, to, { widthOf }), { focus: false });
       const seconds = secondsSince(visit.current.opened);
       if (r?.ok) track('wire_added', { level: level.id, seconds });
       return r?.ok ?? false;
@@ -394,9 +400,11 @@ function PlayLevel({ level }: { level: Level }) {
 
   // The canvas draws clickable switches and LEDs for the circuit's ports.
   const preview = useSimulation({ source, circuit: select });
+  compiled.current = preview.state.circuit;
   const { state, actions } = preview;
   // A compile error, or the session failing to open.
-  const previewError = state.compileError?.message ?? state.error;
+  const rawError = state.compileError?.message ?? state.error;
+  const previewError = rawError ? plainError(rawError) : rawError;
 
   // A compile error counts as finished too.
   const simulated = (state.portValues?.size ?? 0) > 0 || previewError !== null;
