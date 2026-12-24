@@ -10,6 +10,7 @@ import handler from '@tanstack/react-start/server-entry';
 import { isDevServer } from '../src/api/deploy-mode';
 import { siteHeaders, withHeaders } from '../src/api/headers';
 import type { ApiEnv } from '../src/api/limits';
+import { movedTo } from '../src/api/redirects';
 import { handleApiRoute } from '../src/api/routes';
 
 export { DailyBudget } from '../src/api/daily-budget';
@@ -32,6 +33,9 @@ async function route(request: Request, env: ApiEnv): Promise<Response> {
   if (analytics) return analytics;
 
   const url = new URL(request.url);
+
+  const moved = movedTo(url.pathname);
+  if (moved) return Response.redirect(new URL(moved, url), 301);
 
   // Handle /api/* routes with our custom handlers
   if (url.pathname.startsWith('/api/')) {
