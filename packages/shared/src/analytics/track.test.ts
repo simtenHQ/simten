@@ -83,6 +83,16 @@ describe('analytics', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('sends nothing from a browser driven by automation', async () => {
+    browser('', { webdriver: true });
+    vi.stubGlobal('fetch', fetch);
+    const { startAnalytics, track } = await analytics();
+    startAnalytics('web', { production: true });
+    track('cta_clicked', { target: 'docs', location: 'home-hero' });
+    await Promise.resolve();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('remembers ?analytics=internal, and forgets it on ?analytics=external', async () => {
     const store = browser('?analytics=internal');
     const first = await analytics();
