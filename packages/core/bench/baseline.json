@@ -31,6 +31,24 @@
       "evalsPerTick": 114.4,
       "compileMs": 2.4,
       "ticksPerSec": 44349
+    },
+    "rule30+read": {
+      "fingerprint": "34be5eda287d8dc4",
+      "evalsPerTick": 49.4,
+      "compileMs": 0.7,
+      "ticksPerSec": 160315
+    },
+    "hack-alu+read": {
+      "fingerprint": "6128f8d348b081e5",
+      "evalsPerTick": 20,
+      "compileMs": 0.4,
+      "ticksPerSec": 293753
+    },
+    "rv32i-computer+read": {
+      "fingerprint": "56a4db3ab9eb9471",
+      "evalsPerTick": 213.4,
+      "compileMs": 3.6,
+      "ticksPerSec": 21511
     }
   }
 }

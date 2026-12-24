@@ -550,7 +550,7 @@ export class SessionHost {
 
   /** `sample` and `scan` read one of the circuit's own ports by name (`sum`), or a node's by path (`ha1.x.out`). */
   private requirePort(session: HostSession, port: string, method: string): void {
-    if (!session.nodes.ports().has(port)) {
+    if (session.nodes.port(port) === undefined) {
       throw new HostError(
         `${method}: no port '${port}'. Name one of the circuit's own ports (sum), or a node's port by path (ha1.x.out).`,
       );
@@ -630,7 +630,7 @@ export class SessionHost {
     if (request.inputs) session.simulation.set(request.inputs);
     const samples = new Array<number>(Math.max(0, Math.floor(request.count))).fill(0);
     await this.advanceSliced(session, request.id, samples.length, (i) => {
-      samples[i] = session.nodes.ports().get(port) ?? 0;
+      samples[i] = session.nodes.port(port) ?? 0;
     });
     return { type: 'sampled', samples, state: this.snapshotState(session) };
   }
@@ -645,7 +645,7 @@ export class SessionHost {
     const values = new Array<number>(Math.max(0, Math.floor(request.count))).fill(0);
     for (let i = 0; i < values.length; i++) {
       session.simulation.set({ [request.path]: i });
-      values[i] = session.nodes.ports().get(port) ?? 0;
+      values[i] = session.nodes.port(port) ?? 0;
     }
     return { type: 'scanned', values };
   }

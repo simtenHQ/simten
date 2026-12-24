@@ -18,6 +18,7 @@ import { NumericEventQueue } from './numeric-event-queue.js';
 import type { NumericCircuit, NumericSequentialState } from './numeric-types.js';
 import type { NumericPortValues } from './numeric-values.js';
 import { createNumericPortValues } from './numeric-values.js';
+import { PortReader } from './port-reader.js';
 import {
   commitSequentialState,
   fromFlatPortValueMap,
@@ -74,6 +75,7 @@ class DefaultSimulatorEngine implements SimulatorEngine {
   // drops them rather than rebuilding them, since most ticks are never read.
   private cachedFlatSeqState: FlatSequentialState | null = null;
   private cachedPortValues: Map<string, BitValue | BusValue> | null = null;
+  private portReader: PortReader | null = null;
   // The numeric values have propagated since the last input or state write.
   private settled = false;
   // Bumped whenever the state moves, so a TickResult read late can tell.
@@ -89,6 +91,7 @@ class DefaultSimulatorEngine implements SimulatorEngine {
 
     // Compile circuit to numeric representation
     this.numericCircuit = compileForSimulation(circuit, options.library);
+    this.portReader = new PortReader(this.numericCircuit);
 
     // Initialize flat sequential state (memory data loaded later via setNode)
     const flatSeqState = initializeFlatSequentialState(circuit, options.library.definitions);
@@ -288,9 +291,7 @@ class DefaultSimulatorEngine implements SimulatorEngine {
     }
 
     // Nothing changed since last propagation.
-    if (this.settled) {
-      return { portValues: this.getPortValues(), metrics: { totalEvals: 0 } };
-    }
+    if (this.settled) return this.combinationalResult();
 
     this.eventQueue.clear();
     seedInitialQueue(this.numericCircuit, this.eventQueue);
@@ -316,30 +317,38 @@ class DefaultSimulatorEngine implements SimulatorEngine {
       };
     }
 
-    const portValues = toFlatPortValueMap(
-      this.numericCircuit,
-      this.numericValues,
-      this.topLevelInputs,
-    );
-    propagateToTopLevelOutputs(this.numericCircuit, this.numericValues, portValues);
-
-    // Cache the result so getPortValues() stays consistent
-    this.cachedPortValues = portValues;
     this.settled = true;
-
-    return {
-      portValues,
-      metrics: { totalEvals: 0 },
-    };
+    // The map is built only if someone reads it: most settles are followed by
+    // a read of one or two ports, or none.
+    return this.combinationalResult();
   }
 
   getOutput(nodeId: string, portName: string): BitValue | BusValue | undefined {
     if (!this.numericCircuit || !this.numericValues) return undefined;
 
-    // Read from the cached post-commit snapshot for consistency
-    // with tick() and getPortValues().
-    const portValues = this.getPortValues();
-    return portValues.get(nodeId === '' ? portName : `${nodeId}.${portName}`);
+    return this.getPortValue(nodeId === '' ? portName : `${nodeId}.${portName}`);
+  }
+
+  getPortValue(key: string): BitValue | BusValue | undefined {
+    if (!this.portReader || !this.numericValues) return undefined;
+    return this.portReader.read(key, this.numericValues, this.topLevelInputs);
+  }
+
+  /** A settle's result whose port map is built on first read; reading after the state moves on throws. */
+  private combinationalResult(): CombinationalResult {
+    const engine = this;
+    const generation = this.generation;
+    return {
+      get portValues() {
+        if (engine.generation !== generation) {
+          throw new Error(
+            'CombinationalResult read after the simulation moved on; read it before the next tick or write.',
+          );
+        }
+        return engine.getPortValues();
+      },
+      metrics: { totalEvals: 0 },
+    };
   }
 
   getPortValues(): ReadonlyMap<string, BitValue | BusValue> {

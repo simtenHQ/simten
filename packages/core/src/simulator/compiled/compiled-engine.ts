@@ -28,6 +28,7 @@ import {
 import { unknownNodeMessage } from '../engine.js';
 import type { NumericCircuit, NumericSequentialState } from '../numeric-types.js';
 import type { NumericPortValues } from '../numeric-values.js';
+import { PortReader } from '../port-reader.js';
 import {
   maxPropagationIterations,
   missingBehaviorMessage,
@@ -186,6 +187,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private settled = false;
   private generation = 0;
   private cachedPortValues: Map<string, BitValue | BusValue> | null = null;
+  private portReader!: PortReader;
   private cachedState: FlatSequentialState | null = null;
   private cycleCount = 0;
   private totalTicks = 0;
@@ -199,6 +201,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     this.options = options;
     this.nodesById = new Map(circuit.nodes.map((n) => [n.id, n]));
     this.nc = compileForSimulation(circuit, options.library);
+    this.portReader = new PortReader(this.nc);
     this.seq = this.initialState();
     const { bytes, report } = this.compile();
     const evals = this.evaluatedNodes;
@@ -877,11 +880,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   }
 
   runCombinational(): CombinationalResult {
-    if (this.settled && !this.needsSettle)
-      return {
-        portValues: this.getPortValues() as Map<string, BitValue | BusValue>,
-        metrics: { totalEvals: 0 },
-      };
+    if (this.settled && !this.needsSettle) return new CompiledCombinationalResult(this);
     try {
       this.runSettle();
     } catch (e) {
@@ -892,13 +891,18 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       };
     }
     this.cachedPortValues = null;
-    const portValues = this.getPortValues() as Map<string, BitValue | BusValue>;
     this.settled = true;
-    return { portValues, metrics: { totalEvals: 0 } };
+    // The map is built only if someone reads it: most settles are followed by
+    // a read of one or two ports, or none.
+    return new CompiledCombinationalResult(this);
   }
 
   getOutput(nodeId: string, portName: string): BitValue | BusValue | undefined {
-    return this.getPortValues().get(nodeId === '' ? portName : `${nodeId}.${portName}`);
+    return this.getPortValue(nodeId === '' ? portName : `${nodeId}.${portName}`);
+  }
+
+  getPortValue(key: string): BitValue | BusValue | undefined {
+    return this.portReader.read(key, this.values, this.topLevelInputs);
   }
 
   getPortValues(): ReadonlyMap<string, BitValue | BusValue> {
@@ -1126,6 +1130,25 @@ class CompiledTickResult implements TickResult {
   get sequentialState(): FlatSequentialState {
     this.current();
     return this.engine.getState() as FlatSequentialState;
+  }
+}
+
+/** A settle's port values, built on first read; reading after the state moves on throws. */
+class CompiledCombinationalResult implements CombinationalResult {
+  private readonly generation: number;
+  readonly metrics = { totalEvals: 0 };
+
+  constructor(private readonly engine: CompiledSimulatorEngine) {
+    this.generation = engine.currentGeneration;
+  }
+
+  get portValues(): Map<string, BitValue | BusValue> {
+    if (this.engine.currentGeneration !== this.generation) {
+      throw new Error(
+        'CombinationalResult read after the simulation moved on; read it before the next tick or write.',
+      );
+    }
+    return this.engine.getPortValues() as Map<string, BitValue | BusValue>;
   }
 }
 
