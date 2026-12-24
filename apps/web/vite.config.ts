@@ -91,7 +91,7 @@ const config = defineConfig(({ command }) => ({
         crawlLinks: false,
         // The route file tree has both /blog (blog.tsx layout) and /blog/
         // (blog/index.tsx); auto-discovery would emit duplicate sitemap
-        // entries. Same for /learn. We declare the canonical list explicitly.
+        // entries. We declare the canonical list explicitly.
         autoStaticPathsDiscovery: false,
       },
       sitemap: {
@@ -102,10 +102,6 @@ const config = defineConfig(({ command }) => ({
         { path: '/' },
         { path: '/circuit', prerender: { enabled: false } },
         { path: '/blog' },
-        { path: '/learn' },
-        { path: '/learn/adders' },
-        { path: '/learn/abstraction' },
-        { path: '/learn/registers' },
         { path: '/cpu' },
         { path: '/cpu/rv32i' },
         // Blog posts — auto-discovered from src/routes/blog/<slug>.tsx (TSX)

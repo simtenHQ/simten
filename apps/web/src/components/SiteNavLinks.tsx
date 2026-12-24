@@ -64,9 +64,6 @@ export function SiteNavLinks() {
         <Link to="/blog" className="transition-colors hover:text-foreground">
           Blog
         </Link>
-        <Link to="/learn" className="transition-colors hover:text-foreground">
-          Learn
-        </Link>
         <a href="/docs" className="transition-colors hover:text-foreground">
           Docs
         </a>
@@ -120,9 +117,6 @@ export function SiteNavLinks() {
               </a>
               <Link to="/blog" onClick={close} className={mobileItem}>
                 Blog
-              </Link>
-              <Link to="/learn" onClick={close} className={mobileItem}>
-                Learn
               </Link>
               <a href="/docs" onClick={close} className={mobileItem}>
                 Docs

@@ -9,7 +9,7 @@ import { HighlightedCode } from '@/components/HighlightedCode';
 import { Section, SectionHeading } from '@/components/SectionHeading';
 import { PONG_GRID, usePongSimulator } from '@/features/blog/pong-in-hardware/usePongSimulator';
 import { useSnakeSimulator } from '@/features/blog/snake-in-hardware/useSnakeSimulator';
-import { RV32IDebuggerPreview } from '@/features/learn/cpu-debugger/RV32IDebuggerPreview';
+import { RV32IDebuggerPreview } from '@/features/cpu-debugger/RV32IDebuggerPreview';
 import { ClaudeDemoSection } from '@/features/splash/ClaudeDemoSection';
 import { CodeWithHovers } from '@/features/splash/CodeWithHovers';
 

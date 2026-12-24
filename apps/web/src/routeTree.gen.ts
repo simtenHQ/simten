@@ -33,10 +33,6 @@ import { Route as BlogSynthInHardwareRouteImport } from './routes/blog/synth-in-
 import { Route as CpuIndexRouteImport } from './routes/cpu/index'
 import { Route as CpuRv32iRouteImport } from './routes/cpu/rv32i'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
-import { Route as LearnIndexRouteImport } from './routes/learn/index'
-import { Route as LearnAbstractionRouteImport } from './routes/learn/abstraction'
-import { Route as LearnAddersRouteImport } from './routes/learn/adders'
-import { Route as LearnRegistersRouteImport } from './routes/learn/registers'
 import { Route as CircuitSHashRouteImport } from './routes/circuit_.s.$hash'
 
 const IndexRoute = IndexRouteImport.update({
@@ -161,26 +157,6 @@ const DocsSplatRoute = DocsSplatRouteImport.update({
   path: '/docs/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LearnIndexRoute = LearnIndexRouteImport.update({
-  id: '/learn/',
-  path: '/learn/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LearnAbstractionRoute = LearnAbstractionRouteImport.update({
-  id: '/learn/abstraction',
-  path: '/learn/abstraction',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LearnAddersRoute = LearnAddersRouteImport.update({
-  id: '/learn/adders',
-  path: '/learn/adders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LearnRegistersRoute = LearnRegistersRouteImport.update({
-  id: '/learn/registers',
-  path: '/learn/registers',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CircuitSHashRoute = CircuitSHashRouteImport.update({
   id: '/circuit_/s/$hash',
   path: '/circuit/s/$hash',
@@ -210,12 +186,8 @@ export interface FileRoutesByFullPath {
   '/blog/synth-in-hardware': typeof BlogSynthInHardwareRoute
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
-  '/learn/abstraction': typeof LearnAbstractionRoute
-  '/learn/adders': typeof LearnAddersRoute
-  '/learn/registers': typeof LearnRegistersRoute
   '/blog/': typeof BlogIndexRoute
   '/cpu/': typeof CpuIndexRoute
-  '/learn/': typeof LearnIndexRoute
   '/circuit/s/$hash': typeof CircuitSHashRoute
 }
 export interface FileRoutesByTo {
@@ -240,12 +212,8 @@ export interface FileRoutesByTo {
   '/blog/synth-in-hardware': typeof BlogSynthInHardwareRoute
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
-  '/learn/abstraction': typeof LearnAbstractionRoute
-  '/learn/adders': typeof LearnAddersRoute
-  '/learn/registers': typeof LearnRegistersRoute
   '/blog': typeof BlogIndexRoute
   '/cpu': typeof CpuIndexRoute
-  '/learn': typeof LearnIndexRoute
   '/circuit/s/$hash': typeof CircuitSHashRoute
 }
 export interface FileRoutesById {
@@ -272,12 +240,8 @@ export interface FileRoutesById {
   '/blog/synth-in-hardware': typeof BlogSynthInHardwareRoute
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
-  '/learn/abstraction': typeof LearnAbstractionRoute
-  '/learn/adders': typeof LearnAddersRoute
-  '/learn/registers': typeof LearnRegistersRoute
   '/blog/': typeof BlogIndexRoute
   '/cpu/': typeof CpuIndexRoute
-  '/learn/': typeof LearnIndexRoute
   '/circuit_/s/$hash': typeof CircuitSHashRoute
 }
 export interface FileRouteTypes {
@@ -305,12 +269,8 @@ export interface FileRouteTypes {
     | '/blog/synth-in-hardware'
     | '/cpu/rv32i'
     | '/docs/$'
-    | '/learn/abstraction'
-    | '/learn/adders'
-    | '/learn/registers'
     | '/blog/'
     | '/cpu/'
-    | '/learn/'
     | '/circuit/s/$hash'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -335,12 +295,8 @@ export interface FileRouteTypes {
     | '/blog/synth-in-hardware'
     | '/cpu/rv32i'
     | '/docs/$'
-    | '/learn/abstraction'
-    | '/learn/adders'
-    | '/learn/registers'
     | '/blog'
     | '/cpu'
-    | '/learn'
     | '/circuit/s/$hash'
   id:
     | '__root__'
@@ -366,12 +322,8 @@ export interface FileRouteTypes {
     | '/blog/synth-in-hardware'
     | '/cpu/rv32i'
     | '/docs/$'
-    | '/learn/abstraction'
-    | '/learn/adders'
-    | '/learn/registers'
     | '/blog/'
     | '/cpu/'
-    | '/learn/'
     | '/circuit_/s/$hash'
   fileRoutesById: FileRoutesById
 }
@@ -384,11 +336,7 @@ export interface RootRouteChildren {
   ApiSearchRoute: typeof ApiSearchRoute
   CpuRv32iRoute: typeof CpuRv32iRoute
   DocsSplatRoute: typeof DocsSplatRoute
-  LearnAbstractionRoute: typeof LearnAbstractionRoute
-  LearnAddersRoute: typeof LearnAddersRoute
-  LearnRegistersRoute: typeof LearnRegistersRoute
   CpuIndexRoute: typeof CpuIndexRoute
-  LearnIndexRoute: typeof LearnIndexRoute
   CircuitSHashRoute: typeof CircuitSHashRoute
 }
 
@@ -562,34 +510,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/learn/': {
-      id: '/learn/'
-      path: '/learn'
-      fullPath: '/learn/'
-      preLoaderRoute: typeof LearnIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/learn/abstraction': {
-      id: '/learn/abstraction'
-      path: '/learn/abstraction'
-      fullPath: '/learn/abstraction'
-      preLoaderRoute: typeof LearnAbstractionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/learn/adders': {
-      id: '/learn/adders'
-      path: '/learn/adders'
-      fullPath: '/learn/adders'
-      preLoaderRoute: typeof LearnAddersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/learn/registers': {
-      id: '/learn/registers'
-      path: '/learn/registers'
-      fullPath: '/learn/registers'
-      preLoaderRoute: typeof LearnRegistersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/circuit_/s/$hash': {
       id: '/circuit_/s/$hash'
       path: '/circuit/s/$hash'
@@ -647,11 +567,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSearchRoute: ApiSearchRoute,
   CpuRv32iRoute: CpuRv32iRoute,
   DocsSplatRoute: DocsSplatRoute,
-  LearnAbstractionRoute: LearnAbstractionRoute,
-  LearnAddersRoute: LearnAddersRoute,
-  LearnRegistersRoute: LearnRegistersRoute,
   CpuIndexRoute: CpuIndexRoute,
-  LearnIndexRoute: LearnIndexRoute,
   CircuitSHashRoute: CircuitSHashRoute,
 }
 export const routeTree = rootRouteImport
