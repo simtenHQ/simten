@@ -52,16 +52,29 @@ const PIN_LABEL_DISPLAY = 'var(--simten-pin-labels, block)';
 // and React Flow centres it on PIN_OFFSET whatever its size.
 const ON = 'bg-green-500 border-green-600';
 
+/**
+ * A pin on a canvas that wires (`data-wiring` on its wrapper, from
+ * `FlowCanvas`): an invisible target 10px all round, since the dot alone is
+ * too small to grab, and a ring on hover. During a drag, the pin the wire
+ * will snap to rings brighter (React Flow's own `connectingto valid`).
+ */
+const WIRING_PIN = [
+  '[[data-wiring]_&]:cursor-crosshair',
+  "[[data-wiring]_&]:after:absolute [[data-wiring]_&]:after:-inset-2.5 [[data-wiring]_&]:after:rounded-full [[data-wiring]_&]:after:content-['']",
+  '[[data-wiring]_&]:hover:shadow-[0_0_0_3px_rgba(59,130,246,0.45)]',
+  '[[data-wiring]_&.connectingto.valid]:bg-blue-500 [[data-wiring]_&.connectingto.valid]:shadow-[0_0_0_5px_rgba(59,130,246,0.75)]',
+].join(' ');
+
 /** An input pin's handle, blue once something drives it. */
-export function inputHandleClass(port: PortConfig): string | undefined {
-  return port.connected ? 'bg-blue-500 border-blue-600' : undefined;
+export function inputHandleClass(port: PortConfig): string {
+  return cn(WIRING_PIN, port.connected && 'bg-blue-500 border-blue-600');
 }
 
 /** An output pin's handle: green while it carries anything but 0, grey at 0. */
-export function outputHandleClass(port: PortConfig): string | undefined {
+export function outputHandleClass(port: PortConfig): string {
   // Values are numeric (0/1 for bits, full value for buses).
-  if (port.value === undefined) return port.connected ? ON : undefined;
-  return port.value === 0 ? 'bg-gray-300 border-gray-400' : ON;
+  if (port.value === undefined) return cn(WIRING_PIN, port.connected && ON);
+  return cn(WIRING_PIN, port.value === 0 ? 'bg-gray-300 border-gray-400' : ON);
 }
 
 interface BaseNodeProps {
