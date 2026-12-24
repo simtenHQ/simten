@@ -5,7 +5,7 @@ description: How circuits go from text to simulation
 
 ## Why there's a sandbox
 
-User-defined circuit code is arbitrary TypeScript, such as `circuit('Foo', { eval: ({ a, b }) => ... })`. Running it in the main React frame would let a malicious circuit read auth cookies, hijack the chat session, or escape into the editor's tab. Instead, every circuit you compile or simulate runs inside a cross-origin iframe (`sandbox.simtenusercontent.dev`). Origin isolation keeps it away from the page's cookies, storage and DOM, and the sandbox's CSP limits its network access to esm.sh, for npm imports. See [Security](/docs/security).
+User-defined circuit code is arbitrary TypeScript, such as `circuit('Foo', { eval: ({ a, b }) => ... })`. Running it in the main React frame would let a malicious circuit read the page's cookies and storage, or rewrite the page itself. Instead, every circuit you compile or simulate runs inside a cross-origin iframe (`sandbox.simtenusercontent.dev`). Origin isolation keeps it away from the page's cookies, storage and DOM, and the sandbox's CSP limits its network access to esm.sh, for npm imports. See [Security](/docs/security).
 
 This is the same pattern [CodePen](https://codepen.io) uses to isolate user-authored snippets from their editor app: preview runs on a separate origin (`cdpn.io`) inside a sandboxed iframe, talking to the host page via postMessage only. Everything you'll see called "sandbox" in the Simten codebase is one side of that bridge or the other.
 
@@ -30,7 +30,7 @@ If you're writing a `vitest` property test or a CI fuzzer, you skip the bridge e
 
 ## From TypeScript to Simulation
 
-When you define a circuit, it goes through six stages before anything appears on screen:
+A circuit goes through five stages between `circuit()` and a running simulation:
 
 export function PipelineStage({ number, title, subtitle, children }) {
   return (
@@ -39,7 +39,7 @@ export function PipelineStage({ number, title, subtitle, children }) {
         <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 text-white text-sm font-bold shrink-0">
           {number}
         </div>
-        {number < 6 && <div className="w-px flex-1 bg-border mt-1" />}
+        {number < 5 && <div className="w-px flex-1 bg-border mt-1" />}
       </div>
       <div className="pb-6">
         <h3 className="text-base font-semibold text-foreground mt-1">{title}</h3>
@@ -52,27 +52,23 @@ export function PipelineStage({ number, title, subtitle, children }) {
 
 <div className="my-8">
 <PipelineStage number={1} title="Build" subtitle="circuit() calls → Circuit IR">
-  The TypeScript `circuit()` builder collects node types, port declarations, and connection calls. The `.to()` wiring calls produce a declarative connection list. The result is a `Circuit`, whose `.circuit` is the `CircuitIR`: a plain data structure describing the circuit's structure.
+  `circuit()` builds the IR directly; there is no parser. It collects the port declarations and nodes, runs `connect` to get the `.to()` wiring, and checks the result: duplicate or reserved names, references to ports and nodes that don't exist, wires in the wrong direction, mismatched bus widths and inputs with more than one driver. Any of these throws, listing every problem. Otherwise the result is a `Circuit`, carrying its `CircuitIR`: a plain data structure describing the circuit's structure.
 </PipelineStage>
 
-<PipelineStage number={2} title="Validate" subtitle="Check for errors before running">
-  Four validation phases run in order: syntax checks, semantic checks (duplicate names, unknown references), type checks (bus width matching), and structural checks (cycle detection via Tarjan's SCC, floating ports).
+<PipelineStage number={2} title="Elaborate" subtitle="Flatten composites to primitives">
+  `simulate()` (or the sandbox) starts here. Composite circuits are recursively expanded. A `FullAdder` becomes two `Xor`, two `And`, and one `Or`. Connections are stitched through composite boundaries. The result is a `FlatCircuit`: only primitives, no hierarchy.
 </PipelineStage>
 
-<PipelineStage number={3} title="Compile to IR" subtitle="AST → Circuit objects">
-  The AST is compiled into `Circuit` objects, the system's universal representation. Both primitives and composites share the same interface: ports, connections, nodes, parameters.
+<PipelineStage number={3} title="Compile to numeric" subtitle="Typed arrays">
+  Node IDs become array indices and every port gets a slot in one `Uint32Array`. The result is a `NumericCircuit`, with zero string operations in the hot path. Both engines start from it.
 </PipelineStage>
 
-<PipelineStage number={4} title="Elaborate" subtitle="Flatten composites to primitives">
-  Composite circuits are recursively expanded. A `FullAdder` becomes two `Xor`, two `And`, and one `Or`. Connections are stitched through composite boundaries. The result is a `FlatCircuit`: only primitives, no hierarchy.
+<PipelineStage number={4} title="Compile to WebAssembly" subtitle="One module per circuit">
+  The default engine translates each primitive's `eval` and `onTick` from its source text into WebAssembly, orders the evals by what reads what, and builds one module. Behavior outside the supported subset of JavaScript is a `CompileError` naming the circuit and the line. The interpreter skips this stage.
 </PipelineStage>
 
-<PipelineStage number={5} title="Compile to numeric" subtitle="Typed arrays for fast simulation">
-  Node IDs become array indices. Port connections become index lookups. Each primitive gets mapped to an evaluator function via a dispatch table. The result is a `NumericCircuit`, with zero string operations in the hot path.
-</PipelineStage>
-
-<PipelineStage number={6} title="Simulate" subtitle="Event-driven propagation">
-  An event queue drives evaluation. When a node's output changes, its dependents are enqueued. Propagation continues until no more changes occur. For sequential circuits, a 5-phase tick cycle handles clock edges and state updates.
+<PipelineStage number={5} title="Simulate" subtitle="Settle, tick, settle">
+  The compiled engine evaluates each node once, in dependency order, and repeats a combinational loop until it settles. The interpreter instead propagates changes through an event queue. Both give a clock tick the same meaning, described below.
 </PipelineStage>
 </div>
 
@@ -103,9 +99,9 @@ Primitives have evaluator functions registered against them. Composites are pure
 
 No clock, no state. Inputs change → outputs update immediately.
 
-1. Seed the event queue with source nodes (constants, switches, inputs)
-2. Evaluate each node, detect output changes, enqueue dependents
-3. Repeat until the queue is empty (the circuit has stabilized)
+The compiled engine runs every node's `eval` once, in dependency order. Nodes that feed each other in a loop run as a group, repeated until no output changes. The interpreter seeds an event queue with the source nodes (constants, switches, inputs), evaluates each node, enqueues the dependents of any node whose output changed, and stops when the queue is empty. Either way, a loop that never settles throws, naming the nodes still changing.
+
+The compiled engine is the default; `simulate(top, { engine: 'interpreter' })` picks the interpreter. The interpreter runs any JavaScript in `eval` and `onTick`, and it is the reference the compiled engine is tested against on every tick. The compiled engine accepts a subset: numbers, arithmetic and bitwise operators, comparisons, `if`, `switch`, loops, local variables, constant arrays and objects, `Math` and memory reads and writes. Code outside `eval` and `onTick` runs once, when the circuit is built, and has no such limit. [Decision 0011](https://github.com/simtenHQ/simten/blob/main/docs/decisions/0011-compiled-engine.md) has the reasoning.
 
 ### Sequential circuits
 
@@ -126,7 +122,7 @@ export function PhaseStep({ phase, title, children }) {
   );
 }
 
-Each clock tick executes five phases:
+The interpreter runs each clock tick in five phases. The compiled engine does the same work in three steps (settle, run every `onTick`, settle) and gets the same result:
 
 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 my-6">
 <PhaseStep phase={1} title="Propagate">
@@ -187,7 +183,7 @@ Simten's own code reaches other internal nodes through `nodesOf(sim)` in `@simte
 
 ### Auto-run
 
-In the browser, auto-run runs in the sandbox worker. `actions.run(speed)` starts a loop next to the engine, which ticks in slices of about 80% of a frame and pushes the latest state to the page 30 times a second without waiting for a reply. The RISC-V CPU can run at ~20,000 ticks/sec while the UI updates at 30fps, so the engine does ~667 ticks per frame. Each frame is one history step. `simulate()` has no auto-run; in Node, call `tick` in a loop.
+In the browser, auto-run runs in the sandbox worker. `actions.run(speed)` starts a loop next to the engine, which ticks in slices of about 80% of a frame and pushes the latest state to the page 30 times a second without waiting for a reply. On the compiled engine the RV32I computer runs about 3 million ticks a second (Node, Apple M1 Pro), so at full speed one push to the page covers tens of thousands of ticks. Each frame is one history step. `simulate()` has no auto-run; in Node, call `tick` in a loop.
 
 ### setInput and setNode
 
@@ -212,10 +208,10 @@ In the browser, the page can only set input ports and Switch and Input nodes (`S
 
 | Package | Description |
 |---------|-------------|
-| `@simten/core` | TypeScript builder, compiler, validator, simulator engine, `Simulation`, environmental state, Verilog export. No UI dependencies. |
+| `@simten/core` | TypeScript builder, compiler, simulator engines, `Simulation`, environmental state, Verilog export. No UI dependencies. |
 | `@simten/sandbox` | The sandbox without React: `SandboxClient` and `SimulationClient` for pages, and the worker's session host, the iframe's relay and `inProcessSandbox()` for tests. Depends on core. |
 | `@simten/react` | React: `useSimulation`, `SandboxProvider`, `CircuitCanvas`, `ClockControls`, and the code editor. Depends on core and sandbox. |
-| `@simten/mcp` | MCP server for Claude Code integration |
+| `@simten/mcp` | MCP server for AI assistants |
 
 The library gives you data, input and output, and the apps arrange them (decision 0010). The cards around circuits on simten.dev, the embed page's view and the game's dialogs are app code; what the apps share (UI primitives, share links, the Fork button, the theme) is in `@simten/shared`, a private workspace package that isn't published.
 
@@ -266,7 +262,7 @@ The editor holds the source text and passes it to `useSimulation`. The canvas dr
 | `@simten/sandbox` | `SandboxClient`, `SimulationClient`: the sandbox from any page, no framework |
 | `@simten/sandbox/host` | The worker side (`SessionHost`, `createRelay`) and `inProcessSandbox()` for tests |
 | `@simten/react` | `useSimulation`, `SandboxProvider`, `useSandboxClient`, `CircuitCanvas`, `ClockControls` |
-| `@simten/react/code-editor` | `CodeEditor`, `setupSimtenIntellisense`, `useTypeAcquisition`, `registerSimtenThemes`: Monaco with circuit IntelliSense. See [Code Editor](/docs/code-editor) |
+| `@simten/react/code-editor` | `CodeEditor`, `AddNodeButton`, `insertNode`, `insertWire`, `removeWire`, `useSourceEdits`, `setupSimtenIntellisense`, `useTypeAcquisition`, `registerSimtenThemes`: Monaco with circuit IntelliSense, and edits to circuit source. See [Code Editor](/docs/code-editor) |
 | `@simten/react/styles.css` | The stylesheet, with the theme as CSS variables |
 
 The node components, layout and drill-down are how `CircuitCanvas` works, and aren't exported.
@@ -304,13 +300,13 @@ A blog-post circuit card is "production" but uses the sandbox path. A throwaway 
 
 ## MCP Integration
 
-The MCP server drives a viewer in the browser: Claude Code calls MCP tools, and the server pushes the results over a WebSocket for display and in-browser simulation. The browser is display-only: it sends back nothing but a render acknowledgment.
+The MCP server drives a viewer in the browser: an AI assistant in any MCP client calls its tools, and the server pushes the results over a WebSocket for display and in-browser simulation. The browser is display-only: it sends back nothing but a render acknowledgment.
 
 export function FlowDiagram() {
   return (
     <div className="my-6 flex flex-col items-center gap-2 text-sm font-mono">
       <div className="rounded-lg border border-border bg-muted px-4 py-2 text-foreground">
-        Claude Code (terminal)
+        MCP client (Claude Code, Codex CLI, Cursor, ...)
       </div>
       <div className="text-muted-foreground">↕ MCP tools (stdio)</div>
       <div className="rounded-lg border border-blue-300 bg-blue-100 px-4 py-2 text-blue-700 dark:border-blue-700/50 dark:bg-blue-900/30 dark:text-blue-300">
@@ -328,9 +324,9 @@ export function FlowDiagram() {
 
 | Direction | Mechanism | Examples |
 |-----------|-----------|----------|
-| Claude → Browser | WebSocket push | The circuit, with the inputs and memory its run starts from |
-| Browser → Claude | Render acknowledgment | Boolean ack that a pushed circuit rendered |
+| Server → Browser | WebSocket push | The circuit, with the inputs and memory its run starts from |
+| Browser → Server | Render acknowledgment | Boolean ack that a pushed circuit rendered |
 
-The browser viewer is intentionally one-way: it accepts nothing actionable back, so a rendered page can't drive Claude or read its state. The MCP server provides tools, not inference; users bring their own Claude subscription. Zero AI API cost for the app developer.
+The viewer is one-way: it sends nothing actionable back, so a rendered page can't drive the assistant or read its state. The server provides tools, not inference: the model runs in whichever client you use.
 
 See the [MCP Integration](/docs/mcp-integration) guide for setup and available tools.

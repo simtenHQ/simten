@@ -136,6 +136,43 @@ useEffect(() => {
 
 Outside React, `SandboxClient` from `@simten/sandbox` does the same.
 
+## Editing from the canvas
+
+The canvas can add nodes and wires by writing code. `AddNodeButton` is "+ Add node": a menu of circuits that adds a node of the chosen one to the circuit in a `CodeEditor` and destructures it in `connect`, ready to wire. Pass `onWire` and `onUnwire` to `CircuitCanvas` and a wire drawn between two pins, by dragging or by tapping one then the other, or deleted, is reported by node and port. Write it into the source with `insertWire` and `removeWire`:
+
+```tsx
+import { CircuitCanvas, portWidths, type WireEnd } from '@simten/react';
+import {
+  AddNodeButton,
+  type CodeEditorHandle,
+  EditProblem,
+  insertWire,
+  removeWire,
+  useSourceEdits,
+} from '@simten/react/code-editor';
+
+const editor = useRef<CodeEditorHandle>(null);
+const { problem, run } = useSourceEdits(editor);
+
+<CircuitCanvas
+  simulation={sim}
+  onWire={(from: WireEnd, to: WireEnd) => run((src) => insertWire(src, from, to))?.ok ?? false}
+  onUnwire={(from, to) => run((src) => removeWire(src, from, to))?.ok ?? false}
+  toolbar={
+    <>
+      <AddNodeButton editor={editor} sections={[['And', 'Or', 'Not'], ['DFlipFlop']]} />
+      <EditProblem problem={problem} />
+    </>
+  }
+/>;
+```
+
+`insertNode(source, circuit)`, `insertWire(source, from, to)` and `removeWire(source, from, to)` are plain functions over the source text. Each returns `{ ok: true, source, edits, offset }`, or `{ ok: false, reason, message }` when it can't tell where the change goes (the code doesn't parse, there are several circuits and none is the default export, the input is already driven). They edit the text in place, so formatting and comments survive. Pass `{ into: 'Name' }` to pick the circuit, and give `insertWire` a `widthOf` (`portWidths(circuit)` makes one) to refuse a wire too wide for its input.
+
+`useSourceEdits(editor)` applies a change to the editor as one undo step, highlights the changed line, and keeps the last failure's `message` in `problem` until the code changes. `applySourceChange(monacoEditor, change)` does the same for a Monaco editor you hold yourself. Canvas wiring is only offered on a circuit drawn whole, one without ports of its own.
+
+Call `preloadMonaco()` as soon as you know an editor is coming. Monaco is most of a megabyte from the CDN, and the editor only asks for it once it renders.
+
 ## Owning your own Monaco
 
 If you already have a Monaco instance (a collaborative editor with a [Yjs](https://github.com/yjs/yjs) binding, say, whose source of truth is a `Y.Text` rather than a `value`/`onChange`), use the headless primitives and keep your own `<Editor>`:
