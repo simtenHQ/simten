@@ -41,7 +41,7 @@ export function CompareSwapSection() {
       </div>
 
       <GameLevelLink level="less-than" location="blog-sorting-networks">
-        Build a less-than comparator yourself, from NAND gates
+        Build a less-than comparator yourself, from logic gates
       </GameLevelLink>
     </section>
   );

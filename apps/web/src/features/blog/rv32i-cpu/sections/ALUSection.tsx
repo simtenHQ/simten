@@ -32,7 +32,7 @@ export function ALUSection() {
       </div>
 
       <GameLevelLink level="arithmetic-logic-unit" location="blog-rv32i-cpu">
-        Build an ALU yourself, from NAND gates
+        Build an ALU yourself, from logic gates
       </GameLevelLink>
     </section>
   );

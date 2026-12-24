@@ -9,7 +9,7 @@ interface GameLevelLinkProps {
   level: string;
   /** Where the link sits, for analytics, e.g. 'learn-adders'. */
   location: string;
-  /** What the reader will build, e.g. "Build a full adder yourself, from NAND gates". */
+  /** What the reader will build, e.g. "Build a full adder yourself, from logic gates". */
   children: ReactNode;
   /** One plain line under the link saying what the game is. */
   note?: string;

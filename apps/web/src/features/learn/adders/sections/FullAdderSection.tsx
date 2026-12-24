@@ -74,7 +74,7 @@ export function FullAdderSection() {
       </div>
 
       <GameLevelLink level="full-adder" location="learn-adders">
-        Build a full adder yourself, from NAND gates
+        Build a full adder yourself, from logic gates
       </GameLevelLink>
     </section>
   );

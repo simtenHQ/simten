@@ -91,7 +91,7 @@ export function TwoWaysSection() {
       <GameLevelLink
         level="making-a-component"
         location="learn-abstraction"
-        note="A free puzzle game in your browser: you start with one NAND gate, and each circuit you build becomes a part for the next, up to a CPU."
+        note="A free puzzle game in your browser: you start with one NAND gate, and each circuit you build becomes a building block for the next, up to a CPU."
       >
         Turn a circuit into a component yourself
       </GameLevelLink>
