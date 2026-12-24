@@ -219,10 +219,6 @@ interface FlowCanvasProps {
 /** Only an output into an input can be drawn. */
 const isWire = (c: Connection | Edge) => wireOf(c) !== null;
 
-/** A pin's touch target while wiring: its dot, plus 10px all round. */
-const WIRING_PINS =
-  "[&_.react-flow__handle]:cursor-crosshair [&_.react-flow__handle]:after:absolute [&_.react-flow__handle]:after:-inset-2.5 [&_.react-flow__handle]:after:content-['']";
-
 export const CANVAS_WIDTH = { width: '100%', minWidth: 280 } as const;
 
 /** Below this zoom an 11px pin label is too small to read, so the canvas drops them. */
@@ -716,8 +712,9 @@ function FlowCanvasInner({
       <div
         data-embed-theme={theme}
         onKeyDown={deleteSelected}
-        // While wiring, each pin gets a larger invisible target, for fingers.
-        className={`bg-[var(--embed-bg-primary)] overflow-hidden relative ${onWire ? WIRING_PINS : ''}`}
+        // Pins style themselves for wiring off this (`BaseNode`).
+        data-wiring={onWire ? '' : undefined}
+        className="bg-[var(--embed-bg-primary)] overflow-hidden relative"
         style={
           {
             height,

@@ -7,7 +7,17 @@
 
 import '../../src/styles/embed.css';
 import { bit, bus, circuit, reg } from '@simten/core';
-import { And, Constant, Led, Not, PaletteDisplay, Register, Switch, Xor } from '@simten/core/std';
+import {
+  And,
+  Constant,
+  Led,
+  Nand,
+  Not,
+  PaletteDisplay,
+  Register,
+  Switch,
+  Xor,
+} from '@simten/core/std';
 import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CircuitCanvas, ClockControls, useSimulation } from '../../src';
@@ -135,6 +145,31 @@ function Bars() {
   );
 }
 
+// Drawn whole, so it can be wired: a is wired to n1.a, and n1.b and light.in are free.
+const Unwired = circuit('Unwired', {
+  nodes: { a: Switch, b: Switch, n1: Nand, light: Led },
+  connect: ({ nodes: { a, n1 } }) => [a.out.to(n1.a)],
+});
+
+/** A canvas that wires, reporting each wire drawn on it rather than writing code. */
+function Wiring() {
+  const simulation = useSimulation(Unwired);
+  const [wired, setWired] = useState('none');
+  return (
+    <>
+      <output data-testid="wired">{wired}</output>
+      <CircuitCanvas
+        simulation={simulation}
+        height={300}
+        onWire={(from, to) => {
+          setWired(`${from.node}.${from.port} -> ${to.node}.${to.port}`);
+          return false;
+        }}
+      />
+    </>
+  );
+}
+
 function App() {
   return (
     <>
@@ -152,6 +187,9 @@ function App() {
       </section>
       <section id="test-palette">
         <Bars />
+      </section>
+      <section id="test-wiring">
+        <Wiring />
       </section>
     </>
   );
