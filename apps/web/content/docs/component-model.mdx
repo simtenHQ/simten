@@ -17,7 +17,7 @@ Search for any primitive, see its ports and parameters, and interact with a live
 
 A circuit is either a composite, built from `nodes` and `connect`, or a primitive, with an `eval` function (and `state` and `onTick` if it has a clock).
 
-Before simulating, the simulator replaces every composite with the parts inside it, all the way down to primitives. This is called **elaboration**, and it means composites cost nothing at run time. Everything the simulation does comes from primitives.
+Before simulating, the simulator replaces every composite with the nodes inside it, all the way down to primitives. This is called **elaboration**, and it means composites cost nothing at run time. Everything the simulation does comes from primitives.
 
 You can also write your own behavioral circuits using `eval` (combinational) or `state` + `onTick` (sequential). See the [API Reference](/docs/api-reference#behavioral-circuits) for details.
 
