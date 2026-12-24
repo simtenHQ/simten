@@ -1,4 +1,5 @@
 import { CircuitCard } from '@/components/CircuitCard';
+import { GameLevelLink } from '@/components/GameLevelLink';
 import { SORTING_CIRCUITS } from '../circuits';
 
 export function CompareSwapSection() {
@@ -38,6 +39,10 @@ export function CompareSwapSection() {
           description={entry.description}
         />
       </div>
+
+      <GameLevelLink level="less-than" location="blog-sorting-networks">
+        Build a less-than comparator yourself, from NAND gates
+      </GameLevelLink>
     </section>
   );
 }

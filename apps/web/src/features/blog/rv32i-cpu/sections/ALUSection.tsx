@@ -1,4 +1,5 @@
 import { CircuitCard } from '@/components/CircuitCard';
+import { GameLevelLink } from '@/components/GameLevelLink';
 import { BLOG_CIRCUITS } from '../circuits';
 
 export function ALUSection() {
@@ -29,6 +30,10 @@ export function ALUSection() {
           description="op: 00=ADD 01=SUB 10=AND 11=OR"
         />
       </div>
+
+      <GameLevelLink level="arithmetic-logic-unit" location="blog-rv32i-cpu">
+        Build an ALU yourself, from NAND gates
+      </GameLevelLink>
     </section>
   );
 }

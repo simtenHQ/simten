@@ -1,4 +1,5 @@
 import { CircuitCard } from '@/components/CircuitCard';
+import { GameLevelLink } from '@/components/GameLevelLink';
 import { HighlightedCode } from '@/components/HighlightedCode';
 import { ABSTRACTION_CIRCUITS } from '../circuits';
 
@@ -86,6 +87,14 @@ export function TwoWaysSection() {
           description={wrapped.description}
         />
       </div>
+
+      <GameLevelLink
+        level="making-a-component"
+        location="learn-abstraction"
+        note="A free puzzle game in your browser: you start with one NAND gate, and each circuit you build becomes a part for the next, up to a CPU."
+      >
+        Turn a circuit into a component yourself
+      </GameLevelLink>
     </section>
   );
 }

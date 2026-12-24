@@ -1,4 +1,5 @@
 import { CircuitCard } from '@/components/CircuitCard';
+import { GameLevelLink } from '@/components/GameLevelLink';
 import { GATE_CIRCUITS } from '../circuits';
 
 export function GatesSection() {
@@ -78,6 +79,14 @@ export function GatesSection() {
           />
         </div>
       </div>
+
+      <GameLevelLink
+        level="nand"
+        location="blog-from-nand-to-6502"
+        note="A free puzzle game in your browser that goes from this one gate to a CPU."
+      >
+        Build these gates yourself, from one NAND gate
+      </GameLevelLink>
     </section>
   );
 }

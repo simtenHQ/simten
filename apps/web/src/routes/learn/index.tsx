@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { GameLevelLink } from '@/components/GameLevelLink';
 import { pageHead } from '@/lib/seo';
 
 export const Route = createFileRoute('/learn/')({
@@ -103,6 +104,17 @@ function LearnIndexPage() {
           </Link>
 
           <p className="text-gray-500 pt-4">More coming: FSMs, multiplexers.</p>
+        </div>
+
+        {/* This page is dark in either theme, so the link takes its dark colours. */}
+        <div className="dark">
+          <GameLevelLink
+            level="nand"
+            location="learn-index"
+            note="A free puzzle game in your browser that goes from gates to adders, registers and a CPU."
+          >
+            Build these circuits yourself, starting from one NAND gate
+          </GameLevelLink>
         </div>
 
         <footer className="mt-16 pt-8 border-t border-gray-800 text-center">

@@ -1,5 +1,6 @@
 import { Register } from '@simten/core/std';
 import { CircuitCard } from '@/components/CircuitCard';
+import { GameLevelLink } from '@/components/GameLevelLink';
 
 export function RegisterSection() {
   return (
@@ -36,6 +37,10 @@ export function RegisterSection() {
           description="data + we → q on clock tick. Hold we low and the register ignores data changes."
         />
       </div>
+
+      <GameLevelLink level="register" location="learn-registers">
+        Build a register yourself
+      </GameLevelLink>
     </section>
   );
 }

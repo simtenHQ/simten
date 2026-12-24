@@ -1,6 +1,7 @@
 import { circuitToSource } from '@simten/core/internal';
 import { useSimulation } from '@simten/react';
 import { SimulationCard } from '@/components/CircuitCard';
+import { GameLevelLink } from '@/components/GameLevelLink';
 import { computeActiveRow, TruthTable } from '@/components/TruthTable';
 import { FullAdder } from '../circuits';
 
@@ -71,6 +72,10 @@ export function FullAdderSection() {
           />
         </div>
       </div>
+
+      <GameLevelLink level="full-adder" location="learn-adders">
+        Build a full adder yourself, from NAND gates
+      </GameLevelLink>
     </section>
   );
 }
