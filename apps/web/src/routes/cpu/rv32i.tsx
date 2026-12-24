@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { CPUDebugger } from '@/features/learn/cpu-debugger/CPUDebugger';
+import { CPUDebugger } from '@/features/cpu-debugger/CPUDebugger';
 import { breadcrumbLd, pageHead } from '@/lib/seo';
 
 export const Route = createFileRoute('/cpu/rv32i')({

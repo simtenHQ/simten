@@ -1,5 +1,5 @@
 /**
- * Presentational truth-table component for /learn pages.
+ * Presentational truth-table component, used by the docs' composition demo.
  *
  * Takes column metadata and a positional row matrix; renders a styled,
  * accessible <table> in a card that matches the circuit cards' look

@@ -1,3 +1,4 @@
+import { ctaClick } from '@simten/shared/analytics';
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight } from 'lucide-react';
 import { Container } from '@/components/Container';
@@ -6,11 +7,11 @@ import { Logo } from '@/components/Logo';
 /**
  * Multi-column site footer used on every content page.
  *
- * Layout is the standard marketing footer: brand mark on the left, then four
- * link columns. Responsive collapse: 4 columns on desktop (lg), 2 on tablet
- * (sm), 1 stacked on mobile, with the brand stacking above the columns below
- * lg. A divider + © / legal row sits at the bottom. Tool routes (/circuit,
- * /cpu/rv32i) suppress this just like they suppress the default SiteHeader.
+ * Brand mark on the left, then three link columns: things to build with,
+ * things to read, and the code. One column on mobile, with the brand stacking
+ * above the columns below lg. A divider and the © / legal row sit at the
+ * bottom. Tool routes (/circuit, /cpu/rv32i) suppress this just like they
+ * suppress the default SiteHeader.
  */
 
 const headingClass = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
@@ -64,55 +65,32 @@ export function SiteFooter() {
             </Link>
           </div>
 
-          {/* Columns: 1 → 2 (sm) → 4 (lg) */}
-          <div className="grid flex-1 grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            <Col heading="Platform">
+          {/* Columns: 1 → 3 (sm) */}
+          <div className="grid flex-1 grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-3">
+            <Col heading="Build">
+              <li>
+                {/* Own subdomain, so a plain anchor, same tab, as in the nav. */}
+                <a
+                  href="https://play.simten.dev"
+                  onClick={ctaClick('game', 'footer')}
+                  className={linkClass}
+                >
+                  Play
+                </a>
+              </li>
               <li>
                 <Link to="/circuit" className={linkClass}>
-                  Circuit Editor
+                  Circuit editor
                 </Link>
               </li>
               <li>
                 <Link to="/cpu" className={linkClass}>
-                  CPU Debuggers
-                </Link>
-              </li>
-              <li>
-                <Link to="/cpu/rv32i" className={linkClass}>
-                  RV32I CPU
-                </Link>
-              </li>
-              <li>
-                <a href="/docs" className={linkClass}>
-                  Documentation
-                </a>
-              </li>
-            </Col>
-
-            <Col heading="Learn">
-              <li>
-                <Link to="/learn" className={linkClass}>
-                  Overview
-                </Link>
-              </li>
-              <li>
-                <Link to="/learn/adders" className={linkClass}>
-                  Building Adders
-                </Link>
-              </li>
-              <li>
-                <Link to="/learn/abstraction" className={linkClass}>
-                  Abstraction
-                </Link>
-              </li>
-              <li>
-                <Link to="/learn/registers" className={linkClass}>
-                  Registers
+                  Step through a CPU
                 </Link>
               </li>
             </Col>
 
-            <Col heading="Resources">
+            <Col heading="Read">
               <li>
                 <Link to="/blog" className={linkClass}>
                   Blog
@@ -123,17 +101,16 @@ export function SiteFooter() {
                   Docs
                 </a>
               </li>
-              <ExtLink href="https://github.com/simtenHQ/simten">GitHub</ExtLink>
-              <ExtLink href="https://simten.dev">Live Demo</ExtLink>
+              <li>
+                <a href="/docs/mcp-integration" className={linkClass}>
+                  MCP server
+                </a>
+              </li>
             </Col>
 
-            <Col heading="Packages">
-              <ExtLink href="https://www.npmjs.com/package/@simten/core">@simten/core</ExtLink>
-              <ExtLink href="https://www.npmjs.com/package/@simten/mcp">@simten/mcp</ExtLink>
-              <ExtLink href="https://www.npmjs.com/package/@simten/react">@simten/react</ExtLink>
-              <ExtLink href="https://www.npmjs.com/package/@simten/sandbox">
-                @simten/sandbox
-              </ExtLink>
+            <Col heading="Code">
+              <ExtLink href="https://github.com/simtenHQ/simten">GitHub</ExtLink>
+              <ExtLink href="https://www.npmjs.com/package/@simten/core">npm</ExtLink>
             </Col>
           </div>
         </div>

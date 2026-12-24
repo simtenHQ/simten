@@ -271,9 +271,9 @@ const CHECKS: [string, Check][] = [
     },
   ],
   [
-    '/learn/adders: embeds render and respond',
+    'blog embeds render and respond',
     async (page) => {
-      await page.goto(`${WEB}/learn/adders`);
+      await page.goto(`${WEB}/blog/from-nand-to-6502`);
       await page.waitForSelector('.react-flow__node [role="switch"]', { timeout: 60_000 });
       await page.waitForTimeout(1000);
       const nodes = await page.locator('.react-flow__node').count();

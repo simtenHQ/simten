@@ -3,8 +3,8 @@
  * tier 2 (a card around one `useSimulation`, read by a sibling) and tier 4
  * (full composition via useSimulation + your own UI).
  *
- * Self-contained: defines its own HalfAdder, doesn't rely on any
- * /learn-page modules. Keeps the docs page reproducible in isolation.
+ * Self-contained: defines its own HalfAdder, so the docs page is
+ * reproducible in isolation.
  */
 
 import { bit, circuit } from '@simten/core';
