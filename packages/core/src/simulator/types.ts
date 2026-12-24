@@ -246,6 +246,11 @@ export interface SimulatorEngine {
   /** A node's port value; `nodeId` '' reads the circuit's own port. */
   getOutput(nodeId: string, portName: string): BitValue | BusValue | undefined;
   getPortValues(): ReadonlyMap<string, BitValue | BusValue>;
+  /**
+   * One port's value by its `getPortValues()` key (`sum`, `ha1.x.out`), without
+   * building every port's: what a per-tick reader wants. Undefined for no such port.
+   */
+  getPortValue(key: string): BitValue | BusValue | undefined;
   getState(): FlatSequentialState | null;
   /** One node's state, without building every node's: what a canvas reads each frame. */
   getNodeState(nodeId: string): PrimitiveState | undefined;

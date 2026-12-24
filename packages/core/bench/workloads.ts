@@ -6,10 +6,18 @@ import { executeCircuitCode } from '../src/source/execute.js';
 
 export interface Workload {
   id: string;
+  /** The bundled example to run; defaults to `id`. */
+  example?: string;
   /** Ticks per timed run, and the point the fingerprint is taken at. */
   ticks: number;
   /** Drive every top-level input with fresh pseudo-random values before each tick. */
   randomInputs: boolean;
+  /**
+   * Ports to read after every tick, keyed as `getPortValues()` keys them: what
+   * a testbench, an audio sample loop or a PC trace does. Reads don't change
+   * state, so the fingerprint must match the same example's without them.
+   */
+  readPorts?: string[];
 }
 
 // The bundled examples are what people run in the editor, and the browser
@@ -20,6 +28,28 @@ export const WORKLOADS: Workload[] = [
   { id: 'snake', ticks: 15_000, randomInputs: false },
   { id: 'rv32i-computer', ticks: 8_000, randomInputs: false },
   { id: '6502-computer', ticks: 15_000, randomInputs: false },
+  // The same runs again, reading a few ports after every tick.
+  {
+    id: 'rule30+read',
+    example: 'rule30',
+    ticks: 60_000,
+    randomInputs: false,
+    readPorts: ['led0.in', 'led1.in', 'led2.in', 'led3.in'],
+  },
+  {
+    id: 'hack-alu+read',
+    example: 'hack-alu',
+    ticks: 90_000,
+    randomInputs: true,
+    readPorts: ['out', 'zr', 'ng'],
+  },
+  {
+    id: 'rv32i-computer+read',
+    example: 'rv32i-computer',
+    ticks: 8_000,
+    randomInputs: false,
+    readPorts: ['cpu.core.IF.pc.q'],
+  },
 ];
 
 export interface Loaded {
@@ -32,8 +62,9 @@ export function load(
   workload: Workload,
   engineKind: 'interpreter' | 'compiled' = 'interpreter',
 ): Loaded {
-  const example = EXAMPLES.find((e) => e.id === workload.id);
-  if (!example) throw new Error(`no example '${workload.id}'`);
+  const exampleId = workload.example ?? workload.id;
+  const example = EXAMPLES.find((e) => e.id === exampleId);
+  if (!example) throw new Error(`no example '${exampleId}'`);
   // Workloads run synchronously, so they use inline examples only.
   if (example.code === undefined) throw new Error(`example '${workload.id}' loads lazily`);
   const compiled = executeCircuitCode(example.code);
@@ -45,7 +76,22 @@ export function load(
     engine: engineKind,
   });
 
-  if (!workload.randomInputs) return { engine, step: () => engine.tick() };
+  const ports = workload.readPorts ?? [];
+  for (const key of ports) {
+    if (!engine.getPortValues().has(key)) throw new Error(`${workload.id}: no port '${key}'`);
+  }
+  const read = () => {
+    for (const key of ports) engine.getOutput('', key);
+  };
+  if (!workload.randomInputs) {
+    return {
+      engine,
+      step: () => {
+        engine.tick();
+        read();
+      },
+    };
+  }
 
   const inputs = top.inputs.map((p) => ({
     name: p.name,
@@ -61,6 +107,7 @@ export function load(
     step: () => {
       for (const { name, mask } of inputs) engine.setInput(name, next() & mask);
       engine.tick();
+      read();
     },
   };
 }

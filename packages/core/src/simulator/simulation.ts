@@ -126,6 +126,11 @@ export interface SimulationNodes {
   record(): void;
   /** Every port value: the circuit's own by name (`sum`), a node's by path (`ha1.x.out`). */
   ports(): ReadonlyMap<string, number>;
+  /**
+   * One port's value, keyed as `ports()` keys it, or undefined for no such port.
+   * Reads only that port, so it's the one to call every tick; `ports()` builds them all.
+   */
+  port(key: string): number | undefined;
   /** State of nodes on a peripheral bus (screens, consoles, UARTs), by node path. */
   peripherals(): ReadonlyMap<string, PeripheralValue>;
   /** The primitive type of the node at `path` (`'Switch'`, `'Register'`), or undefined when no node has that path. */
@@ -254,6 +259,10 @@ class EngineSimulation implements Simulation {
         this.settle();
         return this.engine.getPortValues();
       },
+      port: (key) => {
+        this.settle();
+        return this.engine.getPortValue(key);
+      },
       peripherals: () => this.peripherals(),
       primitiveOf: (path) => this.primitiveOf(path),
       resolve: (name) => {
@@ -287,13 +296,12 @@ class EngineSimulation implements Simulation {
 
   get(name: string): number {
     const { key } = resolveKey('get', name, this.keys);
-    return this.nodes.ports().get(key) ?? 0;
+    return this.nodes.port(key) ?? 0;
   }
 
   read(): Record<string, number> {
-    const portValues = this.nodes.ports();
     const result: Record<string, number> = {};
-    for (const name of this.outputNames) result[name] = portValues.get(name) ?? 0;
+    for (const name of this.outputNames) result[name] = this.nodes.port(name) ?? 0;
     return result;
   }
 
