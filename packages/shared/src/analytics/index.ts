@@ -10,7 +10,8 @@
  *
  * Production builds send (`startAnalytics`'s `production`); development
  * builds send nothing. A browser asking not to be tracked (Do Not Track,
- * Global Privacy Control) sends nothing.
+ * Global Privacy Control) sends nothing, and neither does one driven by
+ * automation (`navigator.webdriver`).
  *
  * `?analytics=` switches, for whoever runs Simten:
  * - `log`: print each event to the console instead of sending it.
@@ -134,6 +135,9 @@ function chooseMode(choice: string | null, production: boolean): Mode {
   if (choice === 'log') return 'log';
   if (!production || isLocal(window.location.hostname)) return 'off';
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
+  // A browser driven by automation (WebDriver, Playwright, Puppeteer) is a
+  // bot or a test, not a visitor.
+  if (nav.webdriver === true) return 'off';
   return nav.doNotTrack === '1' || nav.globalPrivacyControl ? 'off' : 'send';
 }
 

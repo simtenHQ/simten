@@ -24,7 +24,7 @@ The details are below so you don't have to take that on faith.
 
 Each event also carries the app it came from, your country (from Cloudflare, without your IP), and what PostHog's library records about the page by default: browser, operating system, screen and window size, language and timezone. Events never include circuit source, node or wire names, or a share link's hash: URLs are cleaned in your browser before anything is sent, keeping only the page path and `utm_` campaign tags.
 
-This analytics is cookieless. Nothing is stored on your device, and PostHog doesn't build a profile of you. To count unique visitors it hashes your IP address and browser with a salt that changes every day, then discards the IP, so a visit can't be linked to you or to your visits on other days. Events travel through simten.dev's own servers to PostHog's EU Cloud in Frankfurt. If your browser sends Do Not Track or Global Privacy Control, nothing is sent at all.
+This analytics is cookieless. Nothing is stored on your device, and PostHog doesn't build a profile of you. To count unique visitors it hashes your IP address and browser with a salt that changes every day, then discards the IP, so a visit can't be linked to you or to your visits on other days. Events travel through simten.dev's own servers to PostHog's EU Cloud in Frankfurt. If your browser sends Do Not Track or Global Privacy Control, nothing is sent at all. Nor is anything sent from a browser run by automation software, such as a crawler or a test.
 
 **Cloudflare Analytics Engine, share counts.** When a circuit is shared or a share is opened, we count it (`share_create` with the hash and source size, `share_read` with the hash), to size capacity and spot abuse. No IP or user agent is logged with it.
 

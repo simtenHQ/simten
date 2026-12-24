@@ -9,6 +9,7 @@
 import { bit, type Circuit, circuit } from '@simten/core';
 import { And, DFlipFlop, Not, Or, Xor } from '@simten/core/std';
 import { useSimulation } from '@simten/react';
+import { ctaClick } from '@simten/shared/analytics';
 import { Link } from '@tanstack/react-router';
 import {
   forwardRef,
@@ -1088,6 +1089,7 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
           <div className="flex items-center gap-3 flex-wrap">
             <Link
               to="/circuit"
+              onClick={ctaClick('editor', 'home-hero')}
               className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
             >
               Open the editor →
@@ -1095,6 +1097,7 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
             <Link
               to="/docs/$"
               params={{ _splat: '' }}
+              onClick={ctaClick('docs', 'home-hero')}
               // Opaque fill, like the demo pills below: the breadboard grid
               // shows through a transparent secondary button.
               className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"

@@ -96,7 +96,8 @@ function PrivacyPage() {
           with a salt that changes every day, then discards the IP, so a visit can&apos;t be linked
           to you or to your visits on other days. Events travel through simten.dev&apos;s own
           servers to PostHog&apos;s EU Cloud in Frankfurt. If your browser sends Do Not Track or
-          Global Privacy Control, nothing is sent at all.
+          Global Privacy Control, nothing is sent at all. Nor is anything sent from a browser run by
+          automation software, such as a crawler or a test.
         </p>
         <p>
           <strong>Cloudflare Analytics Engine, share counts.</strong> When a circuit is shared or a

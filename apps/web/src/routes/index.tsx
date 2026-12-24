@@ -162,6 +162,7 @@ function BentoCell({
         {href ? (
           <Link
             to={href}
+            onClick={ctaClick('docs', 'home-bento')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground/40 transition-colors"
             aria-label={`Learn more about ${title}`}
           >
@@ -576,6 +577,7 @@ function DemoGallery() {
             cta={
               <Link
                 to="/cpu/rv32i"
+                onClick={ctaClick('cpu', 'home-cpu')}
                 className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
               >
                 Open the RV32I debugger →
@@ -593,6 +595,7 @@ function DemoGallery() {
                 simulation vs Spike, not silicon certification. */}
             <a
               href="https://github.com/simtenHQ/simten/blob/main/hardware/ulx3s/projects/cpu/archtest/README.md"
+              onClick={ctaClick('github', 'home-cpu')}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[13px] font-medium text-foreground/90 shadow-sm transition-colors hover:border-emerald-500/40 hover:text-foreground"
@@ -765,6 +768,7 @@ function DemoGallery() {
               <Link
                 to="/docs/$"
                 params={{ _splat: 'hardware' }}
+                onClick={ctaClick('docs', 'home-verilog')}
                 className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
               >
                 Setup &amp; how it works →
@@ -948,6 +952,7 @@ function PongCard() {
         </div>
         <Link
           to="/blog/pong-in-hardware"
+          onClick={ctaClick('blog', 'home-pong')}
           className="shrink-0 px-3 py-1.5 rounded border border-border text-[11px] text-foreground/80 hover:border-foreground/30 hover:text-foreground transition-colors"
         >
           Read post →
