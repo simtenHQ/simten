@@ -68,8 +68,9 @@ function PrivacyPage() {
             from the Add node menu (which circuit from the menu, such as <code>Nand</code> or{' '}
             <code>Mux2</code>, and the time on the level), a wire drawn or deleted on the canvas
             (with the time on the level), the welcome shown and which of its buttons you picked (or
-            that you closed it), the page tour started and finished or closed early (at which card),
-            a level&apos;s circuit opened from the map
+            that you closed it), each step of the first level&apos;s guide you reached and closing
+            it early (at which step), the page tour started and finished or closed early (at which
+            card), a level&apos;s circuit opened from the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and

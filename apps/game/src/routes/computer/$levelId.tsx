@@ -450,6 +450,7 @@ function PlayLevel({ level }: { level: Level }) {
   const levelOne = useLevelOneStep(level.id, level.inputs, source, result?.status === 'pass');
   useLevelGuide({
     ready: revealed && !touring,
+    level: level.id,
     welcome: welcome.open ? welcomeFor(level) : null,
     onChoose: welcome.choose,
     step: welcome.pending ? null : levelOne.step,
