@@ -72,8 +72,8 @@ function PrivacyPage() {
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
-            the main links clicked (Play, GitHub, and the homepage&apos;s links into the editor and
-            docs)
+            the main links clicked (Start building, GitHub, and the homepage&apos;s links into the
+            editor and docs)
           </li>
           <li>
             on both: a node opened to see inside it, with how deep and whether its circuit is from
