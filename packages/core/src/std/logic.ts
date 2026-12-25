@@ -9,7 +9,7 @@ import { bit, bus } from '../circuit/bit-bus.js';
 import { circuit } from '../circuit/circuit.js';
 
 /**
- * Logical AND gate. Output is 1 when both inputs are 1, otherwise 0.
+ * AND gate. Output is 1 when both inputs are 1, otherwise 0.
  *
  * **Inputs:** `a`, `b` — `bit`
  * **Output:** `out` — `bit`
@@ -39,12 +39,12 @@ import { circuit } from '../circuit/circuit.js';
 export const And = circuit('And', {
   inputs: { a: bit, b: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '&', description: 'Logical AND gate' },
+  meta: { category: 'logic-gates', icon: '&', description: 'AND gate' },
   eval: ({ a, b }) => ({ out: a && b ? 1 : 0 }),
 });
 
 /**
- * Logical OR gate. Output is 1 when either input is 1.
+ * OR gate. Output is 1 when either input is 1.
  *
  * **Inputs:** `a`, `b` — `bit`
  * **Output:** `out` — `bit`
@@ -74,7 +74,7 @@ export const And = circuit('And', {
 export const Or = circuit('Or', {
   inputs: { a: bit, b: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '≥1', description: 'Logical OR gate' },
+  meta: { category: 'logic-gates', icon: '≥1', description: 'OR gate' },
   eval: ({ a, b }) => ({ out: a || b ? 1 : 0 }),
 });
 
@@ -106,12 +106,12 @@ export const Or = circuit('Or', {
 export const Not = circuit('Not', {
   inputs: { in: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '¬', description: 'Logical NOT gate' },
+  meta: { category: 'logic-gates', icon: '¬', description: 'NOT gate' },
   eval: ({ in: a }) => ({ out: a ? 0 : 1 }),
 });
 
 /**
- * Logical NAND gate. Equivalent to `Not(And(a, b))` — output is 0 only when
+ * NAND gate. Equivalent to `Not(And(a, b))` — output is 0 only when
  * both inputs are 1. NAND is functionally complete: every Boolean circuit
  * can be expressed using only NAND gates.
  *
@@ -143,12 +143,12 @@ export const Not = circuit('Not', {
 export const Nand = circuit('Nand', {
   inputs: { a: bit, b: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '⊼', description: 'Logical NAND gate' },
+  meta: { category: 'logic-gates', icon: '⊼', description: 'NAND gate' },
   eval: ({ a, b }) => ({ out: a && b ? 0 : 1 }),
 });
 
 /**
- * Logical NOR gate. Equivalent to `Not(Or(a, b))` — output is 1 only when
+ * NOR gate. Equivalent to `Not(Or(a, b))` — output is 1 only when
  * both inputs are 0. Like NAND, NOR is functionally complete on its own.
  *
  * **Inputs:** `a`, `b` — `bit`
@@ -179,7 +179,7 @@ export const Nand = circuit('Nand', {
 export const Nor = circuit('Nor', {
   inputs: { a: bit, b: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '⊽', description: 'Logical NOR gate' },
+  meta: { category: 'logic-gates', icon: '⊽', description: 'NOR gate' },
   eval: ({ a, b }) => ({ out: a || b ? 0 : 1 }),
 });
 
@@ -215,12 +215,12 @@ export const Nor = circuit('Nor', {
 export const Xor = circuit('Xor', {
   inputs: { a: bit, b: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '⊕', description: 'Logical XOR gate' },
+  meta: { category: 'logic-gates', icon: '⊕', description: 'XOR gate' },
   eval: ({ a, b }) => ({ out: a !== b ? 1 : 0 }),
 });
 
 /**
- * Logical XNOR gate. Output is 1 when the inputs match — the boolean
+ * XNOR gate. Output is 1 when the inputs match — the boolean
  * equivalence operator. Useful for equality comparison: `Xnor(a, b) == (a == b)`.
  *
  * **Inputs:** `a`, `b` — `bit`
@@ -251,7 +251,7 @@ export const Xor = circuit('Xor', {
 export const Xnor = circuit('Xnor', {
   inputs: { a: bit, b: bit },
   outputs: { out: bit },
-  meta: { category: 'logic-gates', icon: '⊙', description: 'Logical XNOR gate' },
+  meta: { category: 'logic-gates', icon: '⊙', description: 'XNOR gate' },
   eval: ({ a, b }) => ({ out: a === b ? 1 : 0 }),
 });
 

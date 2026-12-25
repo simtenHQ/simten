@@ -14,7 +14,6 @@ export const Route = createFileRoute('/cpu/rv32i')({
     scripts: [
       breadcrumbLd([
         { name: 'Home', path: '/' },
-        { name: 'CPUs', path: '/cpu' },
         { name: 'RV32I', path: '/cpu/rv32i' },
       ]),
     ],
