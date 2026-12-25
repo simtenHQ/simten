@@ -1,7 +1,7 @@
 {
   "short_name": "Simten",
-  "name": "Simten | Hardware design in TypeScript",
-  "description": "A TypeScript HDL. Simulates in the browser, synthesizes to Verilog.",
+  "name": "Simten",
+  "description": "Build a computer in your browser. Free, nothing to install.",
   "icons": [
     {
       "src": "favicon.svg",
