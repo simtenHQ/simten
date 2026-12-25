@@ -6,8 +6,8 @@
  * told, and did not realise the instructions were the comments in the editor.
  *
  * It no longer starts by itself. Newcomers left within seconds of it opening,
- * so the front door is now one card (`OnboardingCard`), and the tour runs
- * only when asked for: "How it works" on that card, or "What is this?".
+ * so the front door is now a welcome and a guided level 1 (`LevelGuide`), and
+ * the tour runs only when asked for, from "What is this?".
  *
  * driver.js is loaded only when the tour is about to run, so a returning
  * player never downloads it. Targets are `data-tour` attributes rather than
@@ -72,8 +72,8 @@ const STEPS: TourStep[] = [
   },
 ];
 
-/** driver.js and its stylesheet, fetched on first use. */
-const loadDriver = () =>
+/** driver.js and its stylesheet, fetched on first use. Shared with `LevelGuide`. */
+export const loadDriver = () =>
   Promise.all([import('driver.js'), import('driver.js/dist/driver.css')]).then(([m]) => m.driver);
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

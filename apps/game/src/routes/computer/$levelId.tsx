@@ -35,15 +35,13 @@ import {
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { Network, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CodeMessage, CodeStrip } from '../../components/CodePanelChrome';
 import { DesktopOnly, useIsDesktop } from '../../components/DesktopOnly';
 import { GitHubLink } from '../../components/GitHubLink';
 import { HeaderBar } from '../../components/HeaderBar';
 import { LevelComplete } from '../../components/LevelComplete';
+import { useLevelGuide, useLevelOneStep } from '../../components/LevelGuide';
 import { LevelIntro } from '../../components/LevelIntro';
-import { LevelOneHint, useLevelOneHint } from '../../components/LevelOneHint';
 import { MobileNotice } from '../../components/MobileNotice';
-import { OnboardingCard } from '../../components/OnboardingCard';
 import { useOnboardingTour } from '../../components/OnboardingTour';
 import { SpecPanel } from '../../components/SpecPanel';
 import ThemeToggle from '../../components/ThemeToggle';
@@ -52,6 +50,7 @@ import { plainError } from '../../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
 import { nameDiagnostics } from '../../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../../game/levels';
+import { isFirstLevel, LEVEL_ONE_STEPS, welcomeFor } from '../../game/onboarding';
 import {
   clearDraft,
   clearLayout,
@@ -67,9 +66,8 @@ import {
   writeProgress,
 } from '../../game/storage';
 import type { GradeResult, Level } from '../../game/types';
-import { useCodePanel } from '../../game/useCodePanel';
-import { useOnboardingCard } from '../../game/useOnboardingCard';
 import { useVictoryRun } from '../../game/useVictoryRun';
+import { useWelcome } from '../../game/useWelcome';
 import { SITE_URL } from '../__root';
 
 /** Pause after typing before the draft is saved. Flushed on unmount anyway. */
@@ -289,16 +287,9 @@ function PlayLevel({ level }: { level: Level }) {
   // Opened in an effect, not during render, to avoid a hydration mismatch.
   const [introOpen, setIntroOpen] = useState(false);
 
-  // Bumped by "What is this?", "How it works" and arriving on `#tour` to run the tour.
+  // Bumped by "What is this?" and arriving on `#tour` to run the tour.
   const [tourReplays, setTourReplays] = useState(0);
-  // Level 1 opens with the code folded away; see `useCodePanel`.
-  const code = useCodePanel(level.id);
-  const { open: openCode, showAfterPass: showCodeAfterPass } = code;
-  // The tour's first step points at the editor, so unfold it first.
-  const runTour = useCallback(() => {
-    openCode();
-    setTourReplays((n) => n + 1);
-  }, [openCode]);
+  const runTour = useCallback(() => setTourReplays((n) => n + 1), []);
 
   // The editor and canvas each stay hidden until finished (coloured code, first
   // simulated values), then fade in. These only ever go false → true.
@@ -363,13 +354,13 @@ function PlayLevel({ level }: { level: Level }) {
   const canvasShown = canvasReady || timedOut;
   const revealed = editorShown && canvasShown;
   const touring = useOnboardingTour(revealed && !introOpen, tourReplays, level.id);
-  const card = useOnboardingCard(revealed && !touring, level.id, runTour);
+  const welcome = useWelcome(revealed && !touring, level.id);
 
-  // The level intro waits until the card and the tour are over.
+  // The level intro waits until the welcome and the tour are over.
   useEffect(() => {
-    if (!revealed || touring || card.open || !isOnboarded()) return;
+    if (!revealed || touring || welcome.open || !isOnboarded()) return;
     if (level.intro && !readSeenIntros().includes(level.id)) setIntroOpen(true);
-  }, [level.id, level.intro, revealed, touring, card.open]);
+  }, [level.id, level.intro, revealed, touring, welcome.open]);
 
   const dismissIntro = useCallback(() => {
     markIntroSeen(level.id);
@@ -456,14 +447,34 @@ function PlayLevel({ level }: { level: Level }) {
     : forbidden.length > 0
       ? null
       : state.definitions;
-  const hint = useLevelOneHint(level.id, source, result?.status === 'pass');
-  const { onFlip } = hint;
-  // Flipping a switch on the canvas moves level 1's hint along.
+  const levelOne = useLevelOneStep(level.id, level.inputs, source, result?.status === 'pass');
+  useLevelGuide({
+    ready: revealed && !touring,
+    welcome: welcome.open ? welcomeFor(level) : null,
+    onChoose: welcome.choose,
+    step: welcome.pending ? null : levelOne.step,
+  });
+  // The Submit step lights up the truth table below it, so the spec must be open.
+  const onSubmitStep =
+    !welcome.pending &&
+    levelOne.step !== null &&
+    LEVEL_ONE_STEPS[levelOne.step]?.target === 'submit';
+  useEffect(() => {
+    if (!onSubmitStep) return;
+    setSpecOpen(true);
+    document.body.classList.add('simten-guide-submit');
+    return () => document.body.classList.remove('simten-guide-submit');
+  }, [onSubmitStep]);
+  // On level 1 the canvas gets more of the row, so the circuit is the thing to touch first.
+  const codeSize = isFirstLevel(level.id) ? '35%' : '45%';
+  const canvasSize = isFirstLevel(level.id) ? '65%' : '55%';
+  const { onFlip } = levelOne;
+  // Flipping a switch on the canvas moves level 1's guide along.
   const canvasActions = useMemo(
     () => ({
       ...actions,
       toggle: (name: string) => {
-        onFlip();
+        onFlip(name);
         return actions.toggle(name);
       },
     }),
@@ -517,12 +528,11 @@ function PlayLevel({ level }: { level: Level }) {
       if (verdict.status === 'pass') {
         writeProgress(level.id, { gates: verdict.gates });
         victory.start();
-        showCodeAfterPass();
       } else victory.reset();
     } finally {
       setSubmitting(false);
     }
-  }, [sandbox, level, source, victory, showCodeAfterPass]);
+  }, [sandbox, level, source, victory]);
 
   const onReset = useCallback(() => {
     if (draftTimer.current) {
@@ -637,24 +647,14 @@ function PlayLevel({ level }: { level: Level }) {
         <ResizablePanelGroup orientation="vertical">
           <ResizablePanel minSize="120px" style={CLIP}>
             <ResizablePanelGroup>
+              {/* Sizes are strings: to the panel library a bare number means pixels. */}
               <ResizablePanel
-                panelRef={code.panel}
-                defaultSize={code.defaultSize}
-                minSize={code.minSize}
-                collapsible={code.collapsible}
-                collapsedSize={code.collapsedSize}
-                onResize={code.onResize}
-                className="relative flex flex-col"
+                defaultSize={codeSize}
+                minSize="20%"
+                className="flex flex-col"
                 style={CLIP}
               >
-                {code.collapsed && <CodeStrip onOpen={openCode} />}
-                {code.message && <CodeMessage onDismiss={code.dismissMessage} />}
-                <div
-                  data-tour="editor"
-                  className={`min-h-0 flex-1 ${fadeIn(editorShown)}`}
-                  // Folded, Monaco still lays out at a usable width so it paints.
-                  style={code.collapsed ? { minWidth: 480 } : undefined}
-                >
+                <div data-tour="editor" className={`min-h-0 flex-1 ${fadeIn(editorShown)}`}>
                   <CodeEditor
                     ref={editor}
                     value={source}
@@ -713,9 +713,8 @@ function PlayLevel({ level }: { level: Level }) {
 
               <ResizableHandle withHandle />
 
-              <ResizablePanel defaultSize={code.canvasDefaultSize} minSize="20%" style={CLIP}>
+              <ResizablePanel defaultSize={canvasSize} minSize="20%" style={CLIP}>
                 <div data-tour="canvas" className={`relative h-full ${fadeIn(canvasShown)}`}>
-                  <LevelOneHint hint={hint.hint} />
                   {canvasCircuit ? (
                     <CircuitCanvas
                       simulation={canvasSimulation}
@@ -791,8 +790,6 @@ function PlayLevel({ level }: { level: Level }) {
           <ClockControls simulation={preview} showSpeed showScrubber chromeless />
         </div>
       )}
-
-      <OnboardingCard level={level} open={card.open} onChoose={card.choose} />
       <LevelIntro level={level} open={introOpen} onDismiss={dismissIntro} />
 
       {result?.status === 'pass' && (

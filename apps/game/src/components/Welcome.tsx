@@ -1,7 +1,6 @@
 /**
  * The welcome: what Simten is, with its mark. It is the opening card of the
- * page tour (see OnboardingTour), which runs from "How it works" and
- * "What is this?".
+ * page tour (see OnboardingTour), which runs from "What is this?".
  */
 
 export const INTRO_TITLE = 'Build a computer in your browser';

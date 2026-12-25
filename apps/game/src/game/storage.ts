@@ -85,20 +85,6 @@ export function markOnboarded(): void {
 }
 
 /**
- * Whether the player has opened the code panel on level 1, where it starts
- * folded to a strip. Once they have, it stays open from then on.
- */
-export const CODE_OPENED_KEY = 'simten:game:code-opened';
-
-export function hasOpenedCode(): boolean {
-  return readStored(CODE_OPENED_KEY, false);
-}
-
-export function markCodeOpened(): void {
-  writeStored(CODE_OPENED_KEY, true);
-}
-
-/**
  * Levels whose one-time explainer has been shown.
  *
  * Separate from `ONBOARDED_KEY`, which covers the whole game's front door. This is

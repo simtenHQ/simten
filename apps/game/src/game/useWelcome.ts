@@ -1,5 +1,5 @@
 /**
- * When the onboarding card shows, and what each choice on it does.
+ * When the welcome shows in the canvas bar, and what each choice in it does.
  *
  * Shown once per browser (`shouldShowOnboarding`), a beat after `ready` so it
  * lands on a page that has finished fading in. Any answer, closing it
@@ -13,11 +13,14 @@ import { LEVELS } from './levels';
 import { type OnboardingChoice, shouldShowOnboarding } from './onboarding';
 import { markOnboarded } from './storage';
 
-/** Long enough for the page's fade-in (150ms) to finish under the card. */
+/** Long enough for the page's fade-in (150ms) to finish first. */
 const SHOW_DELAY_MS = 200;
 
-export function useOnboardingCard(ready: boolean, levelId: string, howItWorks: () => void) {
+export function useWelcome(ready: boolean, levelId: string) {
   const [open, setOpen] = useState(false);
+  // True from the start for a newcomer, so the hints wait for the welcome
+  // rather than showing first and being replaced by it a moment later.
+  const [pending, setPending] = useState(() => shouldShowOnboarding());
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -33,14 +36,14 @@ export function useOnboardingCard(ready: boolean, levelId: string, howItWorks: (
     (choice: OnboardingChoice) => {
       markOnboarded();
       setOpen(false);
+      setPending(false);
       track('onboarding_chosen', { level: levelId, choice });
-      if (choice === 'how-it-works') howItWorks();
       if (choice === 'level-1') {
         void navigate({ to: '/computer/$levelId', params: { levelId: LEVELS[0].id } });
       }
     },
-    [levelId, howItWorks, navigate],
+    [levelId, navigate],
   );
 
-  return { open, choose };
+  return { open, pending, choose };
 }

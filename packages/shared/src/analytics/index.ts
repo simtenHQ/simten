@@ -68,9 +68,9 @@ export interface Events {
   /** What the newcomer picked on the card; `closed` is the ×, Escape or a click outside it. */
   onboarding_chosen: {
     level: string;
-    choice: 'start' | 'level-1' | 'this-level' | 'how-it-works' | 'closed';
+    choice: 'start' | 'level-1' | 'this-level' | 'closed';
   };
-  /** The page tour began, from "How it works" on the onboarding card or from "What is this?". */
+  /** The page tour began, from "What is this?". */
   tour_started: { level: string; replay: boolean; steps: number };
   /** The player went through to the last card. */
   tour_finished: { level: string; replay: boolean };

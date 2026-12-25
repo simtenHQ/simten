@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 /**
- * The page tour no longer starts by itself: a newcomer gets the onboarding
- * card instead, and the tour runs only when asked for ("How it works",
- * "What is this?"). driver.js is replaced so the test can see whether it ran.
+ * The page tour no longer starts by itself: a newcomer gets the welcome and
+ * the level 1 guide instead, and the tour runs only when asked for, from
+ * "What is this?". driver.js is replaced so the test can see whether it ran.
  */
 
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
