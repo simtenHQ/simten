@@ -532,8 +532,8 @@ export const LEVELS: Level[] = [
   {
     id: 'nand',
     title: 'NAND',
-    tagline: 'Light the led unless both switches are on.',
-    brief: 'Get started with the platform by wiring up a `NAND` gate',
+    tagline: 'Set result to 1 unless both switches are on.',
+    brief: 'Wire up a `NAND` gate',
     target: 'Nand1',
     inputs: ['a', 'b'],
     outputs: ['result'],
@@ -610,7 +610,7 @@ export default circuit('Not1', {
   {
     id: 'and',
     title: 'AND',
-    tagline: 'Light the led only when both switches are on.',
+    tagline: 'Set result to 1 only when both switches are on.',
     brief: 'Make an `AND` gate i.e. light the result only when a and b are both on',
     target: 'And2',
     inputs: ['a', 'b'],
@@ -653,7 +653,7 @@ export default circuit('And2', {
   {
     id: 'or',
     title: 'OR',
-    tagline: 'Light the led when either switch is on.',
+    tagline: 'Set result to 1 when either switch is on.',
     brief: 'Make an `OR` gate i.e. light the result when either a or b is on',
     target: 'Or1',
     inputs: ['a', 'b'],
@@ -689,7 +689,7 @@ export default circuit('Or1', {
   {
     id: 'nor',
     title: 'NOR',
-    tagline: 'Light the led only when both switches are off.',
+    tagline: 'Set result to 1 only when both switches are off.',
     brief: 'Make a `NOR` gate i.e. light the result only when a and b are both off',
     target: 'Nor1',
     inputs: ['a', 'b'],
@@ -722,7 +722,7 @@ export default circuit('Or1', {
   {
     id: 'xor',
     title: 'XOR',
-    tagline: 'Light the led when the switches disagree.',
+    tagline: 'Set result to 1 when the switches disagree.',
     brief:
       'Make an `XOR` gate i.e. light the result when a and b are different. This one takes a minute.',
     target: 'Xor1',
@@ -758,7 +758,7 @@ export default circuit('Xor1', {
   {
     id: 'xnor',
     title: 'XNOR',
-    tagline: 'Light the led when the switches agree.',
+    tagline: 'Set result to 1 when the switches agree.',
     brief: 'Make an `XNOR` gate i.e. light the result when a and b are the same',
     target: 'Xnor1',
     inputs: ['a', 'b'],
@@ -936,36 +936,36 @@ export default circuit('Invert4', {
   {
     id: 'majority-vote',
     title: 'Majority Vote',
-    tagline: 'Light the led when at least two of three switches are on.',
-    brief: 'Light `out` when two or more of `a`, `b` and `c` are on',
+    tagline: 'Set result to 1 when at least two of three switches are on.',
+    brief: 'Set `result` to 1 when two or more of `a`, `b` and `c` are on',
     target: 'Majority3',
     inputs: ['a', 'b', 'c'],
-    outputs: ['out'],
+    outputs: ['result'],
     allowed: ARITHMETIC_GATES,
     stub: `// Nothing new here, just gates you already have. Work out
-// which switches can light the led between them.
+// which switches can set result to 1 between them.
 
 export default circuit('Majority3', {
   nodes: {
     a: Switch,
     b: Switch,
     c: Switch,
-    out: Led,
+    result: Led,
   },
-  connect: ({ nodes: { a, b, c, out } }) => [
+  connect: ({ nodes: { a, b, c, result } }) => [
     //
   ],
 });
 `,
     vectors: [
-      { inputs: { a: 0, b: 0, c: 0 }, expect: { out: 0 } },
-      { inputs: { a: 0, b: 0, c: 1 }, expect: { out: 0 } },
-      { inputs: { a: 0, b: 1, c: 0 }, expect: { out: 0 } },
-      { inputs: { a: 0, b: 1, c: 1 }, expect: { out: 1 } },
-      { inputs: { a: 1, b: 0, c: 0 }, expect: { out: 0 } },
-      { inputs: { a: 1, b: 0, c: 1 }, expect: { out: 1 } },
-      { inputs: { a: 1, b: 1, c: 0 }, expect: { out: 1 } },
-      { inputs: { a: 1, b: 1, c: 1 }, expect: { out: 1 } },
+      { inputs: { a: 0, b: 0, c: 0 }, expect: { result: 0 } },
+      { inputs: { a: 0, b: 0, c: 1 }, expect: { result: 0 } },
+      { inputs: { a: 0, b: 1, c: 0 }, expect: { result: 0 } },
+      { inputs: { a: 0, b: 1, c: 1 }, expect: { result: 1 } },
+      { inputs: { a: 1, b: 0, c: 0 }, expect: { result: 0 } },
+      { inputs: { a: 1, b: 0, c: 1 }, expect: { result: 1 } },
+      { inputs: { a: 1, b: 1, c: 0 }, expect: { result: 1 } },
+      { inputs: { a: 1, b: 1, c: 1 }, expect: { result: 1 } },
     ],
     par: 4,
     outro: {
@@ -978,7 +978,7 @@ export default circuit('Majority3', {
     id: 'wider-gates',
     title: 'Wider Gates',
     tagline: 'Check four signals at once.',
-    brief: 'Light `all` when every switch is on, and `any` when at least one is',
+    brief: 'Set `all` to 1 when every switch is on, and `any` when at least one is',
     target: 'Gates4',
     inputs: ['a', 'b', 'c', 'd'],
     outputs: ['all', 'any'],
@@ -1136,8 +1136,8 @@ export default circuit('Mux4', {
   {
     id: 'equality',
     title: 'Equality',
-    tagline: 'Light the led when two 4-bit numbers are the same.',
-    brief: 'Light `eq` when `a` and `b` are the same number',
+    tagline: 'Set eq to 1 when two 4-bit numbers are equal.',
+    brief: 'Set `eq` to 1 when `a` and `b` are the same number',
     target: 'Equal4',
     inputs: ['a', 'b'],
     outputs: ['eq'],
@@ -1186,8 +1186,8 @@ export default circuit('Equal4', {
   {
     id: 'parity',
     title: 'Parity',
-    tagline: 'Light the led when an odd number of switches are on.',
-    brief: 'Light `odd` when one or three of the switches are on',
+    tagline: 'Set odd to 1 when an odd number of switches are on.',
+    brief: 'Set `odd` to 1 when one or three of the switches are on',
     target: 'Parity4',
     inputs: ['a', 'b', 'c', 'd'],
     outputs: ['odd'],
@@ -1520,8 +1520,8 @@ export default circuit('Subtract4', {
   {
     id: 'less-than',
     title: 'Less Than',
-    tagline: 'Light the led when one number is smaller than another.',
-    brief: 'Light `lt` when `a` is smaller than `b`',
+    tagline: 'Set lt to 1 when one number is less than the other.',
+    brief: 'Set `lt` to 1 when `a` is smaller than `b`',
     target: 'LessThan4',
     inputs: ['a', 'b'],
     outputs: ['lt'],
