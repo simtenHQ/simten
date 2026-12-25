@@ -27,10 +27,10 @@ import { pageHead, softwareApplicationLd } from '@/lib/seo';
 export const Route = createFileRoute('/')({
   head: () => ({
     ...pageHead({
-      title: 'Simten | Hardware design in TypeScript',
+      title: 'Simten | Build a computer in your browser',
       titleExact: true,
       description:
-        'A TypeScript HDL where npm is your testbench, from logic gates to a RISC-V CPU. Test circuits against real firmware, then synthesize to Verilog.',
+        'Wire logic gates into a working CPU, level by level, in your browser. Free, nothing to install. The same circuits export to Verilog and run on a real FPGA.',
       path: '/',
     }),
     scripts: [softwareApplicationLd()],
@@ -72,7 +72,7 @@ function LandingPage() {
 // competing with it: the cells carry the detail and the code, so anything
 // here that explains features arrives weaker and second.
 //
-// No buttons. ClaudeDemoSection already puts "Open the editor" and "Learn
+// No buttons. ClaudeDemoSection already puts "Start building" and "Learn
 // more" directly above this, and repeating a CTA within one scroll makes both
 // look automated.
 //

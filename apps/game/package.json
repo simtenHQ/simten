@@ -21,9 +21,7 @@
     "@simten/sandbox": "workspace:*",
     "@simten/shared": "workspace:*",
     "@tailwindcss/vite": "^4.1.18",
-    "@tanstack/react-devtools": "^0.7.0",
     "@tanstack/react-router": "1.170.41",
-    "@tanstack/react-router-devtools": "1.167.2",
     "@tanstack/react-start": "1.168.60",
     "@xyflow/react": "^12.10.0",
     "driver.js": "^1.9.0",
@@ -36,7 +34,6 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.13.8",
-    "@tanstack/devtools-vite": "^0.3.11",
     "@tanstack/router-cli": "^1.167.40",
     "@testing-library/react": "^16.2.0",
     "@types/node": "^22.10.2",

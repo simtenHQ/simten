@@ -8,8 +8,9 @@ import { gameUrl } from '@/lib/game-url';
 /**
  * Multi-column site footer used on every content page.
  *
- * Brand mark on the left, then three link columns: things to build with,
- * things to read, and the code. One column on mobile, with the brand stacking
+ * Brand mark on the left, then three link columns: the way in (the game,
+ * and the RISC-V debugger as a showcase), things to read, and the tools for
+ * developers (the editor, MCP, the code). One column on mobile, with the brand stacking
  * above the columns below lg. A divider and the © / legal row sit at the
  * bottom. Tool routes (/circuit, /cpu/rv32i) suppress this just like they
  * suppress the default SiteHeader.
@@ -76,13 +77,8 @@ export function SiteFooter() {
                 </a>
               </li>
               <li>
-                <Link to="/circuit" className={linkClass}>
-                  Circuit editor
-                </Link>
-              </li>
-              <li>
-                <Link to="/cpu" className={linkClass}>
-                  Step through a CPU
+                <Link to="/cpu/rv32i" className={linkClass}>
+                  RISC-V debugger
                 </Link>
               </li>
             </Col>
@@ -98,14 +94,19 @@ export function SiteFooter() {
                   Docs
                 </a>
               </li>
+            </Col>
+
+            <Col heading="Developers">
+              <li>
+                <Link to="/circuit" className={linkClass}>
+                  Circuit editor
+                </Link>
+              </li>
               <li>
                 <a href="/docs/mcp-integration" className={linkClass}>
                   MCP server
                 </a>
               </li>
-            </Col>
-
-            <Col heading="Code">
               <ExtLink href="https://github.com/simtenHQ/simten">GitHub</ExtLink>
               <ExtLink href="https://www.npmjs.com/package/@simten/core">npm</ExtLink>
             </Col>

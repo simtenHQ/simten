@@ -30,7 +30,6 @@ import { Route as BlogRv32iCpuRouteImport } from './routes/blog/rv32i-cpu'
 import { Route as BlogSnakeInHardwareRouteImport } from './routes/blog/snake-in-hardware'
 import { Route as BlogSortingNetworksRouteImport } from './routes/blog/sorting-networks'
 import { Route as BlogSynthInHardwareRouteImport } from './routes/blog/synth-in-hardware'
-import { Route as CpuIndexRouteImport } from './routes/cpu/index'
 import { Route as CpuRv32iRouteImport } from './routes/cpu/rv32i'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
 import { Route as CircuitSHashRouteImport } from './routes/circuit_.s.$hash'
@@ -142,11 +141,6 @@ const BlogSynthInHardwareRoute = BlogSynthInHardwareRouteImport.update({
   path: '/synth-in-hardware',
   getParentRoute: () => BlogRoute,
 } as any)
-const CpuIndexRoute = CpuIndexRouteImport.update({
-  id: '/cpu/',
-  path: '/cpu/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CpuRv32iRoute = CpuRv32iRouteImport.update({
   id: '/cpu/rv32i',
   path: '/cpu/rv32i',
@@ -187,7 +181,6 @@ export interface FileRoutesByFullPath {
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
   '/blog/': typeof BlogIndexRoute
-  '/cpu/': typeof CpuIndexRoute
   '/circuit/s/$hash': typeof CircuitSHashRoute
 }
 export interface FileRoutesByTo {
@@ -213,7 +206,6 @@ export interface FileRoutesByTo {
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
   '/blog': typeof BlogIndexRoute
-  '/cpu': typeof CpuIndexRoute
   '/circuit/s/$hash': typeof CircuitSHashRoute
 }
 export interface FileRoutesById {
@@ -241,7 +233,6 @@ export interface FileRoutesById {
   '/cpu/rv32i': typeof CpuRv32iRoute
   '/docs/$': typeof DocsSplatRoute
   '/blog/': typeof BlogIndexRoute
-  '/cpu/': typeof CpuIndexRoute
   '/circuit_/s/$hash': typeof CircuitSHashRoute
 }
 export interface FileRouteTypes {
@@ -270,7 +261,6 @@ export interface FileRouteTypes {
     | '/cpu/rv32i'
     | '/docs/$'
     | '/blog/'
-    | '/cpu/'
     | '/circuit/s/$hash'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -296,7 +286,6 @@ export interface FileRouteTypes {
     | '/cpu/rv32i'
     | '/docs/$'
     | '/blog'
-    | '/cpu'
     | '/circuit/s/$hash'
   id:
     | '__root__'
@@ -323,7 +312,6 @@ export interface FileRouteTypes {
     | '/cpu/rv32i'
     | '/docs/$'
     | '/blog/'
-    | '/cpu/'
     | '/circuit_/s/$hash'
   fileRoutesById: FileRoutesById
 }
@@ -336,7 +324,6 @@ export interface RootRouteChildren {
   ApiSearchRoute: typeof ApiSearchRoute
   CpuRv32iRoute: typeof CpuRv32iRoute
   DocsSplatRoute: typeof DocsSplatRoute
-  CpuIndexRoute: typeof CpuIndexRoute
   CircuitSHashRoute: typeof CircuitSHashRoute
 }
 
@@ -489,13 +476,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSynthInHardwareRouteImport
       parentRoute: typeof BlogRoute
     }
-    '/cpu/': {
-      id: '/cpu/'
-      path: '/cpu'
-      fullPath: '/cpu/'
-      preLoaderRoute: typeof CpuIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/cpu/rv32i': {
       id: '/cpu/rv32i'
       path: '/cpu/rv32i'
@@ -567,7 +547,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSearchRoute: ApiSearchRoute,
   CpuRv32iRoute: CpuRv32iRoute,
   DocsSplatRoute: DocsSplatRoute,
-  CpuIndexRoute: CpuIndexRoute,
   CircuitSHashRoute: CircuitSHashRoute,
 }
 export const routeTree = rootRouteImport

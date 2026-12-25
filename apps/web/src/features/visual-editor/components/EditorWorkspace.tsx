@@ -525,7 +525,7 @@ export function EditorWorkspace({
             */}
           <ResizablePanelGroup orientation="horizontal">
             {/* Left: Code Editor */}
-            <ResizablePanel defaultSize={40} minSize={20} style={CLIP}>
+            <ResizablePanel defaultSize="40%" minSize="20%" style={CLIP}>
               <div className="flex h-full flex-col">
                 <div className="min-h-0 flex-1">
                   <CodeEditor
@@ -543,7 +543,7 @@ export function EditorWorkspace({
             </ResizablePanel>
             <ResizableHandle withHandle />
             {/* Right: Circuit Canvas */}
-            <ResizablePanel defaultSize={60} minSize={30} style={CLIP}>
+            <ResizablePanel defaultSize="60%" minSize="30%" style={CLIP}>
               {canvas}
             </ResizablePanel>
           </ResizablePanelGroup>
