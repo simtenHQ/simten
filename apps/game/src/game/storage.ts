@@ -61,13 +61,17 @@ export function writeStored<T>(key: string, data: T): void {
 
 /**
  * The welcome dialog's flag, from before the page tour replaced it. Read only,
- * so players who dismissed that dialog are not toured; see `isOnboarded`.
+ * so players who dismissed that dialog are not shown the card; see `isOnboarded`.
  */
 export const LEGACY_INTRO_SEEN_KEY = 'simten:game:intro-seen';
 
 /**
- * Whether the player has finished or closed the page tour, whose opening card
- * is the welcome. Until then, the first level page they open runs it.
+ * Whether the player has met the front door: answered or closed the
+ * onboarding card, or (before the card) finished or closed the page tour.
+ * Until then, the first level page they open shows the card.
+ *
+ * One flag for both, so nobody who sat through the tour is shown the card, and
+ * the newcomer redirect in `newcomer.ts` keeps reading the one key.
  */
 export const ONBOARDED_KEY = 'simten:game:onboarded';
 
@@ -78,6 +82,20 @@ export function isOnboarded(): boolean {
 
 export function markOnboarded(): void {
   writeStored(ONBOARDED_KEY, true);
+}
+
+/**
+ * Whether the player has opened the code panel on level 1, where it starts
+ * folded to a strip. Once they have, it stays open from then on.
+ */
+export const CODE_OPENED_KEY = 'simten:game:code-opened';
+
+export function hasOpenedCode(): boolean {
+  return readStored(CODE_OPENED_KEY, false);
+}
+
+export function markCodeOpened(): void {
+  writeStored(CODE_OPENED_KEY, true);
 }
 
 /**

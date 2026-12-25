@@ -5,9 +5,9 @@
  * Shown watching someone meet the game cold: they did not see Submit until
  * told, and did not realise the instructions were the comments in the editor.
  *
- * It runs on the first level page a newcomer opens (every level page has the
- * same layout, so a shared link to any level gets it), and "What is this?"
- * replays it. One flag records that it has been seen; see `isOnboarded`.
+ * It no longer starts by itself. Newcomers left within seconds of it opening,
+ * so the front door is now one card (`OnboardingCard`), and the tour runs
+ * only when asked for: "How it works" on that card, or "What is this?".
  *
  * driver.js is loaded only when the tour is about to run, so a returning
  * player never downloads it. Targets are `data-tour` attributes rather than
@@ -20,7 +20,7 @@ import { track } from '@simten/shared/analytics';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { isOnboarded, markOnboarded } from '../game/storage';
+import { markOnboarded } from '../game/storage';
 import { INTRO_TITLE, IntroCopy, IntroLogo } from './Welcome';
 
 interface TourStep {
@@ -79,20 +79,27 @@ const loadDriver = () =>
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Runs the tour when `ready` (no dialog open that it would land on) and the
- * player has not been onboarded. Each increment of `replays` runs it again
- * regardless, which is what "What is this?" does.
+ * Runs the tour each time `replays` goes up, once `ready` (no dialog open that
+ * it would land on). At zero it never runs: the tour is not automatic.
  *
  * Returns whether the tour is scheduled or showing, so the page can hold its
  * own explainers back until it is over.
  */
 export function useOnboardingTour(ready: boolean, replays: number, level: string): boolean {
   const [active, setActive] = useState(false);
+  // Marked active in the same render that asks for it, before the effect below
+  // runs, so the page does not open its level explainer in between and cancel it.
+  const [asked, setAsked] = useState(replays);
+  if (replays !== asked) {
+    setAsked(replays);
+    if (replays > 0) setActive(true);
+  }
 
   useEffect(() => {
-    if (!ready || (replays === 0 && isOnboarded())) return;
+    if (!ready || replays === 0) return;
     setActive(true);
-    const replay = replays > 0;
+    // Always asked for now; kept so the events read the same as before.
+    const replay = true;
 
     let cancelled = false;
     let destroy: (() => void) | undefined;

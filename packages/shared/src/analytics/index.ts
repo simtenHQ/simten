@@ -63,7 +63,14 @@ export interface Events {
   wire_added: { level: string; seconds: number };
   /** A wire deleted on the canvas. */
   wire_removed: { level: string; seconds: number };
-  /** The page tour began: a newcomer's first, or one replayed from "What is this?". */
+  /** The onboarding card shown over a newcomer's first level page, once per browser. */
+  onboarding_shown: { level: string };
+  /** What the newcomer picked on the card; `closed` is the ×, Escape or a click outside it. */
+  onboarding_chosen: {
+    level: string;
+    choice: 'start' | 'level-1' | 'this-level' | 'how-it-works' | 'closed';
+  };
+  /** The page tour began, from "How it works" on the onboarding card or from "What is this?". */
   tour_started: { level: string; replay: boolean; steps: number };
   /** The player went through to the last card. */
   tour_finished: { level: string; replay: boolean };
