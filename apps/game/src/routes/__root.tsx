@@ -1,7 +1,5 @@
 import { startAnalytics } from '@simten/shared/analytics';
-import { TanStackDevtools } from '@tanstack/react-devtools';
 import { createRootRoute, HeadContent, Scripts, useMatches } from '@tanstack/react-router';
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { useEffect } from 'react';
 import Header from '../components/Header';
 import { NEWCOMER_REDIRECT_SCRIPT } from '../game/newcomer';
@@ -92,17 +90,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         {/* Player source compiles and runs in the sandbox iframe, never here:
             the page-wide sandbox @simten/react makes for the first circuit. */}
         <Chrome>{children}</Chrome>
-        <TanStackDevtools
-          config={{
-            position: 'bottom-right',
-          }}
-          plugins={[
-            {
-              name: 'Tanstack Router',
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-          ]}
-        />
         <Scripts />
       </body>
     </html>
