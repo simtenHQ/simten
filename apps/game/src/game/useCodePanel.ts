@@ -16,7 +16,10 @@ import { markCodeOpened } from './storage';
 /** The strip's width when folded. */
 export const COLLAPSED_CODE_PX = 32;
 
-/** The panel's usual share of the row. */
+/**
+ * The panel's usual share of the row, in percent. Sizes go to the panel library
+ * as strings: a bare number there means pixels, not a share.
+ */
 export const CODE_SIZE = 45;
 
 export function useCodePanel(levelId: string) {
@@ -53,12 +56,12 @@ export function useCodePanel(levelId: string) {
     panel,
     /** Whether the panel can fold at all: only where it starts folded. */
     collapsible: startsCollapsed,
-    defaultSize: startsCollapsed ? `${COLLAPSED_CODE_PX}px` : CODE_SIZE,
+    defaultSize: startsCollapsed ? `${COLLAPSED_CODE_PX}px` : `${CODE_SIZE}%`,
     collapsedSize: `${COLLAPSED_CODE_PX}px`,
     // Left unset while folded, so the canvas takes the rest of the row.
-    canvasDefaultSize: startsCollapsed ? undefined : 100 - CODE_SIZE,
+    canvasDefaultSize: startsCollapsed ? undefined : `${100 - CODE_SIZE}%`,
     // As a share: dragging the strip open past this unfolds it, short of it folds it back.
-    minSize: startsCollapsed ? '20%' : 20,
+    minSize: '20%',
     collapsed,
     onResize,
     open,

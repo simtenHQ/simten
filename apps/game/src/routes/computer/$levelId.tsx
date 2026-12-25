@@ -713,7 +713,7 @@ function PlayLevel({ level }: { level: Level }) {
 
               <ResizableHandle withHandle />
 
-              <ResizablePanel defaultSize={code.canvasDefaultSize} minSize={20} style={CLIP}>
+              <ResizablePanel defaultSize={code.canvasDefaultSize} minSize="20%" style={CLIP}>
                 <div data-tour="canvas" className={`relative h-full ${fadeIn(canvasShown)}`}>
                   <LevelOneHint hint={hint.hint} />
                   {canvasCircuit ? (
