@@ -43,7 +43,7 @@ export function HeaderBar({
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
       {linkHome ? (
         <Link
-          to="/"
+          to="/computer"
           aria-label="Simten home"
           className="flex shrink-0 items-center gap-2 text-foreground no-underline transition-colors hover:text-foreground/80"
         >

@@ -5,7 +5,7 @@ const DEFAULT_NOTE =
   'A free puzzle game in your browser: you start with one NAND gate and end with a CPU.';
 
 interface GameLevelLinkProps {
-  /** Level id on play.simten.dev, e.g. 'full-adder'. */
+  /** Level id in the journey, e.g. 'full-adder'. */
   level: string;
   /** What the reader will build, e.g. "Build a full adder yourself, from logic gates". */
   children: ReactNode;
@@ -24,7 +24,7 @@ export function GameLevelLink({ level, children, note = DEFAULT_NOTE }: GameLeve
   return (
     <div className="mt-8 border-l-2 border-blue-500/40 pl-4">
       <a
-        href={`https://play.simten.dev/${level}`}
+        href={`https://app.simten.dev/computer/${level}`}
         onClick={ctaClick('game', 'level-link')}
         className="font-medium text-blue-600 hover:underline dark:text-blue-400"
       >

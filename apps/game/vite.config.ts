@@ -30,9 +30,9 @@ const config = defineConfig({
        */
       sitemap: {
         enabled: true,
-        host: 'https://play.simten.dev',
+        host: 'https://app.simten.dev',
       },
-      pages: [{ path: '/' }],
+      pages: [{ path: '/computer' }],
     }),
     viteReact(),
   ],

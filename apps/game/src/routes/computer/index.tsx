@@ -14,17 +14,19 @@
 import { track } from '@simten/shared/analytics';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
-import { useIsDesktop } from '../components/DesktopOnly';
-import { GitHubLink } from '../components/GitHubLink';
-import { HeaderBar } from '../components/HeaderBar';
-import { LevelDrilldown } from '../components/LevelDrilldown';
-import { LevelMap } from '../components/LevelMap';
-import ThemeToggle from '../components/ThemeToggle';
-import { firstUnsolved, LEVELS, LEVELS_BY_ID } from '../game/levels';
-import { isAutomated } from '../game/newcomer';
-import { type Drafts, isOnboarded, readDrafts, readProgress } from '../game/storage';
+import { useIsDesktop } from '../../components/DesktopOnly';
+import { GitHubLink } from '../../components/GitHubLink';
+import { HeaderBar } from '../../components/HeaderBar';
+import { LevelDrilldown } from '../../components/LevelDrilldown';
+import { LevelMap } from '../../components/LevelMap';
+import ThemeToggle from '../../components/ThemeToggle';
+import { firstUnsolved, LEVELS, LEVELS_BY_ID } from '../../game/levels';
+import { isAutomated } from '../../game/newcomer';
+import { type Drafts, isOnboarded, readDrafts, readProgress } from '../../game/storage';
+import { MAP_URL } from '../__root';
 
-export const Route = createFileRoute('/')({
+export const Route = createFileRoute('/computer/')({
+  head: () => ({ links: [{ rel: 'canonical', href: MAP_URL }] }),
   component: MapPage,
   staticData: { skipDefaultChrome: true },
 });
@@ -74,7 +76,7 @@ function MapPage() {
     // navigation back to `/`.
     if (!isDesktop || isOnboarded() || isAutomated()) return;
     const first = firstUnsolved(new Set(Object.keys(readProgress()))) ?? LEVELS[0];
-    void navigate({ to: '/$levelId', params: { levelId: first.id }, replace: true });
+    void navigate({ to: '/computer/$levelId', params: { levelId: first.id }, replace: true });
   }, [isDesktop, navigate]);
 
   const onHoverLevel = useCallback((levelId: string) => setHovered(levelId), []);
@@ -109,7 +111,7 @@ function MapPage() {
               phones: level pages show the desktop-only notice below 768px (the
               same breakpoint as `md`), so the tour has nothing to show there. */}
           <Link
-            to="/$levelId"
+            to="/computer/$levelId"
             params={{ levelId: tourLevelId }}
             hash="tour"
             className="hidden text-sm text-muted-foreground no-underline hover:text-foreground md:inline"

@@ -1,6 +1,6 @@
 # @simten/game
 
-The puzzle game at [play.simten.dev](https://play.simten.dev): start from a NAND gate and
+The game at [app.simten.dev](https://app.simten.dev): start from a NAND gate and
 build up to a CPU, one level at a time. It's a TanStack Start app deployed as a
 Cloudflare Worker.
 

@@ -55,7 +55,7 @@ export function SiteNavLinks() {
         {/* Own subdomain, so a plain anchor rather than a router Link. Same tab:
             it is the same product, not somewhere you send people away to. */}
         <a
-          href="https://play.simten.dev"
+          href="https://app.simten.dev"
           onClick={ctaClick('game', 'nav')}
           className="transition-colors hover:text-foreground"
         >
@@ -106,7 +106,7 @@ export function SiteNavLinks() {
             />
             <nav className="fixed inset-x-0 top-14 z-50 flex flex-col gap-1 border-b border-border bg-background px-4 pb-4 pt-2">
               <a
-                href="https://play.simten.dev"
+                href="https://app.simten.dev"
                 onClick={() => {
                   ctaClick('game', 'mobile-nav')();
                   close();

@@ -35,20 +35,20 @@ import {
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { Network, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DesktopOnly, useIsDesktop } from '../components/DesktopOnly';
-import { GitHubLink } from '../components/GitHubLink';
-import { HeaderBar } from '../components/HeaderBar';
-import { LevelComplete } from '../components/LevelComplete';
-import { LevelIntro } from '../components/LevelIntro';
-import { MobileNotice } from '../components/MobileNotice';
-import { useOnboardingTour } from '../components/OnboardingTour';
-import { SpecPanel } from '../components/SpecPanel';
-import ThemeToggle from '../components/ThemeToggle';
-import { givenCircuits, isSkeleton } from '../game/circuits';
-import { plainError } from '../game/explain';
-import { forbiddenPrimitives, grade, permittedFor } from '../game/grade';
-import { nameDiagnostics } from '../game/level-name';
-import { LEVELS_BY_ID, nextLevel } from '../game/levels';
+import { DesktopOnly, useIsDesktop } from '../../components/DesktopOnly';
+import { GitHubLink } from '../../components/GitHubLink';
+import { HeaderBar } from '../../components/HeaderBar';
+import { LevelComplete } from '../../components/LevelComplete';
+import { LevelIntro } from '../../components/LevelIntro';
+import { MobileNotice } from '../../components/MobileNotice';
+import { useOnboardingTour } from '../../components/OnboardingTour';
+import { SpecPanel } from '../../components/SpecPanel';
+import ThemeToggle from '../../components/ThemeToggle';
+import { givenCircuits, isSkeleton } from '../../game/circuits';
+import { plainError } from '../../game/explain';
+import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
+import { nameDiagnostics } from '../../game/level-name';
+import { LEVELS_BY_ID, nextLevel } from '../../game/levels';
 import {
   clearDraft,
   clearLayout,
@@ -62,10 +62,10 @@ import {
   writeDraft,
   writeLayout,
   writeProgress,
-} from '../game/storage';
-import type { GradeResult, Level } from '../game/types';
-import { useVictoryRun } from '../game/useVictoryRun';
-import { SITE_URL } from './__root';
+} from '../../game/storage';
+import type { GradeResult, Level } from '../../game/types';
+import { useVictoryRun } from '../../game/useVictoryRun';
+import { SITE_URL } from '../__root';
 
 /** Pause after typing before the draft is saved. Flushed on unmount anyway. */
 const DRAFT_DEBOUNCE_MS = 400;
@@ -108,7 +108,7 @@ function onFirstColour(dom: HTMLElement | null, done: () => void): () => void {
 /** Whole seconds since `start`, a `performance.now()` reading. */
 const secondsSince = (start: number) => Math.round((performance.now() - start) / 1000);
 
-export const Route = createFileRoute('/$levelId')({
+export const Route = createFileRoute('/computer/$levelId')({
   staticData: { skipDefaultChrome: true },
   loader: ({ params }) => {
     const level = LEVELS_BY_ID.get(params.levelId);
@@ -123,7 +123,7 @@ export const Route = createFileRoute('/$levelId')({
     const level = loaderData?.level;
     if (!level) return {};
     const title = `${level.title} | Simten`;
-    const url = `${SITE_URL}/${level.id}`;
+    const url = `${SITE_URL}/computer/${level.id}`;
     return {
       meta: [
         { title },
@@ -194,7 +194,7 @@ function LevelError() {
           Reload
         </button>
         <Link
-          to="/"
+          to="/computer"
           className="rounded-md px-4 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
         >
           See the map
@@ -559,7 +559,7 @@ function PlayLevel({ level }: { level: Level }) {
             What is this?
           </button>
           <Link
-            to="/"
+            to="/computer"
             title="Back to the map"
             aria-label="Back to the map"
             className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-medium no-underline"

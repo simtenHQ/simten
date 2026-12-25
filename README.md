@@ -6,7 +6,7 @@
 
 **Write hardware in TypeScript. Test it with npm. Run it on an FPGA.**
 
-[**Editor**](https://simten.dev/circuit) &nbsp;·&nbsp; [Game](https://play.simten.dev) &nbsp;·&nbsp; [Docs](https://simten.dev/docs) &nbsp;·&nbsp; [Blog](https://simten.dev/blog)
+[**Editor**](https://simten.dev/circuit) &nbsp;·&nbsp; [Game](https://app.simten.dev) &nbsp;·&nbsp; [Docs](https://simten.dev/docs) &nbsp;·&nbsp; [Blog](https://simten.dev/blog)
 
 [![CI](https://github.com/simtenHQ/simten/actions/workflows/ci.yml/badge.svg)](https://github.com/simtenHQ/simten/actions/workflows/ci.yml)
 
@@ -19,7 +19,7 @@ on an FPGA, from a single NAND gate up to a RISC-V CPU.
 No install needed to try it:
 
 - [simten.dev/circuit](https://simten.dev/circuit): type a circuit on the left, see it on the right.
-- [play.simten.dev](https://play.simten.dev): a puzzle game that starts at one NAND gate and ends with a CPU.
+- [app.simten.dev](https://app.simten.dev): build a computer, starting from one NAND gate, level by level.
 
 ## Quick start
 
@@ -110,7 +110,7 @@ run on a ULX3S board. See the [hardware docs](https://simten.dev/docs/hardware).
 pnpm install
 pnpm dev           # simten.dev on :3001
 pnpm dev:sandbox   # the sandbox on :3002, needed for anything to draw
-pnpm dev:game      # play.simten.dev on :3003
+pnpm dev:game      # app.simten.dev on :3003
 pnpm test
 ```
 

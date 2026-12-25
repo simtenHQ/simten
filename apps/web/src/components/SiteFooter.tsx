@@ -71,11 +71,11 @@ export function SiteFooter() {
               <li>
                 {/* Own subdomain, so a plain anchor, same tab, as in the nav. */}
                 <a
-                  href="https://play.simten.dev"
+                  href="https://app.simten.dev"
                   onClick={ctaClick('game', 'footer')}
                   className={linkClass}
                 >
-                  Play
+                  Start building
                 </a>
               </li>
               <li>

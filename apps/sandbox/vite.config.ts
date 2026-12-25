@@ -23,7 +23,7 @@ import { defineConfig } from 'vite';
 //   base-uri / form-action /
 //   object-src 'none'             — cheap defense-in-depth; sandbox uses none of these.
 //   frame-ancestors http: https: — any web page may embed the sandbox: it
-//                                   is iframed by simten.dev, play.simten.dev,
+//                                   is iframed by simten.dev, app.simten.dev,
 //                                   embed.simten.dev and third-party pages
 //                                   using @simten/react or @simten/sandbox.
 //

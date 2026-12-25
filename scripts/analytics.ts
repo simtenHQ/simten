@@ -10,7 +10,7 @@
  * `apps/web` is the only writer today: `share_create` and `share_read` from
  * `features/share/server.ts`, into the `simten_analytics` dataset bound as
  * ANALYTICS in its wrangler.jsonc. `apps/game` declares no bindings, so nothing
- * from play.simten.dev lands here.
+ * from app.simten.dev lands here.
  *
  *   pnpm analytics                summary by event, last 90 days
  *   pnpm analytics --days=30      same over a different window

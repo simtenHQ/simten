@@ -10,10 +10,12 @@ import appCss from '../styles.css?url';
 
 const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem('theme');var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'dark';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();`;
 
-const TITLE = 'Simten | Design hardware. Bit by bit.';
+const TITLE = 'Simten | Build a computer from one NAND gate';
 const DESCRIPTION =
-  'A puzzle campaign built on Simten, a TypeScript HDL that simulates in the browser and synthesizes to Verilog.';
-export const SITE_URL = 'https://play.simten.dev';
+  'Wire logic gates in your browser, level by level, until you have a working CPU. Free, nothing to install.';
+export const SITE_URL = 'https://app.simten.dev';
+/** The journey's map: the app's one indexed page. */
+export const MAP_URL = `${SITE_URL}/computer`;
 const OG_IMAGE = `${SITE_URL}/og-default.png`;
 
 export const Route = createRootRoute({
@@ -28,7 +30,7 @@ export const Route = createRootRoute({
       { property: 'og:type', content: 'website' },
       { property: 'og:title', content: TITLE },
       { property: 'og:description', content: DESCRIPTION },
-      { property: 'og:url', content: SITE_URL },
+      { property: 'og:url', content: MAP_URL },
       { property: 'og:image', content: OG_IMAGE },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },

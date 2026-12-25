@@ -232,7 +232,10 @@ async function rv32iMax(page: Page): Promise<Record<string, number>> {
 // Auto-run is capped by the speed slider (10k ticks/s), so its frame rate is
 // the more sensitive number.
 const SCENARIOS: { url: string; run: (p: Page) => Promise<Record<string, number>> }[] = [
-  { url: `${GAME}/nand`, run: async (p) => ({ 'level load (nand), ms': await levelLoadMs(p) }) },
+  {
+    url: `${GAME}/computer/nand`,
+    run: async (p) => ({ 'level load (nand), ms': await levelLoadMs(p) }),
+  },
   { url: EDITOR_6502, run: async (p) => ({ 'editor load (6502), ms': await readyEditor(p) }) },
   { url: EDITOR_6502, run: async (p) => ({ 'step (6502), ms': await stepMs(p) }) },
   ...(

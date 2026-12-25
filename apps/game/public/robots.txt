@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://play.simten.dev/sitemap.xml
+Sitemap: https://app.simten.dev/sitemap.xml

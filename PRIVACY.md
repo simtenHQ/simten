@@ -14,7 +14,7 @@ The details are below so you don't have to take that on faith.
 
 **Cloudflare Web Analytics (page views).** Cloudflare's privacy-first page counter: which pages are visited, from which referring site and country. It sets no cookies and doesn't identify you.
 
-**Product analytics (PostHog, EU Cloud).** On simten.dev and play.simten.dev we record a fixed list of events, so we can see where people stop:
+**Product analytics (PostHog, EU Cloud).** On simten.dev and app.simten.dev we record a fixed list of events, so we can see where people stop:
 
 - page views
 - in the game: a level opened (with how many levels you've solved), your first change to its code (how long after opening it), leaving a level without passing it (how long you stayed, whether you'd changed the code, how many times you'd submitted), the notice that the game needs a bigger screen, a submission (passed or failed, the grader's reason, such as a wrong output, which attempt it was and the time on the level), a level passed (attempts, time taken, gate count), a level reset, a node added from the Add node menu (which circuit from the menu, such as `Nand` or `Mux2`, and the time on the level), a wire drawn or deleted on the canvas (with the time on the level), the page tour started and finished or closed early (at which card), a level's circuit opened from the map
@@ -50,7 +50,7 @@ On simten.dev:
 - `simten:mcp-client`: which AI client you picked in the MCP install instructions.
 - `simten:seen-run-pulse`: that you've pressed Run in the editor, so its first-run hint stops.
 
-On play.simten.dev:
+On app.simten.dev:
 
 - `simten:game:progress`: the levels you've solved.
 - `simten:game:drafts`: your code for each level.
