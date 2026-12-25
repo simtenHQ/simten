@@ -32,9 +32,9 @@ const shareCircuitFn = (source: string) => shareCircuit({ data: { source } });
 
 const SITE_URL = 'https://simten.dev';
 const SITE_NAME = 'Simten';
-const DEFAULT_TITLE = 'Simten | Hardware design in TypeScript';
+const DEFAULT_TITLE = 'Simten | Build a computer in your browser';
 const DEFAULT_DESCRIPTION =
-  'Write hardware in TypeScript. Test it with npm. Run it on an FPGA. From single gates to RISC-V CPUs, simulated live in your browser.';
+  'Wire logic gates into a working CPU, level by level, in your browser. Free, nothing to install. The same circuits export to Verilog and run on a real FPGA.';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
 
 export const Route = createRootRoute({

@@ -23,6 +23,7 @@ import {
 import { SimulationCard } from '@/components/CircuitCard';
 import { Container } from '@/components/Container';
 import { HighlightedCode } from '@/components/HighlightedCode';
+import { gameUrl } from '@/lib/game-url';
 import { CodeWithHovers } from './CodeWithHovers';
 import { FIGLET_DEMO_CODE, FigletDemo } from './figlet-demo';
 
@@ -1080,20 +1081,21 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
     <section className="hidden md:block pt-6 pb-16">
       <Container>
         <div className="mb-6">
-          {/* Two actions, not three. The editor leads because it is the
-              zero-friction path: one click and you are running a circuit.
-              The `claude mcp add` command left the hero: it is a power-user
-              detail and it was the widest thing in the row. It needs a home
-              further down the page — see ClaudeCTA, which is written but not
-              currently rendered. */}
+          {/* Two actions, not three. Start building leads: the game is the way
+              in, one level at a time. The editor is the advanced mode, so it
+              lives further down the page rather than here. The `claude mcp add`
+              command left the hero too: it is a power-user detail. It needs a
+              home further down the page; see ClaudeCTA, which is written but
+              not currently rendered. */}
           <div className="flex items-center gap-3 flex-wrap">
-            <Link
-              to="/circuit"
-              onClick={ctaClick('editor', 'home-hero')}
+            {/* The game's own subdomain, so a plain anchor, same tab, as in the nav. */}
+            <a
+              href={gameUrl()}
+              onClick={ctaClick('game', 'home-hero')}
               className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
             >
-              Open the editor →
-            </Link>
+              Start building →
+            </a>
             <Link
               to="/docs/$"
               params={{ _splat: '' }}
