@@ -39,6 +39,7 @@ import { DesktopOnly, useIsDesktop } from '../../components/DesktopOnly';
 import { GitHubLink } from '../../components/GitHubLink';
 import { HeaderBar } from '../../components/HeaderBar';
 import { LevelComplete } from '../../components/LevelComplete';
+import { useLevelGuide, useLevelOneStep } from '../../components/LevelGuide';
 import { LevelIntro } from '../../components/LevelIntro';
 import { MobileNotice } from '../../components/MobileNotice';
 import { useOnboardingTour } from '../../components/OnboardingTour';
@@ -49,6 +50,7 @@ import { plainError } from '../../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
 import { nameDiagnostics } from '../../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../../game/levels';
+import { isFirstLevel, LEVEL_ONE_STEPS, welcomeFor } from '../../game/onboarding';
 import {
   clearDraft,
   clearLayout,
@@ -65,6 +67,7 @@ import {
 } from '../../game/storage';
 import type { GradeResult, Level } from '../../game/types';
 import { useVictoryRun } from '../../game/useVictoryRun';
+import { useWelcome } from '../../game/useWelcome';
 import { SITE_URL } from '../__root';
 
 /** Pause after typing before the draft is saved. Flushed on unmount anyway. */
@@ -284,8 +287,9 @@ function PlayLevel({ level }: { level: Level }) {
   // Opened in an effect, not during render, to avoid a hydration mismatch.
   const [introOpen, setIntroOpen] = useState(false);
 
-  // Bumped by "What is this?" and by arriving on `#tour` to replay the tour.
+  // Bumped by "What is this?" and arriving on `#tour` to run the tour.
   const [tourReplays, setTourReplays] = useState(0);
+  const runTour = useCallback(() => setTourReplays((n) => n + 1), []);
 
   // The editor and canvas each stay hidden until finished (coloured code, first
   // simulated values), then fade in. These only ever go false → true.
@@ -350,12 +354,13 @@ function PlayLevel({ level }: { level: Level }) {
   const canvasShown = canvasReady || timedOut;
   const revealed = editorShown && canvasShown;
   const touring = useOnboardingTour(revealed && !introOpen, tourReplays, level.id);
+  const welcome = useWelcome(revealed && !touring, level.id);
 
-  // The level intro waits until the tour is over.
+  // The level intro waits until the welcome and the tour are over.
   useEffect(() => {
-    if (!revealed || touring || !isOnboarded()) return;
+    if (!revealed || touring || welcome.open || !isOnboarded()) return;
     if (level.intro && !readSeenIntros().includes(level.id)) setIntroOpen(true);
-  }, [level.id, level.intro, revealed, touring]);
+  }, [level.id, level.intro, revealed, touring, welcome.open]);
 
   const dismissIntro = useCallback(() => {
     markIntroSeen(level.id);
@@ -442,12 +447,47 @@ function PlayLevel({ level }: { level: Level }) {
     : forbidden.length > 0
       ? null
       : state.definitions;
+  const levelOne = useLevelOneStep(level.id, level.inputs, source, result?.status === 'pass');
+  useLevelGuide({
+    ready: revealed && !touring,
+    welcome: welcome.open ? welcomeFor(level) : null,
+    onChoose: welcome.choose,
+    step: welcome.pending ? null : levelOne.step,
+  });
+  // The Submit step lights up the truth table below it, so the spec must be open.
+  const onSubmitStep =
+    !welcome.pending &&
+    levelOne.step !== null &&
+    LEVEL_ONE_STEPS[levelOne.step]?.target === 'submit';
+  useEffect(() => {
+    if (!onSubmitStep) return;
+    setSpecOpen(true);
+    document.body.classList.add('simten-guide-submit');
+    return () => document.body.classList.remove('simten-guide-submit');
+  }, [onSubmitStep]);
+  // On level 1 the canvas gets more of the row, so the circuit is the thing to touch first.
+  const codeSize = isFirstLevel(level.id) ? '35%' : '45%';
+  const canvasSize = isFirstLevel(level.id) ? '65%' : '55%';
+  const { onFlip } = levelOne;
+  // Flipping a switch on the canvas moves level 1's guide along.
+  const canvasActions = useMemo(
+    () => ({
+      ...actions,
+      toggle: (name: string) => {
+        onFlip(name);
+        return actions.toggle(name);
+      },
+    }),
+    [actions, onFlip],
+  );
+
   // The canvas draws the simulation it's given. This one shows the last
   // permitted circuit, and no error: errors go under the editor, so the
   // diagram survives typos.
   const canvasSimulation = useMemo(
     () => ({
       ...preview,
+      actions: canvasActions,
       state: {
         ...preview.state,
         circuit: canvasCircuit,
@@ -455,7 +495,7 @@ function PlayLevel({ level }: { level: Level }) {
         error: null,
       },
     }),
-    [preview, canvasCircuit, canvasDefinitions],
+    [preview, canvasActions, canvasCircuit, canvasDefinitions],
   );
 
   const onSubmit = useCallback(async () => {
@@ -553,7 +593,7 @@ function PlayLevel({ level }: { level: Level }) {
           )}
           <button
             type="button"
-            onClick={() => setTourReplays((n) => n + 1)}
+            onClick={runTour}
             className="whitespace-nowrap px-2 text-xs text-muted-foreground hover:text-foreground"
           >
             What is this?
@@ -607,7 +647,13 @@ function PlayLevel({ level }: { level: Level }) {
         <ResizablePanelGroup orientation="vertical">
           <ResizablePanel minSize="120px" style={CLIP}>
             <ResizablePanelGroup>
-              <ResizablePanel defaultSize={45} minSize={20} className="flex flex-col" style={CLIP}>
+              {/* Sizes are strings: to the panel library a bare number means pixels. */}
+              <ResizablePanel
+                defaultSize={codeSize}
+                minSize="20%"
+                className="flex flex-col"
+                style={CLIP}
+              >
                 <div data-tour="editor" className={`min-h-0 flex-1 ${fadeIn(editorShown)}`}>
                   <CodeEditor
                     ref={editor}
@@ -667,8 +713,8 @@ function PlayLevel({ level }: { level: Level }) {
 
               <ResizableHandle withHandle />
 
-              <ResizablePanel defaultSize={55} minSize={20} style={CLIP}>
-                <div data-tour="canvas" className={`h-full ${fadeIn(canvasShown)}`}>
+              <ResizablePanel defaultSize={canvasSize} minSize="20%" style={CLIP}>
+                <div data-tour="canvas" className={`relative h-full ${fadeIn(canvasShown)}`}>
                   {canvasCircuit ? (
                     <CircuitCanvas
                       simulation={canvasSimulation}
@@ -744,7 +790,6 @@ function PlayLevel({ level }: { level: Level }) {
           <ClockControls simulation={preview} showSpeed showScrubber chromeless />
         </div>
       )}
-
       <LevelIntro level={level} open={introOpen} onDismiss={dismissIntro} />
 
       {result?.status === 'pass' && (

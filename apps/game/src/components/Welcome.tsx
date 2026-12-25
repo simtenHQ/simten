@@ -1,9 +1,9 @@
 /**
  * The welcome: what Simten is, with its mark. It is the opening card of the
- * page tour (see OnboardingTour), which is the only place a newcomer meets it.
+ * page tour (see OnboardingTour), which runs from "What is this?".
  */
 
-export const INTRO_TITLE = 'TypeScript meets hardware';
+export const INTRO_TITLE = 'Build a computer in your browser';
 
 /** Simten's mark, heading the welcome wherever it appears. */
 export function IntroLogo({ className = 'mb-3' }: { className?: string }) {
@@ -21,11 +21,11 @@ export function IntroCopy({
 }) {
   return (
     <div className={className}>
-      <p>Build a computer from logic gates, one layer of abstraction at a time.</p>
       <p>
-        You do this in TypeScript. Type it yourself, or wire it up on the canvas and the code writes
-        itself.
+        Start with one logic gate. Each level uses what you built in the last one, until you have a
+        working computer.
       </p>
+      <p>You wire it up on the canvas, and every wire you draw is written as code beside it.</p>
       <p>
         Take it as far as you like:{' '}
         <a

@@ -102,3 +102,22 @@
 .driver-popover.simten-tour.simten-tour-wide {
   @apply max-w-md;
 }
+
+/* Level 1's last step highlights Submit and lights up the truth table below
+   it, lifting the table above driver.js's overlay (z-index 10000). Only while
+   the guide is on that step: see LevelGuide. */
+.driver-active.simten-guide-submit [data-tour="truth-table"] {
+  position: relative;
+  z-index: 10001;
+  /* Stretched 12px up and down into the panel's own 16px padding, so the
+     heading gets room above it without anything moving, and the ring stays
+     inside the panel, which clips anything past its edge. */
+  margin-block: -12px;
+  padding-block: 12px;
+  border-radius: 8px;
+  border-color: transparent;
+  background-color: var(--background);
+  box-shadow:
+    0 0 0 2px rgb(52 211 153 / 0.6),
+    0 0 28px 6px rgb(52 211 153 / 0.2);
+}

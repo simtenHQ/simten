@@ -553,11 +553,9 @@ export default circuit('Nand1', {
     result: Led,
   },
   connect: ({ nodes: { a, b, n1, result } }) => [
-    // Uncomment the lines below, or drag from b's out to n1's b on
-    // the right, and see the circuit draw itself. Then hit Submit.
+    // Drag from b's out to n1's b on the right, then from n1's out to
+    // result's in. Each wire you draw appears here as a line. Then hit Submit.
     a.out.to(n1.a),
-    // b.out.to(n1.b),
-    // n1.out.to(result.in),
   ],
 });
 `,

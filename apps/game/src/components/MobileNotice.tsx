@@ -40,8 +40,8 @@ export function MobileNotice({ level }: { level: string }) {
 
           <h1 className="mb-2 text-xl font-semibold tracking-tight">This game needs a desktop</h1>
           <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
-            You play by writing code, next to a circuit diagram wide enough to read. Neither fits on
-            a phone yet.
+            You play by wiring a circuit diagram, with its code beside it. That needs a wider screen
+            than a phone.
           </p>
 
           {/* Somewhere to go, for the one visitor who cannot do the thing the

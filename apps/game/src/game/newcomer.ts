@@ -44,7 +44,7 @@ const config = {
 /**
  * Mirrors `isOnboarded` and `readStored`: a record that is missing, corrupt or
  * from another version reads as absent. Storage that throws on read (blocked in
- * a private window, say) leaves the visitor on the map, since the tour could
+ * a private window, say) leaves the visitor on the map, since the card could
  * never be marked done and the redirect would repeat on every visit.
  */
 export const NEWCOMER_REDIRECT_SCRIPT = `(function(c){try{

@@ -108,7 +108,8 @@ export function SpecPanel({ level, result, activeRow, provenRows, checking }: Sp
           )}
         </div>
 
-        <div>
+        {/* Lit up above the guide's dimming while it points at Submit (styles.css). */}
+        <div data-tour="truth-table">
           {/* A sequential level's rows are ordered steps, not independent cases.
             Calling that a truth table would tell the player order does not
             matter, when order is the entire lesson. */}
