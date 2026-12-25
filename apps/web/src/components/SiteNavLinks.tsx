@@ -3,13 +3,16 @@ import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { gameUrl } from '@/lib/game-url';
 
 /**
  * Standard nav rendered on the right of SiteHeader for content pages.
  *
- * Desktop (sm+): inline links: Blog | Learn | Docs | [GitHub icon].
+ * Desktop (sm+): Blog | Docs | [GitHub icon] | [Start building], the last a
+ * filled button because it is the one thing to do: go and build.
  * Mobile (< sm): a hamburger button that opens a dropdown panel with the same
- * links, so they don't get squished against the ThemeToggle on narrow screens.
+ * links, Start building first, so they don't get squished against the
+ * ThemeToggle on narrow screens.
  *
  * The panel is portalled to <body>: SiteHeader uses `backdrop-blur`, which
  * makes the header a containing block for `position: fixed`, so a fixed overlay
@@ -52,15 +55,6 @@ export function SiteNavLinks() {
           ThemeToggle, matching the gap-6 rhythm between the links themselves
           (so the GitHub icon doesn't look stuck to the toggle). */}
       <nav className="hidden items-center gap-6 text-[15px] text-foreground/70 sm:mr-3 sm:flex">
-        {/* Own subdomain, so a plain anchor rather than a router Link. Same tab:
-            it is the same product, not somewhere you send people away to. */}
-        <a
-          href="https://play.simten.dev"
-          onClick={ctaClick('game', 'nav')}
-          className="transition-colors hover:text-foreground"
-        >
-          Play
-        </a>
         <Link to="/blog" className="transition-colors hover:text-foreground">
           Blog
         </Link>
@@ -76,6 +70,15 @@ export function SiteNavLinks() {
           className="transition-colors hover:text-foreground"
         >
           <GitHubMark />
+        </a>
+        {/* Own subdomain, so a plain anchor rather than a router Link. Same tab:
+            it is the same product, not somewhere you send people away to. */}
+        <a
+          href={gameUrl()}
+          onClick={ctaClick('game', 'nav')}
+          className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background transition-colors hover:bg-foreground/90"
+        >
+          Start building
         </a>
       </nav>
 
@@ -106,14 +109,14 @@ export function SiteNavLinks() {
             />
             <nav className="fixed inset-x-0 top-14 z-50 flex flex-col gap-1 border-b border-border bg-background px-4 pb-4 pt-2">
               <a
-                href="https://play.simten.dev"
+                href={gameUrl()}
                 onClick={() => {
                   ctaClick('game', 'mobile-nav')();
                   close();
                 }}
-                className={mobileItem}
+                className="mb-2 flex items-center justify-center rounded-full bg-foreground px-4 py-2.5 text-[15px] font-medium text-background transition-colors hover:bg-foreground/90"
               >
-                Play
+                Start building
               </a>
               <Link to="/blog" onClick={close} className={mobileItem}>
                 Blog

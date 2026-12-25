@@ -30,7 +30,7 @@ export function MobileNotice({ level }: { level: string }) {
               The heading already carries the "not on this device" part, and
               two icons above it read as clutter. Same lockup as `NotFound`. */}
           <Link
-            to="/"
+            to="/computer"
             className="mb-6 inline-flex items-center gap-2 text-foreground no-underline transition-colors hover:text-foreground/80"
             aria-label="Simten home"
           >
@@ -50,7 +50,7 @@ export function MobileNotice({ level }: { level: string }) {
               it, come back at a desk. Without these the page is a wall. */}
           <div className="flex flex-col gap-2">
             <Link
-              to="/"
+              to="/computer"
               className="rounded-md border border-border bg-card px-4 py-2 text-sm font-medium no-underline transition-colors hover:bg-accent"
             >
               See the map

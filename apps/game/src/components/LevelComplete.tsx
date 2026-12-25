@@ -122,7 +122,7 @@ export function LevelComplete({ open, onOpenChange, level, next }: LevelComplete
         <DialogFooter className="mt-6 gap-2">
           {next ? (
             <Link
-              to="/$levelId"
+              to="/computer/$levelId"
               params={{ levelId: next.id }}
               className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground no-underline"
             >

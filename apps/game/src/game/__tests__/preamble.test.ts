@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { givenPreambleEnd } from '../../routes/$levelId';
+import { givenPreambleEnd } from '../../routes/computer/$levelId';
 import { LEVELS } from '../levels';
 
 describe('given-preamble detection', () => {

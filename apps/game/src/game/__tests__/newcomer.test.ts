@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import { NEWCOMER_REDIRECT_SCRIPT } from '../newcomer';
+import { MAP_PATH } from '../paths';
 import { LEGACY_INTRO_SEEN_KEY, ONBOARDED_KEY, PROGRESS_KEY, VERSION } from '../storage';
 
 const DESKTOP_UA =
@@ -34,7 +35,7 @@ function run(visit: Visit = {}): string | null {
   for (const [k, v] of Object.entries(visit.stored ?? {})) store.set(k, envelope(v));
 
   const location = {
-    pathname: visit.path ?? '/',
+    pathname: visit.path ?? MAP_PATH,
     search: visit.search ?? '',
     hash: '',
     replace: (to: string) => {
@@ -66,15 +67,17 @@ const [first, second] = LEVELS;
 
 describe('newcomer redirect', () => {
   it('sends a first visit on desktop to the first level', () => {
-    expect(run()).toBe(`/${first.id}`);
+    expect(run()).toBe(`${MAP_PATH}/${first.id}`);
   });
 
   it('keeps the query string, so campaign links still attribute', () => {
-    expect(run({ search: '?ref=reddit' })).toBe(`/${first.id}?ref=reddit`);
+    expect(run({ search: '?ref=reddit' })).toBe(`${MAP_PATH}/${first.id}?ref=reddit`);
   });
 
   it('skips levels already solved', () => {
-    expect(run({ stored: { [PROGRESS_KEY]: { [first.id]: { gates: 1 } } } })).toBe(`/${second.id}`);
+    expect(run({ stored: { [PROGRESS_KEY]: { [first.id]: { gates: 1 } } } })).toBe(
+      `${MAP_PATH}/${second.id}`,
+    );
   });
 
   it('leaves onboarded players on the map', () => {
@@ -87,7 +90,7 @@ describe('newcomer redirect', () => {
   });
 
   it('only runs on the map', () => {
-    expect(run({ path: `/${second.id}` })).toBeNull();
+    expect(run({ path: `${MAP_PATH}/${second.id}` })).toBeNull();
   });
 
   it('never redirects crawlers or automation', () => {
@@ -97,9 +100,9 @@ describe('newcomer redirect', () => {
   });
 
   it('reads a corrupt or old-version record as absent, like readStored', () => {
-    expect(run({ raw: { [ONBOARDED_KEY]: '{not json' } })).toBe(`/${first.id}`);
+    expect(run({ raw: { [ONBOARDED_KEY]: '{not json' } })).toBe(`${MAP_PATH}/${first.id}`);
     expect(run({ raw: { [ONBOARDED_KEY]: JSON.stringify({ version: 0, data: true }) } })).toBe(
-      `/${first.id}`,
+      `${MAP_PATH}/${first.id}`,
     );
   });
 

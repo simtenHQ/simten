@@ -9,68 +9,68 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as LevelIdRouteImport } from './routes/$levelId'
+import { Route as ComputerIndexRouteImport } from './routes/computer/index'
+import { Route as ComputerLevelIdRouteImport } from './routes/computer/$levelId'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ComputerIndexRoute = ComputerIndexRouteImport.update({
+  id: '/computer/',
+  path: '/computer/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LevelIdRoute = LevelIdRouteImport.update({
-  id: '/$levelId',
-  path: '/$levelId',
+const ComputerLevelIdRoute = ComputerLevelIdRouteImport.update({
+  id: '/computer/$levelId',
+  path: '/computer/$levelId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/$levelId': typeof LevelIdRoute
+  '/computer/$levelId': typeof ComputerLevelIdRoute
+  '/computer/': typeof ComputerIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/$levelId': typeof LevelIdRoute
+  '/computer/$levelId': typeof ComputerLevelIdRoute
+  '/computer': typeof ComputerIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/$levelId': typeof LevelIdRoute
+  '/computer/$levelId': typeof ComputerLevelIdRoute
+  '/computer/': typeof ComputerIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$levelId'
+  fullPaths: '/computer/$levelId' | '/computer/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$levelId'
-  id: '__root__' | '/' | '/$levelId'
+  to: '/computer/$levelId' | '/computer'
+  id: '__root__' | '/computer/$levelId' | '/computer/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  LevelIdRoute: typeof LevelIdRoute
+  ComputerLevelIdRoute: typeof ComputerLevelIdRoute
+  ComputerIndexRoute: typeof ComputerIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/computer/': {
+      id: '/computer/'
+      path: '/computer'
+      fullPath: '/computer/'
+      preLoaderRoute: typeof ComputerIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$levelId': {
-      id: '/$levelId'
-      path: '/$levelId'
-      fullPath: '/$levelId'
-      preLoaderRoute: typeof LevelIdRouteImport
+    '/computer/$levelId': {
+      id: '/computer/$levelId'
+      path: '/computer/$levelId'
+      fullPath: '/computer/$levelId'
+      preLoaderRoute: typeof ComputerLevelIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  LevelIdRoute: LevelIdRoute,
+  ComputerLevelIdRoute: ComputerLevelIdRoute,
+  ComputerIndexRoute: ComputerIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

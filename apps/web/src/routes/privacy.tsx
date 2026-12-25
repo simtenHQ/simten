@@ -53,7 +53,7 @@ function PrivacyPage() {
           cookies and doesn&apos;t identify you.
         </p>
         <p>
-          <strong>Product analytics (PostHog, EU Cloud).</strong> On simten.dev and play.simten.dev
+          <strong>Product analytics (PostHog, EU Cloud).</strong> On simten.dev and app.simten.dev
           we record a fixed list of events, so we can see where people stop:
         </p>
         <ul>
@@ -72,8 +72,8 @@ function PrivacyPage() {
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
-            the main links clicked (Play, GitHub, and the homepage&apos;s links into the editor and
-            docs)
+            the main links clicked (Start building, GitHub, and the homepage&apos;s links into the
+            editor and docs)
           </li>
           <li>
             on both: a node opened to see inside it, with how deep and whether its circuit is from
@@ -157,7 +157,7 @@ function PrivacyPage() {
             first-run hint stops.
           </li>
         </ul>
-        <p>On play.simten.dev:</p>
+        <p>On app.simten.dev:</p>
         <ul>
           <li>
             <code>simten:game:progress</code>: the levels you&apos;ve solved.

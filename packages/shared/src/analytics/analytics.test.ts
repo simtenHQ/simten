@@ -11,8 +11,8 @@ describe('redactUrl', () => {
   });
 
   it('keeps only utm_ parameters, and drops the fragment', () => {
-    expect(redactUrl('https://play.simten.dev/xor?utm_source=reddit&code=secret#tour')).toBe(
-      'https://play.simten.dev/xor?utm_source=reddit',
+    expect(redactUrl('https://app.simten.dev/xor?utm_source=reddit&code=secret#tour')).toBe(
+      'https://app.simten.dev/xor?utm_source=reddit',
     );
     expect(redactUrl('/blog/pong?draft=1')).toBe('/blog/pong');
   });

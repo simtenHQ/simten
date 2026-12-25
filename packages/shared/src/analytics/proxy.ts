@@ -1,6 +1,6 @@
 /**
  * PostHog, through the app's own origin: `/e/...` on simten.dev or
- * play.simten.dev goes to PostHog's EU Cloud, so blockers that drop requests
+ * app.simten.dev goes to PostHog's EU Cloud, so blockers that drop requests
  * to PostHog's own hosts don't drop Simten's events, and the pages need no
  * third-party origin in their Content Security Policy. After PostHog's
  * Cloudflare guide: scripts from the assets host, everything else from the

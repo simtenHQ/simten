@@ -17,7 +17,7 @@ pnpm dev:all     # web app on :3001 + sandbox on :3002 + embed pages on :3004
 
 Open <http://localhost:3001>. The editor, simulator, docs, blog and learn pages all work end-to-end. You're done.
 
-To work on the game (play.simten.dev) instead, run the sandbox and the game side by side:
+To work on the game (app.simten.dev) instead, run the sandbox and the game side by side:
 
 ```bash
 pnpm dev:sandbox   # :3002, runs player code
@@ -60,7 +60,7 @@ Add a ULX3S board, [openFPGALoader](https://github.com/trabucayre/openFPGALoader
 ```
 apps/
   web/               ← main React app (editor, docs, blog, learn), `@simten/web`
-  game/              ← play.simten.dev, the level campaign, `@simten/game`
+  game/              ← app.simten.dev, the level campaign, `@simten/game`
   embed-page/        ← embed.simten.dev, shared circuits for iframes, `@simten/embed-page`
   sandbox/           ← isolated iframe that runs user circuit code
   compiler/          ← Cloudflare Container: RISC-V cross-compiler
@@ -145,7 +145,7 @@ Circuit code is arbitrary TypeScript, so neither the web app nor the game ever r
 - **Where it runs:** `localhost:3002` in dev, `sandbox.simtenusercontent.dev` in production. Set `VITE_SANDBOX_ORIGIN` at build time to point at a different one, e.g. a staging sandbox; the web and game CSPs follow it, so their `frame-src` allows that origin instead.
 - **If it isn't running:** nothing compiles or grades. The app waits about 10 seconds for the iframe to say it's ready, then gives up. If circuits silently never simulate, check that `pnpm dev:sandbox` (or `pnpm dev:all`) is up.
 - **What code sees:** the sandbox strips `import` lines and provides the stdlib as globals. That's why game stubs and solutions can keep real imports for `tsc` and still run.
-- **Deploying:** the production web app and game load the deployed sandbox. Changes to `@simten/core` or the sandbox itself only show up on simten.dev and play.simten.dev after `pnpm deploy:sandbox`.
+- **Deploying:** the production web app and game load the deployed sandbox. Changes to `@simten/core` or the sandbox itself only show up on simten.dev and app.simten.dev after `pnpm deploy:sandbox`.
 
 The full threat model (worker isolation, timeouts, what crosses the boundary) is in [`apps/web/content/docs/security.mdx`](apps/web/content/docs/security.mdx), also published at simten.dev/docs.
 

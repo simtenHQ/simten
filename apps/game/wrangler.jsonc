@@ -9,7 +9,11 @@
   // simten.dev — but it would force Vite `base`, the router `basepath`, and
   // this pattern to agree, and every absolute asset URL to carry the prefix.
   // Not worth it until there is a shared session to keep same-origin for.
-  "routes": [{ "pattern": "play.simten.dev", "custom_domain": true }],
+  "routes": [
+    { "pattern": "app.simten.dev", "custom_domain": true },
+    // The old address: the worker forwards it to app.simten.dev (src/game/paths.ts).
+    { "pattern": "play.simten.dev", "custom_domain": true }
+  ],
   "observability": {
     "enabled": true
   }

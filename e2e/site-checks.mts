@@ -323,7 +323,7 @@ const CHECKS: [string, Check][] = [
   [
     'game /nand: editor and canvas revealed',
     async (page) => {
-      await page.goto(`${GAME}/nand`);
+      await page.goto(`${GAME}/computer/nand`);
       await poll(
         page,
         () =>

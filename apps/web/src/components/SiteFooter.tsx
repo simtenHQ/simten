@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ArrowUpRight } from 'lucide-react';
 import { Container } from '@/components/Container';
 import { Logo } from '@/components/Logo';
+import { gameUrl } from '@/lib/game-url';
 
 /**
  * Multi-column site footer used on every content page.
@@ -70,12 +71,8 @@ export function SiteFooter() {
             <Col heading="Build">
               <li>
                 {/* Own subdomain, so a plain anchor, same tab, as in the nav. */}
-                <a
-                  href="https://play.simten.dev"
-                  onClick={ctaClick('game', 'footer')}
-                  className={linkClass}
-                >
-                  Play
+                <a href={gameUrl()} onClick={ctaClick('game', 'footer')} className={linkClass}>
+                  Start building
                 </a>
               </li>
               <li>
