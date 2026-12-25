@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { gameUrl } from '@/lib/game-url';
 
 /**
  * Standard nav rendered on the right of SiteHeader for content pages.
@@ -73,7 +74,7 @@ export function SiteNavLinks() {
         {/* Own subdomain, so a plain anchor rather than a router Link. Same tab:
             it is the same product, not somewhere you send people away to. */}
         <a
-          href="https://app.simten.dev"
+          href={gameUrl()}
           onClick={ctaClick('game', 'nav')}
           className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background transition-colors hover:bg-foreground/90"
         >
@@ -108,7 +109,7 @@ export function SiteNavLinks() {
             />
             <nav className="fixed inset-x-0 top-14 z-50 flex flex-col gap-1 border-b border-border bg-background px-4 pb-4 pt-2">
               <a
-                href="https://app.simten.dev"
+                href={gameUrl()}
                 onClick={() => {
                   ctaClick('game', 'mobile-nav')();
                   close();

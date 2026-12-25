@@ -1,5 +1,6 @@
 import { ctaClick } from '@simten/shared/analytics';
 import type { ReactNode } from 'react';
+import { gameUrl } from '@/lib/game-url';
 
 const DEFAULT_NOTE =
   'A free puzzle game in your browser: you start with one NAND gate and end with a CPU.';
@@ -24,7 +25,7 @@ export function GameLevelLink({ level, children, note = DEFAULT_NOTE }: GameLeve
   return (
     <div className="mt-8 border-l-2 border-blue-500/40 pl-4">
       <a
-        href={`https://app.simten.dev/computer/${level}`}
+        href={gameUrl(`/computer/${level}`)}
         onClick={ctaClick('game', 'level-link')}
         className="font-medium text-blue-600 hover:underline dark:text-blue-400"
       >
