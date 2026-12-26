@@ -61,14 +61,8 @@ const HALF_ADDER_CODE = `export default circuit('HalfAdder', {
   ],
 });`;
 
-/** The tutorial's chapters, from the game's own levels. */
-const LADDER: { name: string; what: string }[] = [
-  { name: 'Gates', what: 'from one NAND' },
-  { name: 'Arithmetic', what: 'up to an ALU' },
-  { name: 'Memory', what: 'latches to registers' },
-  { name: 'A CPU', what: 'runs your instructions' },
-  { name: 'An FPGA', what: 'export to Verilog' },
-];
+/** The reveal's height: the circuit's canvas, and the code beside it. */
+const REVEAL_HEIGHT = 340;
 
 /** The two ways in: the tutorial for anyone, the docs for people who'd rather read. */
 function Actions({ location }: { location: string }) {
@@ -95,8 +89,8 @@ function Actions({ location }: { location: string }) {
 
 /**
  * Simten is a TypeScript HDL, and the game is how you learn it. So the page
- * opens on what it is, shows a circuit and its code as one thing, then the
- * tutorial's ladder with games built from gates as proof, then what it does
+ * opens on what it is, shows a circuit and its code as one thing, then games
+ * built from nothing but gates as proof, then what it does
  * for people who write code, and how far it goes. The deep dives (the Claude
  * demo, the RV32I debugger, drill-down, time travel, Verilog) are on
  * /developers.
@@ -123,47 +117,42 @@ function LandingPage() {
       </Container>
 
       <Container>
-        {/* The reveal: what you wire is real code. Shown, not claimed. */}
+        {/* The reveal: what you wire is real code. One window, code on the
+            left and the circuit on the right, as the app lays them out. */}
         <Section className="pt-4 md:pt-6 pb-4 md:pb-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div
-              className="rounded-lg border border-border bg-card overflow-hidden"
-              style={{ height: 300 }}
-            >
-              <CircuitCard circuit={HalfAdder} height={300} />
-            </div>
-            <div className="rounded-lg border border-border bg-card overflow-hidden">
-              <div className="px-3 py-1.5 border-b border-border text-[10px] text-muted-foreground font-mono">
+          <div className="rounded-lg border border-border bg-card overflow-hidden shadow-sm">
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+              <span className="ml-2 text-[11px] font-mono text-muted-foreground">
                 half-adder.ts
-              </div>
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:divide-x divide-border">
               <HighlightedCode
                 code={HALF_ADDER_CODE}
-                className="px-4 py-3 text-[11px] font-mono leading-relaxed overflow-x-auto m-0"
+                className="px-4 py-4 text-[12px] font-mono leading-relaxed overflow-x-auto m-0 self-center"
               />
+              <div style={{ height: REVEAL_HEIGHT }}>
+                <CircuitCard circuit={HalfAdder} height={REVEAL_HEIGHT} />
+              </div>
             </div>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            The same half adder, drawn and in code. Flip a switch.
+            The same half adder, in code and drawn. Flip a switch.
           </p>
         </Section>
 
         <Section>
-          <SectionHeading title="What you build" />
-          <ol className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {LADDER.map((step) => (
-              <li key={step.name} className="rounded-lg border border-border bg-card px-4 py-3">
-                <div className="text-sm font-semibold text-foreground">{step.name}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">{step.what}</div>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <SectionHeading
+            title="Built with Simten"
+            description="Snake and Pong, made from nothing but logic gates. No CPU, no software."
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <SnakeCard />
             <PongCard />
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Snake and Pong, built from nothing but gates. No CPU.
-          </p>
         </Section>
       </Container>
 
@@ -296,11 +285,11 @@ function PongCard() {
           </div>
         </div>
         <a
-          href={gameUrl()}
-          onClick={ctaClick('game', 'home-pong')}
+          href="/blog/pong-in-hardware"
+          onClick={ctaClick('blog', 'home-pong')}
           className="shrink-0 px-3 py-1.5 rounded border border-border text-[11px] text-foreground/80 hover:border-foreground/30 hover:text-foreground transition-colors"
         >
-          Build your own →
+          How it's built →
         </a>
       </div>
     </section>
@@ -393,11 +382,11 @@ function SnakeCard() {
           </div>
         </div>
         <a
-          href={gameUrl()}
-          onClick={ctaClick('game', 'home-snake')}
+          href="/blog/snake-in-hardware"
+          onClick={ctaClick('blog', 'home-snake')}
           className="shrink-0 px-3 py-1.5 rounded border border-border text-[11px] text-foreground/80 hover:border-foreground/30 hover:text-foreground transition-colors"
         >
-          Build your own →
+          How it's built →
         </a>
       </div>
     </section>
