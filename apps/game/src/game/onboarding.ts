@@ -7,8 +7,8 @@
  * seconds later. So the front door is now a single welcome, shown once per
  * browser, and level 1 teaches by doing: a hint on the canvas says what to
  * drag next, and each wire dragged shows up in the code beside it. The welcome and the hints share
- * one bar at the bottom of the canvas, so nothing covers the circuit. The tour
- * is still there, behind "What is this?".
+ * one bar at the bottom of the canvas, so nothing covers the circuit. The tour was
+ * later removed: the guided level 1 covers it.
  *
  * The decisions live here, away from React, so they can be tested.
  */

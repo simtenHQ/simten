@@ -60,7 +60,7 @@ describe('shouldShowOnboarding', () => {
 });
 
 describe('welcomeFor', () => {
-  it('level 1 pitches the game and gets building, with the tour on the side', () => {
+  it('level 1 pitches the game and gets building', () => {
     const welcome = welcomeFor(first);
     expect(welcome.title).toBe('Build a computer in your browser.');
     expect(welcome.line).toBe("Let's start by wiring up a NAND gate.");

@@ -74,12 +74,6 @@ export interface Events {
   guide_step: { level: string; step: number };
   /** The player closed level 1's guide with its × before passing, on this step. */
   guide_closed: { level: string; step: number };
-  /** The page tour began, from "What is this?". */
-  tour_started: { level: string; replay: boolean; steps: number };
-  /** The player went through to the last card. */
-  tour_finished: { level: string; replay: boolean };
-  /** The player closed it early, on card `step` of `steps`. */
-  tour_skipped: { level: string; replay: boolean; step: number; steps: number };
   /**
    * A level's circuit looked at from its badge on the map, without playing it:
    * the player's own circuit, or the answer for a level never opened.

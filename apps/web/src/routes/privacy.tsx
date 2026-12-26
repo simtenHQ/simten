@@ -69,8 +69,7 @@ function PrivacyPage() {
             <code>Mux2</code>, and the time on the level), a wire drawn or deleted on the canvas
             (with the time on the level), the welcome shown and which of its buttons you picked (or
             that you closed it), each step of the first level&apos;s guide you reached and closing
-            it early (at which step), the page tour started and finished or closed early (at which
-            card), a level&apos;s circuit opened from the map
+            it early (at which step), a level&apos;s circuit opened from the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
@@ -172,8 +171,8 @@ function PrivacyPage() {
           </li>
           <li>
             <code>simten:game:onboarded</code>, <code>simten:game:intro-seen</code>,{' '}
-            <code>simten:game:level-intros-seen</code>: that you&apos;ve seen the tour and intros,
-            so they don&apos;t show again.
+            <code>simten:game:level-intros-seen</code>: that you&apos;ve seen the welcome and
+            intros, so they don&apos;t show again.
           </li>
         </ul>
         <p>

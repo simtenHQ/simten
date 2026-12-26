@@ -42,7 +42,6 @@ import { LevelComplete } from '../../components/LevelComplete';
 import { useLevelGuide, useLevelOneStep } from '../../components/LevelGuide';
 import { LevelIntro } from '../../components/LevelIntro';
 import { MobileNotice } from '../../components/MobileNotice';
-import { useOnboardingTour } from '../../components/OnboardingTour';
 import { SpecPanel } from '../../components/SpecPanel';
 import ThemeToggle from '../../components/ThemeToggle';
 import { givenCircuits, isSkeleton } from '../../game/circuits';
@@ -287,10 +286,6 @@ function PlayLevel({ level }: { level: Level }) {
   // Opened in an effect, not during render, to avoid a hydration mismatch.
   const [introOpen, setIntroOpen] = useState(false);
 
-  // Bumped by "What is this?" and arriving on `#tour` to run the tour.
-  const [tourReplays, setTourReplays] = useState(0);
-  const runTour = useCallback(() => setTourReplays((n) => n + 1), []);
-
   // The editor and canvas each stay hidden until finished (coloured code, first
   // simulated values), then fade in. These only ever go false → true.
   const [editorReady, setEditorReady] = useState(false);
@@ -345,22 +340,16 @@ function PlayLevel({ level }: { level: Level }) {
     ed.revealLineInCenterIfOutsideViewport(line + 1);
   }, []);
   useEffect(() => () => stopWatchingColour.current(), []);
-  useEffect(() => {
-    if (window.location.hash !== '#tour') return;
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    setTourReplays((n) => n + 1);
-  }, []);
   const editorShown = editorReady || timedOut;
   const canvasShown = canvasReady || timedOut;
   const revealed = editorShown && canvasShown;
-  const touring = useOnboardingTour(revealed && !introOpen, tourReplays, level.id);
-  const welcome = useWelcome(revealed && !touring, level.id);
+  const welcome = useWelcome(revealed, level.id);
 
-  // The level intro waits until the welcome and the tour are over.
+  // The level intro waits until the welcome is over.
   useEffect(() => {
-    if (!revealed || touring || welcome.open || !isOnboarded()) return;
+    if (!revealed || welcome.open || !isOnboarded()) return;
     if (level.intro && !readSeenIntros().includes(level.id)) setIntroOpen(true);
-  }, [level.id, level.intro, revealed, touring, welcome.open]);
+  }, [level.id, level.intro, revealed, welcome.open]);
 
   const dismissIntro = useCallback(() => {
     markIntroSeen(level.id);
@@ -449,7 +438,7 @@ function PlayLevel({ level }: { level: Level }) {
       : state.definitions;
   const levelOne = useLevelOneStep(level.id, level.inputs, source, result?.status === 'pass');
   useLevelGuide({
-    ready: revealed && !touring,
+    ready: revealed,
     level: level.id,
     welcome: welcome.open ? welcomeFor(level) : null,
     onChoose: welcome.choose,
@@ -592,13 +581,6 @@ function PlayLevel({ level }: { level: Level }) {
               Solved · {result?.status === 'pass' ? result.gates : 0}
             </button>
           )}
-          <button
-            type="button"
-            onClick={runTour}
-            className="whitespace-nowrap px-2 text-xs text-muted-foreground hover:text-foreground"
-          >
-            What is this?
-          </button>
           <Link
             to="/computer"
             title="Back to the map"

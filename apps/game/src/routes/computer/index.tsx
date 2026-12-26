@@ -12,7 +12,7 @@
  */
 
 import { track } from '@simten/shared/analytics';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useIsDesktop } from '../../components/DesktopOnly';
 import { GitHubLink } from '../../components/GitHubLink';
@@ -62,10 +62,9 @@ function MapPage() {
   }, []);
 
   /**
-   * A newcomer goes straight to their first level, where the tour welcomes
-   * them and walks round the page. The map has no obvious first move for
-   * someone who does not yet know what any of it is, and the tour explains it
-   * in place. Desktop only: on a phone the level page is a notice, and the map
+   * A newcomer goes straight to their first level, where the welcome and the
+   * level 1 guide meet them. The map has no obvious first move for someone who
+   * does not yet know what any of it is. Desktop only: on a phone the level page is a notice, and the map
    * is the better thing to see.
    */
   const isDesktop = useIsDesktop();
@@ -98,26 +97,11 @@ function MapPage() {
   const candidate = activeId ? LEVELS_BY_ID.get(activeId) : undefined;
   const level = candidate && solved.has(candidate.id) ? candidate : undefined;
 
-  // Where "What is this?" replays the tour: the first level not yet solved,
-  // or the first level once everything is.
-  const tourLevelId = (firstUnsolved(solved) ?? LEVELS[0]).id;
-
   return (
     <div className="flex h-screen flex-col">
       <HeaderBar>
         <span className="text-sm text-muted-foreground">Build a computer</span>
         <div className="ml-auto flex items-center gap-3">
-          {/* The tour needs a level page to walk round, so this opens one. Not on
-              phones: level pages show the desktop-only notice below 768px (the
-              same breakpoint as `md`), so the tour has nothing to show there. */}
-          <Link
-            to="/computer/$levelId"
-            params={{ levelId: tourLevelId }}
-            hash="tour"
-            className="hidden text-sm text-muted-foreground no-underline hover:text-foreground md:inline"
-          >
-            What is this?
-          </Link>
           <GitHubLink />
           <ThemeToggle />
         </div>
