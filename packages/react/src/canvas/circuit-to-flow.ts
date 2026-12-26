@@ -271,7 +271,7 @@ export function pictureOf(
   const ir =
     definitions?.resolveCircuit(circuit) ?? getStdLibrary().definitions.resolveCircuit(circuit);
   if (!ir) return null;
-  const isComposite = ir.implementation.kind === 'composite';
+  const isComposite = ir.implementation?.kind === 'composite';
   const inputNames = ir.inputs.map((p) => p.name);
   const outputNames = ir.outputs.map((p) => p.name);
   return {

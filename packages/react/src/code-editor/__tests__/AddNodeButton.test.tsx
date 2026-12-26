@@ -85,7 +85,9 @@ const STUB = `export default circuit('Or1', {
 
 /** The circuits a menu row or group lists, by name, without their ports. */
 const namesIn = (el: ParentNode = document) =>
-  [...el.querySelectorAll('[role="menuitem"]')].map((b) => b.firstElementChild?.textContent);
+  [...el.querySelectorAll('[role="menuitem"]')].map(
+    (b) => b.querySelector('[data-part="name"]')?.textContent,
+  );
 
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /add node/i }));
 
@@ -219,7 +221,7 @@ describe('AddNodeButton', () => {
     );
     openMenu();
     const portsOf = (name: string) =>
-      screen.getByRole('menuitem', { name }).lastElementChild?.textContent;
+      screen.getByRole('menuitem', { name }).querySelector('[data-part="ports"]')?.textContent;
     expect(portsOf('HalfAdder')).toBe('a b → sum carry');
     expect(portsOf('Nand')).toBe('a b → out');
     expect(portsOf('Not')).toBe('in → out');

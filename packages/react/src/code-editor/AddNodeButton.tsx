@@ -216,7 +216,7 @@ export function AddNodeButton({
                                 <NodePicture circuit={circuit} definitions={definitions} />
                               </span>
                             </span>
-                            <span>{circuit}</span>
+                            <span data-part="name">{circuit}</span>
                             {drag ? (
                               // The sign it can be dragged, where there's no cursor to say so.
                               <GripVertical
@@ -229,6 +229,7 @@ export function AddNodeButton({
                                 // What to wire it by: shown, not read out with the name.
                                 <span
                                   aria-hidden="true"
+                                  data-part="ports"
                                   title={ports}
                                   className="ml-auto truncate text-[11px] text-muted-foreground"
                                 >
