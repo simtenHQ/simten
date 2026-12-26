@@ -6,6 +6,7 @@
  *   - `CodeEditor`: an editor, pre-wired. Reach for this first.
  *   - `AddNodeButton`: "+ Add node", a menu of circuits that adds a node to the
  *     circuit in a `CodeEditor`, via `insertNode`.
+ *   - `removeNode`: take a node out, with its wires.
  *   - `insertWire` / `removeWire`: add or take out a `.to(…)` wire in a
  *     circuit's `connect`, as text edits.
  *   - `registerSimtenThemes`, `SIMTEN_DARK` and `SIMTEN_LIGHT`: Simten's Monaco themes.
@@ -47,7 +48,9 @@ export {
 export {
   type InsertWireFailure,
   insertWire,
+  type RemoveNodeFailure,
   type RemoveWireFailure,
+  removeNode,
   removeWire,
   type WireEnd,
   type WireOptions,

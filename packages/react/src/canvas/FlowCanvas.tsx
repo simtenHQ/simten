@@ -20,8 +20,10 @@ import {
   type FitViewOptions,
   getViewportForBounds,
   type Node,
+  NodeToolbar,
   type OnNodesChange,
   Panel,
+  Position,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -29,6 +31,7 @@ import {
   useStoreApi,
   useUpdateNodeInternals,
 } from '@xyflow/react';
+import { Trash2 } from 'lucide-react';
 import type React from 'react';
 import {
   type CSSProperties,
@@ -207,6 +210,13 @@ interface FlowCanvasProps {
   onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
   /** A wire deleted: tap it, then its ×, or select it and press Delete. Pins nodes like `onWire`. */
   onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
+  /**
+   * A node deleted, by name: tap it, then Delete above it, or select it and
+   * press Delete. Return false when it wasn't. Pins the other nodes like `onWire`.
+   */
+  onDeleteNode?: (node: string) => boolean | undefined;
+  /** Whether the node called `node` can be deleted. @default every node */
+  canDeleteNode?: (node: string) => boolean;
 }
 
 /**
@@ -508,6 +518,8 @@ interface FlowCanvasInnerProps
     | 'onDropPart'
     | 'onWire'
     | 'onUnwire'
+    | 'onDeleteNode'
+    | 'canDeleteNode'
   > {
   drawing: Drawing;
   change: Change;
@@ -543,6 +555,8 @@ function FlowCanvasInner({
   onDropPart,
   onWire,
   onUnwire,
+  onDeleteNode,
+  canDeleteNode,
 }: FlowCanvasInnerProps) {
   const detectedTheme = useDetectTheme();
   const theme = themeProp ?? detectedTheme;
@@ -696,8 +710,29 @@ function FlowCanvasInner({
       ),
     [],
   );
+  // The node that can be deleted now: the one selected, alone, if it's allowed.
+  const picked = nodes.filter((n) => n.selected);
+  const doomed =
+    onDeleteNode && picked.length === 1 && picked[0] && !isSideNode(picked[0])
+      ? (drawing.keys.get(picked[0].id) ?? null)
+      : null;
+  const deletable = doomed !== null && (canDeleteNode?.(doomed) ?? true) ? doomed : null;
+  const deleteNode = useCallback(
+    (name: string) => {
+      // The rest stay where they are, as they do when a wire goes.
+      const id = [...drawing.keys].find(([, key]) => key === name)?.[0];
+      if (onDeleteNode?.(name) !== false) onPlace?.(getNodes().filter((n) => n.id !== id));
+    },
+    [onDeleteNode, onPlace, getNodes, drawing],
+  );
   const deleteSelected = (e: React.KeyboardEvent) => {
-    if (!unwire || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    if (deletable) {
+      e.preventDefault();
+      deleteNode(deletable);
+      return;
+    }
+    if (!unwire) return;
     const selected = edges.find((edge) => edge.selected);
     const wire = selected && wireOf(selected);
     if (!wire) return;
@@ -713,6 +748,7 @@ function FlowCanvasInner({
 
   const traceHandlers = useTrace(
     edges,
+    nodes,
     useCallback((node: Node) => onNodeClick?.(node.data as NodeData), [onNodeClick]),
   );
 
@@ -778,6 +814,20 @@ function FlowCanvasInner({
             size={1}
             color="var(--embed-dot-color)"
           />
+          {deletable && picked[0] && (
+            // A button as well as the key, for a touch screen with no keyboard.
+            <NodeToolbar nodeId={picked[0].id} isVisible position={Position.Top}>
+              <button
+                type="button"
+                onClick={() => deleteNode(deletable)}
+                aria-label={`Delete ${deletable}`}
+                className="flex items-center gap-1 rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] px-2 py-1 text-xs text-[var(--embed-text-secondary)] transition-colors hover:text-[var(--embed-text-primary)]"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
+                Delete
+              </button>
+            </NodeToolbar>
+          )}
           {toolbar && (
             <Panel position="top-left">
               {onDropPart ? (

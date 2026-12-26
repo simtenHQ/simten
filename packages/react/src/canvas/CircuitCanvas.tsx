@@ -133,6 +133,14 @@ export interface CircuitCanvasProps {
   onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
   /** A wire deleted from the canvas. Pair it with `removeWire`. Same limits as `onWire`. */
   onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
+  /**
+   * Turns deleting nodes on: a node tapped, then its Delete button, or
+   * selected and Delete pressed, is reported here by name. Return false when
+   * it wasn't deleted. On the top-level circuit only, like wiring.
+   */
+  onDeleteNode?: (node: string) => boolean | undefined;
+  /** Whether the node called `node` can be deleted, such as one a level needs. @default every node */
+  canDeleteNode?: (node: string) => boolean;
 }
 
 /** A node whose insides were opened in the drill-down. */
@@ -196,6 +204,8 @@ export function CircuitCanvas({
   onDropPart,
   onWire,
   onUnwire,
+  onDeleteNode,
+  canDeleteNode,
 }: CircuitCanvasProps): ReactElement {
   const { state, actions } = simulation;
   const { circuit, definitions } = state;
@@ -372,6 +382,8 @@ export function CircuitCanvas({
           // On a circuit drawn whole, canvas nodes are the circuit's own nodes.
           onWire={drawn === circuit ? onWire : undefined}
           onUnwire={drawn === circuit ? onUnwire : undefined}
+          onDeleteNode={drawn === circuit ? onDeleteNode : undefined}
+          canDeleteNode={canDeleteNode}
         />
       </div>
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (

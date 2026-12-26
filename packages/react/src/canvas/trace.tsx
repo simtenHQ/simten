@@ -161,11 +161,16 @@ export function withTrace(types: NodeTypes): NodeTypes {
 /**
  * The React Flow handlers that drive the canvas's trace store. A trace is
  * kept by the node clicked, and walked again when the wires change. Escape
- * clears it.
+ * clears it, and so does the node going, deleted on the canvas or in the code.
  */
-export function useTrace(edges: readonly Wire[], onNodeClick?: (node: Node) => void) {
+export function useTrace(
+  edges: readonly Wire[],
+  nodes: readonly Node[],
+  onNodeClick?: (node: Node) => void,
+) {
   const store = useStore();
   const [clicked, setClicked] = useState<string | null>(null);
+  if (clicked !== null && !nodes.some((n) => n.id === clicked)) setClicked(null);
   // A redrawn circuit can drop the hovered wire without a mouse-leave, so a
   // redraw clears the hover too.
   useEffect(
