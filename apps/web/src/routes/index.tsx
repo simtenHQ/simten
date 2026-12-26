@@ -205,7 +205,14 @@ function LandingPage() {
               .
             </li>
           </ul>
-          <div className="mt-8">
+        </Section>
+
+        {/* The page ends on the ask, not on a list. */}
+        <Section>
+          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+            What will you build?
+          </h2>
+          <div className="mt-6">
             <Actions location="home-end" />
           </div>
         </Section>
