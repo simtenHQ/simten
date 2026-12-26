@@ -25,6 +25,18 @@ function ensureHighlightStyle() {
   document.head.appendChild(style);
 }
 
+/** Editors in the middle of `applySourceChange`. */
+const applying = new WeakSet<editor.IStandaloneCodeEditor>();
+
+/**
+ * Whether `ed`'s content is changing because of `applySourceChange`: true
+ * inside its change listeners while the edit lands, so a page can tell an
+ * edit made from the canvas or a menu from one typed.
+ */
+export function isApplyingSourceChange(ed: editor.IStandaloneCodeEditor): boolean {
+  return applying.has(ed);
+}
+
 /**
  * Apply `change` to `ed`, as one undo step. The line at `change.offset`
  * flashes and comes into view, and the cursor goes `cursorAfter` characters
@@ -50,10 +62,16 @@ export function applySourceChange(
   };
   // Undo stops on both sides make the whole change one ⌘Z.
   ed.pushUndoStop();
-  ed.executeEdits(
-    'simten',
-    change.edits.map((e) => ({ range: range(e.start, e.end), text: e.text })),
-  );
+  // Change listeners run inside `executeEdits`, so they see the flag.
+  applying.add(ed);
+  try {
+    ed.executeEdits(
+      'simten',
+      change.edits.map((e) => ({ range: range(e.start, e.end), text: e.text })),
+    );
+  } finally {
+    applying.delete(ed);
+  }
   ed.pushUndoStop();
 
   const at = model.getPositionAt(change.offset);

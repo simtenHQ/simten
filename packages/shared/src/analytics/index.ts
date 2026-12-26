@@ -33,8 +33,11 @@ export type App = 'game' | 'web';
 export interface Events {
   /** A level page opened, fresh or with code saved from before, and how many levels are solved. */
   level_opened: { level: string; saved: boolean; solved: number };
-  /** The player's first change to a level's code, this visit. */
-  level_edited: { level: string; seconds: number };
+  /**
+   * The player's first change to a level's code this visit made each way: on
+   * the canvas, typed, or pasted. Never the code itself.
+   */
+  level_edited: { level: string; seconds: number; via: 'canvas' | 'typed' | 'pasted' };
   /**
    * Leaving a level without passing it, this visit: for another page, or
    * closing the tab. How long they stayed, and how far they got.

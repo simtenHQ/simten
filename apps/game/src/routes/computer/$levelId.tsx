@@ -19,6 +19,7 @@ import {
   type CodeEditorHandle,
   EditProblem,
   insertWire,
+  isApplyingSourceChange,
   preloadMonaco,
   registerSimtenThemes,
   removeNode,
@@ -49,6 +50,7 @@ import { MobileNotice } from '../../components/MobileNotice';
 import { SpecPanel } from '../../components/SpecPanel';
 import ThemeToggle from '../../components/ThemeToggle';
 import { givenCircuits, isSkeleton } from '../../game/circuits';
+import { type EditVia, editVia } from '../../game/edit-via';
 import { plainError } from '../../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
 import { nameDiagnostics } from '../../game/level-name';
@@ -246,14 +248,19 @@ function PlayLevel({ level }: { level: Level }) {
     opened: 0,
     attempts: 0,
     edited: false,
+    /** The ways the code has been changed this visit, each counted once. */
+    editedVia: new Set<EditVia>(),
     passed: false,
     left: false,
   });
+  // Set by a paste into the editor until the change it makes has landed.
+  const pasting = useRef(false);
   useEffect(() => {
     visit.current = {
       opened: performance.now(),
       attempts: 0,
       edited: false,
+      editedVia: new Set(),
       passed: false,
       left: false,
     };
@@ -680,15 +687,23 @@ function PlayLevel({ level }: { level: Level }) {
                   <CodeEditor
                     ref={editor}
                     value={source}
-                    onChange={(v) => {
+                    onChange={(v, change) => {
                       const next = v ?? '';
                       setSource(next);
                       saveDraft(next);
-                      if (!visit.current.edited) {
+                      const ed = editor.current?.getEditor();
+                      const via = editVia({
+                        fromCanvas: !!ed && isApplyingSourceChange(ed),
+                        pasting: pasting.current,
+                        undoing: change.isUndoing || change.isRedoing,
+                      });
+                      if (via && !visit.current.editedVia.has(via)) {
                         visit.current.edited = true;
+                        visit.current.editedVia.add(via);
                         track('level_edited', {
                           level: level.id,
                           seconds: secondsSince(visit.current.opened),
+                          via,
                         });
                       }
                       // An edit invalidates the verdict.
@@ -700,6 +715,17 @@ function PlayLevel({ level }: { level: Level }) {
                     diagnostics={diagnostics}
                     intellisense={intellisense}
                     onMount={(ed) => {
+                      // Before Monaco applies a paste, so its change is known as one.
+                      ed.getDomNode()?.addEventListener(
+                        'paste',
+                        () => {
+                          pasting.current = true;
+                          setTimeout(() => {
+                            pasting.current = false;
+                          });
+                        },
+                        true,
+                      );
                       stopWatchingColour.current = onFirstColour(ed.getDomNode(), () =>
                         setEditorReady(true),
                       );
