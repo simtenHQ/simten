@@ -928,6 +928,8 @@ const HeroBrowserWindow = forwardRef<HeroBrowserWindowHandle, { canvasReady?: bo
 interface ClaudeDemoSectionProps {
   /** Called once when the scripted demo finishes playing. */
   onComplete?: () => void;
+  /** The Start building and For developers buttons above the demo. @default true */
+  showActions?: boolean;
   /**
    * When true, the scripted demo auto-plays immediately on mount regardless
    * of scroll position. Defaults to false; the demo waits until its desktop
@@ -937,7 +939,11 @@ interface ClaudeDemoSectionProps {
   autoPlay?: boolean;
 }
 
-export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSectionProps) {
+export function ClaudeDemoSection({
+  onComplete,
+  autoPlay = false,
+  showActions = true,
+}: ClaudeDemoSectionProps) {
   const [demoComplete, setDemoComplete] = useState(false);
   const [expanded, setExpanded] = useState(false);
   // Gates the canvas mount inside HeroBrowserWindow: stays false until
@@ -1080,35 +1086,37 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
   return (
     <section className="hidden md:block pt-6 pb-16">
       <Container>
-        <div className="mb-6">
-          {/* Two actions, not three. Start building leads: the game is the way
+        {showActions && (
+          <div className="mb-6">
+            {/* Two actions, not three. Start building leads: the game is the way
               in, one level at a time. The editor is the advanced mode, so it
               lives further down the page rather than here. The `claude mcp add`
               command left the hero too: it is a power-user detail. It needs a
               home further down the page; see ClaudeCTA, which is written but
               not currently rendered. */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* The game's own subdomain, so a plain anchor, same tab, as in the nav. */}
-            <a
-              href={gameUrl()}
-              onClick={ctaClick('game', 'home-hero')}
-              className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
-            >
-              Start building →
-            </a>
-            <Link
-              to="/docs/$"
-              params={{ _splat: '' }}
-              onClick={ctaClick('docs', 'home-hero')}
-              // Opaque fill, like the demo pills below: the breadboard grid
-              // shows through a transparent secondary button.
-              className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
-            >
-              {/* Says who it's for: "Learn more" sent players to npm install. */}
-              For developers →
-            </Link>
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* The game's own subdomain, so a plain anchor, same tab, as in the nav. */}
+              <a
+                href={gameUrl()}
+                onClick={ctaClick('game', 'home-hero')}
+                className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
+              >
+                Start building →
+              </a>
+              <Link
+                to="/docs/$"
+                params={{ _splat: '' }}
+                onClick={ctaClick('docs', 'home-hero')}
+                // Opaque fill, like the demo pills below: the breadboard grid
+                // shows through a transparent secondary button.
+                className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
+              >
+                {/* Says who it's for: "Learn more" sent players to npm install. */}
+                For developers →
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="relative">
           <div

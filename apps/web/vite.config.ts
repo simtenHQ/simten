@@ -102,6 +102,7 @@ const config = defineConfig(({ command }) => ({
         { path: '/' },
         { path: '/circuit', prerender: { enabled: false } },
         { path: '/blog' },
+        { path: '/developers' },
         { path: '/cpu/rv32i' },
         // Blog posts — auto-discovered from src/routes/blog/<slug>.tsx (TSX)
         // and content/blog/*.mdx (MDX, via the /blog/$ splat route).
