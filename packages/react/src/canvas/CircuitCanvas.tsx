@@ -60,8 +60,8 @@ export interface CircuitCanvasProps {
   layout?: Record<string, { x: number; y: number }>;
   /**
    * Where people dragged nodes to, by label (or id), keyed like `layout`.
-   * They win over the layout engine, even under `autoLayout`, so only the
-   * nodes nobody moved are laid out again. Keep them with `onPlacementsChange`
+   * They win over the layout engine, so only the nodes nobody moved are
+   * laid out again. Keep them with `onPlacementsChange`
    * to let drags survive an edit or a reload.
    */
   placements?: Record<string, { x: number; y: number }>;
@@ -75,9 +75,9 @@ export interface CircuitCanvasProps {
   /** Let people drag nodes. @default true */
   draggable?: boolean;
   /**
-   * Lay the circuit out again on every change, instead of only when nodes are
-   * added or removed, so a new wire between existing nodes gets a fresh layout.
-   * @default false
+   * @deprecated No effect. The canvas lays the circuit out again on any change
+   * to its nodes, pins or wires by itself, and leaves it be for one that
+   * touches none of them, such as a comment.
    */
   autoLayout?: boolean;
   /**

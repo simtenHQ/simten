@@ -67,7 +67,7 @@ describe('classifyChange', () => {
     expect(classifyChange(more, shape('Top', gates))).toMatchObject({ relayout: true });
   });
 
-  it('lays out again on every edit with autoLayout', () => {
+  it('lays out again when forced, as a layout reset is', () => {
     expect(classifyChange(shape('Top', gates), shape('Top', gates), true)).toMatchObject({
       kind: 'edited',
       relayout: true,

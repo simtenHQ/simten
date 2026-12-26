@@ -707,8 +707,6 @@ function PlayLevel({ level }: { level: Level }) {
                   {canvasCircuit ? (
                     <CircuitCanvas
                       simulation={canvasSimulation}
-                      // The default only re-lays out when nodes change, not wires.
-                      autoLayout
                       placements={placements}
                       onPlacementsChange={place}
                       onNodeClick={revealNode}

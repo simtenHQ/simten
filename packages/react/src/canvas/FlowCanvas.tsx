@@ -157,17 +157,10 @@ interface FlowCanvasProps {
   sideNodes?: readonly SideNode[];
   draggable?: boolean;
   /**
-   * Re-run the layout engine on every structural change, instead of only when
-   * nodes are added or removed.
-   *
-   * Positions are preserved by default because the editor lets people drag
-   * nodes, and #111 wanted a rename to leave them where they were. But that
-   * keys on node ids alone, so adding a *wire* between existing nodes leaves
-   * them in a layout computed before the wire existed — the new edge takes a
-   * long detour to a node that should have moved.
-   *
-   * A read-only canvas has no dragged positions worth keeping, so it wants the
-   * fresh layout every time. @default false
+   * @deprecated No effect. The canvas lays out again on any structural change
+   * (a node, a pin or a wire) by itself, and an edit that changes none of
+   * them, a comment, has nothing to lay out: doing it anyway moved every node
+   * to the quick layout for a frame, on every keystroke.
    */
   autoLayout?: boolean;
   /**
@@ -392,7 +385,7 @@ export const FlowCanvas = memo(function FlowCanvas({
   placements: given,
   onPlacementsChange: onGiven,
   focus,
-  autoLayout = false,
+  autoLayout: _autoLayout,
   ...view
 }: FlowCanvasProps) {
   // A page that doesn't keep placements itself gets them kept here, for as
@@ -442,8 +435,8 @@ export const FlowCanvas = memo(function FlowCanvas({
   const reported = useRef(placements);
   if (shown.drawing !== drawing) {
     // A drag's own placements change nothing on screen; any others (a reset) lay it out again.
-    const relayout = placements === shown.placements ? autoLayout : placements !== reported.current;
-    const change = classifyChange(shown.drawing.shape, drawing.shape, relayout);
+    const reset = placements !== shown.placements && placements !== reported.current;
+    const change = classifyChange(shown.drawing.shape, drawing.shape, reset);
     const generation = shown.generation + (change.kind === 'replaced' ? 1 : 0);
     setShown({ drawing, change, generation, placements });
     // A different circuit starts without the last one's drags.
@@ -617,9 +610,11 @@ function FlowCanvasInner({
     applied.current = drawing;
     // Nodes and edges in the same commit, so React Flow never routes the new
     // wires against the old nodes.
+    // Laid out again by ELK, the nodes wait where they are for it rather than
+    // jumping to the quick layout for a frame first. A fixed `layout` moves them now.
     setNodes((current) =>
       change.kind === 'edited'
-        ? keepPositions(current, drawing.nodes, change.relayout)
+        ? keepPositions(current, drawing.nodes, change.relayout && !laysOut)
         : drawing.nodes,
     );
     const relayout = change.kind !== 'edited' || change.relayout;
