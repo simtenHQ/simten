@@ -1,5 +1,24 @@
 # @simten/core
 
+## 0.27.0
+
+### Minor Changes
+
+- 31580de: Circuits run on the compiled engine by default: each part's `eval` and `onTick` compile to WebAssembly, 50 to 200 times faster than before. Code that can't compile is a `CompileError` naming the part, the reason and the line, instead of running slowly. The subset is numbers, operators, `if`, `switch`, loops, local variables, constant arrays and objects, `Math`, and memory; a factory's variables have to be destructured from the eval's argument rather than read from the factory. `simulate(circuit, { engine: 'interpreter' })` runs the old engine, which takes any JavaScript.
+
+  `Console`, `UART_TX` and `PaletteDisplay` keep their contents in memory state. A part can now give a `view`: what the canvas shows of its state. `peripherals()` returns `Console` and `UART_TX` text as before, and a `PaletteDisplay` frame as a `Uint8Array` of colour indexes.
+
+- 3e288e5: Removes `Eth_FrameInput`, `Eth_FrameParser` and `Eth_CRC32` from the standard library. Nothing on simten.dev used them, and they kept their registers inside a `Map` in a way the compiled engine can't run. `Eth_ProtocolDecoder` and `Eth_AddrClassifier` stay.
+
+### Patch Changes
+
+- b1e4159: `CircuitCanvas` says node, not part, to match `nodes: {}` in a circuit. Its props `onPartClick`, `onPartOpen`, `openPart` and `onOpenPartChange` are now `onNodeClick`, `onNodeOpen`, `openNode` and `onOpenNodeChange`. The `OpenedPart` type is now `OpenedNode`, and its `component` field is `circuit`. The compiled engine's error for a node it can't compile now starts "Can't compile a node:" (or "nodes"), where it said "part".
+- 1ba2f43: A memory write past the memory's last word is now dropped, as Verilog drops a write outside an array, instead of growing the memory. A memory sized by its component's options, such as `DualPortRAM({ addressWidth: 13 })`, now gets that size even when the same circuit has another size of the same component.
+- 21e0f35: `NIC_FIFO` keeps its queues as two memories, `tx` and `rx`, and its pointers as state fields (`txCount`, `drainPtr`, `draining`, `rxWp`, `rxRp`, `rxCount`) instead of one map with registers at fixed addresses. Its ports and behaviour are unchanged, apart from each queue now wrapping at 4096 words instead of the receive queue overrunning the registers.
+- 67a0509: The seven basic gates are described plainly: `And` is "AND gate" rather than "Logical AND gate", and so on for OR, NOT, NAND, NOR, XOR and XNOR. "Logical" made them read like `LogicAnd`, `LogicOr` and `LogicNot`, which are a different thing: C-style `&&`, `||` and `!` on whole buses.
+- e322b21: Reading a value every tick is much faster. `get()` and `read()` used to build a map of every port in the circuit to return one number; now they read just that port. On the compiled engine, a loop of `tick()` and `get()` runs 6× to 46× faster depending on the circuit, and the sandbox's `sample` and `scan` get the same speedup. Values are unchanged: a test checks every port of every bundled example, on both engines, after every tick.
+- 5deeb53: A wire from a wider output into a narrower input now says what's wrong and what to do, the same way wherever it's caught: "b.out is 4 bits wide, but ha.b takes 1. Wire it a single bit." (`tooWide` in `@simten/core/internal`). `insertWire` takes an optional `widthOf` and refuses such a wire before it reaches the code, and `portWidths(circuit)` from `@simten/react` makes one from a compiled circuit.
+
 ## 0.26.0
 
 ### Minor Changes

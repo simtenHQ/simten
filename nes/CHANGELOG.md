@@ -1,5 +1,19 @@
 # @simten/nes
 
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [31580de]
+- Updated dependencies [b1e4159]
+- Updated dependencies [1ba2f43]
+- Updated dependencies [21e0f35]
+- Updated dependencies [67a0509]
+- Updated dependencies [3e288e5]
+- Updated dependencies [e322b21]
+- Updated dependencies [5deeb53]
+  - @simten/core@0.27.0
+
 ## 0.0.1
 
 ### Patch Changes

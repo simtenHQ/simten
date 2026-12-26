@@ -1,5 +1,24 @@
 # @simten/sandbox
 
+## 0.3.0
+
+### Minor Changes
+
+- 31580de: `open` takes `engine: 'interpreter'` to run a session on the interpreter, and a part's `view` is sent with its behavior.
+
+### Patch Changes
+
+- e322b21: Reading a value every tick is much faster. `get()` and `read()` used to build a map of every port in the circuit to return one number; now they read just that port. On the compiled engine, a loop of `tick()` and `get()` runs 6× to 46× faster depending on the circuit, and the sandbox's `sample` and `scan` get the same speedup. Values are unchanged: a test checks every port of every bundled example, on both engines, after every tick.
+- Updated dependencies [31580de]
+- Updated dependencies [b1e4159]
+- Updated dependencies [1ba2f43]
+- Updated dependencies [21e0f35]
+- Updated dependencies [67a0509]
+- Updated dependencies [3e288e5]
+- Updated dependencies [e322b21]
+- Updated dependencies [5deeb53]
+  - @simten/core@0.27.0
+
 ## 0.2.2
 
 ### Patch Changes
