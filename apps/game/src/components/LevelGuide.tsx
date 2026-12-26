@@ -15,6 +15,7 @@
  * while the rest is dimmed.
  */
 
+import { track } from '@simten/shared/analytics';
 import type { Driver, DriveStep } from 'driver.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -121,11 +122,14 @@ function fillCard(step: number) {
  */
 export function useLevelGuide({
   ready,
+  level,
   welcome,
   onChoose,
   step,
 }: {
   ready: boolean;
+  /** For analytics: which level the guide is on. */
+  level: string;
   welcome: Welcome | null;
   onChoose: (choice: OnboardingChoice) => void;
   step: number | null;
@@ -135,8 +139,8 @@ export function useLevelGuide({
   const guide = useRef<Driver | null>(null);
   const root = useRef<Root | null>(null);
   // The welcome card renders from these, so a choice always reads the latest.
-  const latest = useRef({ welcome, onChoose, step });
-  latest.current = { welcome, onChoose, step };
+  const latest = useRef({ welcome, onChoose, step, level });
+  latest.current = { welcome, onChoose, step, level };
 
   // driver.js step 0 is the welcome, then the canvas, then Submit.
   const want = !ready
@@ -146,6 +150,14 @@ export function useLevelGuide({
       : step !== null && !dismissed
         ? DRIVER_STEP[LEVEL_ONE_STEPS[step].target]
         : null;
+
+  // Each step shown counts once, so the funnel shows where players stop.
+  const counted = useRef<number | null>(null);
+  useEffect(() => {
+    if (want === null || want === 0 || step === null || counted.current === step) return;
+    counted.current = step;
+    track('guide_step', { level, step: step + 1 });
+  }, [want, step, level]);
 
   // Moving between steps on the canvas changes only the words, in place.
   useEffect(() => {
@@ -229,8 +241,12 @@ export function useLevelGuide({
         overlayClickBehavior: 'none',
         allowKeyboardControl: false,
         onDestroyStarted: () => {
-          if (g.getActiveIndex() === 0 && latest.current.welcome) latest.current.onChoose('closed');
-          else setDismissed(true);
+          const { welcome, onChoose, step, level } = latest.current;
+          if (g.getActiveIndex() === 0 && welcome) onChoose('closed');
+          else {
+            setDismissed(true);
+            if (step !== null) track('guide_closed', { level, step: step + 1 });
+          }
           g.destroy();
         },
         onDestroyed: unmount,

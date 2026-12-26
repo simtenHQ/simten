@@ -70,6 +70,10 @@ export interface Events {
     level: string;
     choice: 'start' | 'level-1' | 'this-level' | 'closed';
   };
+  /** Level 1's guide showed a step, counted from 1 (wire b, wire result, test, Submit). */
+  guide_step: { level: string; step: number };
+  /** The player closed level 1's guide with its × before passing, on this step. */
+  guide_closed: { level: string; step: number };
   /** The page tour began, from "What is this?". */
   tour_started: { level: string; replay: boolean; steps: number };
   /** The player went through to the last card. */
