@@ -22,6 +22,7 @@ import { CodeWithHovers } from '@/features/splash/CodeWithHovers';
 // ============================================================================
 
 import { GAME_FOCUS_RING } from '@/lib/game-keys';
+import { gameUrl } from '@/lib/game-url';
 import { pageHead, softwareApplicationLd } from '@/lib/seo';
 
 export const Route = createFileRoute('/')({
@@ -491,14 +492,26 @@ function MobileHeroActions() {
       <div className="mt-5">
         <SnakeCard />
       </div>
-      <Link
-        to="/docs/$"
-        params={{ _splat: '' }}
-        onClick={ctaClick('docs', 'home-mobile')}
-        className="mt-4 flex w-fit items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
-      >
-        Learn more →
-      </Link>
+      {/* The game on a phone is a page that offers to send the link to a
+          laptop, which is still the right next step for a player. Developers
+          get their own, quieter door. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <a
+          href={gameUrl()}
+          onClick={ctaClick('game', 'home-mobile')}
+          className="flex w-fit items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
+        >
+          Start building →
+        </a>
+        <Link
+          to="/docs/$"
+          params={{ _splat: '' }}
+          onClick={ctaClick('docs', 'home-mobile')}
+          className="flex w-fit items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
+        >
+          For developers →
+        </Link>
+      </div>
     </Container>
   );
 }

@@ -1104,7 +1104,8 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
               // shows through a transparent secondary button.
               className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
             >
-              Learn more →
+              {/* Says who it's for: "Learn more" sent players to npm install. */}
+              For developers →
             </Link>
           </div>
         </div>
