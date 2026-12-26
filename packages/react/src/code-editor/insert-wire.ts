@@ -218,14 +218,14 @@ const same = (a: WireEnd | null, b: WireEnd) => a?.node === b.node && a.port ===
 function prepare(
   source: string,
   into: string | undefined,
-): { parsed: Parsed; connect: Connect } | keyof typeof COMMON | 'syntax' {
+): { parsed: Parsed; connect: Connect; options: N } | keyof typeof COMMON | 'syntax' {
   const parsed = parseSource(source);
   if (!parsed) return 'syntax';
   const found = findCircuit(parsed.program, into);
   if ('fail' in found) return found.fail;
   const connect = readConnect(found.options);
   if (typeof connect === 'string') return connect;
-  return { parsed, connect };
+  return { parsed, connect, options: found.options };
 }
 
 /**
@@ -328,11 +328,13 @@ function cutTarget(wire: WrittenWire, to: WireEnd): TextEdit {
 }
 
 /**
- * Take a whole wire out of `connect`'s array: its line, with any comment on
- * it, when it has a line of its own, and otherwise just it and a comma.
+ * Take one item out of a list, a wire from `connect`'s array or a property
+ * from `nodes: { … }` or its destructuring: its line, with any comment on it,
+ * when it has a line of its own, and otherwise just it and a comma.
  */
 function cutLine({ src, tokens }: Parsed, array: N, el: N): TextEdit {
-  const elements = (array.elements as (N | null)[]).filter((e): e is N => e !== null);
+  const items = (array.elements ?? array.properties) as (N | null)[];
+  const elements = items.filter((e): e is N => e !== null);
   const i = elements.indexOf(el);
   const next = elements[i + 1];
   const prev = elements[i - 1];
@@ -377,4 +379,84 @@ export function removeWire(
   const cut =
     wire.args.length > 1 ? cutTarget(wire, to) : cutLine(parsed, connect.array, wire.element);
   return { ok: true, ...finish(source, [cut], cut.start) };
+}
+
+export type RemoveNodeFailure =
+  | 'syntax'
+  | 'no-circuit'
+  | 'ambiguous'
+  | 'no-connect'
+  | 'unsupported'
+  | 'not-found';
+
+/** A wire's targets with those into `node` taken out, written back as they were. */
+function dropTargets(src: string, wire: WrittenWire, node: string): TextEdit {
+  const kept = wire.args.filter((_, i) => wire.targets[i]?.node !== node);
+  const first = wire.args[0] as N;
+  const last = wire.args.at(-1) as N;
+  return {
+    start: first.start,
+    end: last.end,
+    text: kept.map((a) => src.slice(a.start, a.end)).join(', '),
+  };
+}
+
+/** Edits that don't overlap: cuts running into each other become one. */
+function merged(edits: TextEdit[]): TextEdit[] {
+  const sorted = [...edits].sort((a, b) => a.start - b.start);
+  const out: TextEdit[] = [];
+  for (const e of sorted) {
+    const prev = out.at(-1);
+    if (prev && e.start < prev.end && !prev.text && !e.text) {
+      prev.end = Math.max(prev.end, e.end);
+    } else out.push({ ...e });
+  }
+  return out;
+}
+
+/**
+ * Take the node called `name` out of a circuit: its entry in `nodes`, its
+ * name in `connect`'s destructuring, every wire from it, and it as a target
+ * of any wire into it (the wire stays for its other targets). One change, so
+ * one undo puts it all back.
+ */
+export function removeNode(
+  source: string,
+  name: string,
+  { into }: Pick<WireOptions, 'into'> = {},
+): WireResult<RemoveNodeFailure> {
+  const ready = prepare(source, into);
+  if (ready === 'syntax') {
+    return fail('syntax', 'Fix the error in your code first, then delete the node.');
+  }
+  if (typeof ready === 'string') {
+    return fail(
+      ready,
+      ready === 'unsupported'
+        ? 'This connect isn’t written as a list of wires, so delete the node by hand.'
+        : COMMON[ready],
+    );
+  }
+  const { parsed, connect, options } = ready;
+  const nodes = findProp(options, 'nodes')?.value as N | undefined;
+  const entry =
+    nodes?.type === 'ObjectExpression'
+      ? (nodes.properties as N[]).find((p) => keyName(p) === name)
+      : undefined;
+  if (!nodes || !entry) return fail('not-found', `There’s no ${name} in nodes to delete.`);
+
+  const edits: TextEdit[] = [cutLine(parsed, nodes, entry)];
+  const pattern = connect.names.nodesPattern;
+  const local = pattern && (pattern.properties as N[]).find((p) => keyName(p) === name);
+  if (pattern && local) edits.push(cutLine(parsed, pattern, local));
+  for (const wire of connect.wires) {
+    const into = wire.targets.filter((t) => t?.node === name).length;
+    if (wire.source?.node === name || (into > 0 && into === wire.targets.length)) {
+      edits.push(cutLine(parsed, connect.array, wire.element));
+    } else if (into > 0) {
+      edits.push(dropTargets(source, wire, name));
+    }
+  }
+  const all = merged(edits);
+  return { ok: true, ...finish(source, all, (all[0] as TextEdit).start) };
 }

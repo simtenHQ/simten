@@ -21,6 +21,7 @@ import {
   insertWire,
   preloadMonaco,
   registerSimtenThemes,
+  removeNode,
   removeWire,
   SIMTEN_DARK,
   useAddNode,
@@ -329,6 +330,20 @@ function PlayLevel({ level }: { level: Level }) {
       return r?.ok ?? false;
     },
     [wiring, level.id],
+  );
+  const deleteNode = useCallback(
+    (name: string) => {
+      const r = wiring.run((src) => removeNode(src, name), { focus: false });
+      const seconds = secondsSince(visit.current.opened);
+      if (r?.ok) track('node_deleted', { level: level.id, seconds });
+      return r?.ok ?? false;
+    },
+    [wiring, level.id],
+  );
+  // The level's own switches and outputs stay: it's graded on them.
+  const canDeleteNode = useCallback(
+    (name: string) => !level.inputs.includes(name) && !level.outputs.includes(name),
+    [level],
   );
   const revealNode = useCallback((label: string) => {
     const ed = editor.current?.getEditor();
@@ -731,6 +746,8 @@ function PlayLevel({ level }: { level: Level }) {
                       onNodeOpen={onNodeOpen}
                       onWire={wire}
                       onUnwire={unwire}
+                      onDeleteNode={deleteNode}
+                      canDeleteNode={canDeleteNode}
                       onDropPart={dropPart}
                       toolbar={
                         <div className="flex min-w-0 items-center gap-2">

@@ -73,6 +73,8 @@ export interface Events {
   wire_added: { level: string; seconds: number };
   /** A wire deleted on the canvas. */
   wire_removed: { level: string; seconds: number };
+  /** A node deleted on the canvas. */
+  node_deleted: { level: string; seconds: number };
   /** The onboarding card shown over a newcomer's first level page, once per browser. */
   onboarding_shown: { level: string };
   /** What the newcomer picked on the card; `closed` is the ×, Escape or a click outside it. */
