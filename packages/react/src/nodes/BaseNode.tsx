@@ -1,8 +1,9 @@
-import { Handle, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import React from 'react';
 import { cn } from '../lib/utils';
 import type { NodeData } from './NodeData';
 import { OpenButton } from './OpenButton';
+import { Pin } from './Pin';
 
 export interface PortConfig {
   name: string;
@@ -115,7 +116,7 @@ export function BaseNode({
         const topPct = `${((port.index + 1) * 100) / (inputPorts.length + 1)}%`;
         return (
           <React.Fragment key={`in-${port.name}`}>
-            <Handle
+            <Pin
               type="target"
               position={Position.Left}
               id={`in-${port.name}`}
@@ -163,7 +164,7 @@ export function BaseNode({
         const topPct = `${((port.index + 1) * 100) / (outputPorts.length + 1)}%`;
         return (
           <React.Fragment key={`out-${port.name}`}>
-            <Handle
+            <Pin
               type="source"
               position={Position.Right}
               id={`out-${port.name}`}

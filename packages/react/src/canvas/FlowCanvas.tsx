@@ -55,6 +55,7 @@ import { useDetectTheme } from './hooks/useDetectTheme';
 import { useIsMobile } from './hooks/useIsMobile';
 import { cleanCircuitLabels } from './label-utils';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
+import { PartsPalette, type PartsProps } from './PartsPalette';
 import { type Placements, positionsFromLayout, updatePlacements } from './placements';
 import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
@@ -153,6 +154,11 @@ interface FlowCanvasProps {
   actions?: CanvasActions;
   /** Controls for the top-left corner, such as "+ Add node". */
   toolbar?: React.ReactNode;
+  /**
+   * Parts to add, drawn down the canvas's left side: drag one on to place it,
+   * tap one to have it laid out (`PartsPalette`).
+   */
+  parts?: PartsProps;
   /** Consoles, UARTs and displays nested out of sight, drawn at the side. */
   sideNodes?: readonly SideNode[];
   draggable?: boolean;
@@ -498,6 +504,7 @@ interface FlowCanvasInnerProps
     | 'theme'
     | 'panOnMobile'
     | 'toolbar'
+    | 'parts'
     | 'onWire'
     | 'onUnwire'
   > {
@@ -529,6 +536,7 @@ function FlowCanvasInner({
   theme: themeProp,
   panOnMobile = false,
   toolbar,
+  parts,
   onWire,
   onUnwire,
 }: FlowCanvasInnerProps) {
@@ -537,6 +545,8 @@ function FlowCanvasInner({
   const isMobile = useIsMobile();
   // A boolean, so zooming only re-renders the canvas when it crosses the line.
   const pinLabelsReadable = useStore((s) => s.transform[2] >= PIN_LABEL_MIN_ZOOM);
+  /** The canvas's box, which a part dragged from the strip has to be let go over. */
+  const box = useRef<HTMLDivElement>(null);
 
   // React Flow's own copy, which it moves nodes in as they're dragged.
   const [nodes, setNodes] = useState<Node[]>(drawing.nodes);
@@ -705,6 +715,7 @@ function FlowCanvasInner({
   return (
     <CanvasContext.Provider value={context}>
       <div
+        ref={box}
         data-embed-theme={theme}
         onKeyDown={deleteSelected}
         // Pins style themselves for wiring off this (`BaseNode`).
@@ -763,7 +774,14 @@ function FlowCanvasInner({
             size={1}
             color="var(--embed-dot-color)"
           />
-          {toolbar && <Panel position="top-left">{toolbar}</Panel>}
+          {(toolbar || parts) && (
+            <Panel position="top-left">
+              <div className="flex flex-col items-start gap-2">
+                {toolbar}
+                {parts && <PartsPalette {...parts} canvas={box} />}
+              </div>
+            </Panel>
+          )}
           <Panel position="bottom-left">
             <CanvasControls onReset={onResetLayout} />
           </Panel>

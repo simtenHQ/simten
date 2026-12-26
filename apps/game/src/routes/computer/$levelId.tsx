@@ -4,6 +4,7 @@
 
 import { type CircuitIR, elaborate } from '@simten/core/internal';
 import {
+  type CanvasPoint,
   CircuitCanvas,
   ClockControls,
   portWidths,
@@ -22,6 +23,7 @@ import {
   registerSimtenThemes,
   removeWire,
   SIMTEN_DARK,
+  useAddNode,
   useSourceEdits,
 } from '@simten/react/code-editor';
 import { nodeOpened, track } from '@simten/shared/analytics';
@@ -553,6 +555,31 @@ function PlayLevel({ level }: { level: Level }) {
   // "+ Add node" offers the circuits the level hands over, then the gates it
   // allows, as two groups, so nothing it adds is refused.
   const menu = useMemo(() => [givenCircuits(level), level.allowed], [level]);
+  // The same parts, drawn down the canvas's side: dragged on, a part stays
+  // where it's let go; tapped, it's laid out like one from the menu.
+  const { add: addNode, problem: stripProblem } = useAddNode(editor);
+  const addPart = useCallback(
+    (circuit: string, at?: CanvasPoint) => {
+      const added = addNode(circuit);
+      if (!added) return;
+      if (at) place({ ...placements, [added.name]: at });
+      track('node_added', {
+        level: level.id,
+        circuit,
+        seconds: secondsSince(visit.current.opened),
+        via: at ? 'dragged' : 'tapped',
+      });
+    },
+    [addNode, place, placements, level.id],
+  );
+  const parts = useMemo(
+    () => ({
+      circuits: [...new Set(menu.flat())],
+      definitions: preview.state.definitions,
+      onAdd: addPart,
+    }),
+    [menu, preview.state.definitions, addPart],
+  );
   const intellisense = useMemo(
     () => ({
       globals: false,
@@ -713,6 +740,7 @@ function PlayLevel({ level }: { level: Level }) {
                       onNodeOpen={onNodeOpen}
                       onWire={wire}
                       onUnwire={unwire}
+                      parts={parts}
                       toolbar={
                         <div className="flex min-w-0 items-center gap-2">
                           <AddNodeButton
@@ -724,10 +752,11 @@ function PlayLevel({ level }: { level: Level }) {
                                 level: level.id,
                                 circuit,
                                 seconds: secondsSince(visit.current.opened),
+                                via: 'menu',
                               })
                             }
                           />
-                          <EditProblem problem={wiring.problem} />
+                          <EditProblem problem={wiring.problem ?? stripProblem} />
                         </div>
                       }
                     />

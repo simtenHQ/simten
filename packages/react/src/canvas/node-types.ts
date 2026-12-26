@@ -1,5 +1,6 @@
 import type { EdgeTypes, NodeTypes } from '@xyflow/react';
-
+import type { ReactNode } from 'react';
+import type { NodeData } from '../nodes';
 import {
   ConsoleNode,
   InputNode,
@@ -19,10 +20,13 @@ import {
 import { withTrace } from './trace';
 import { WireEdge } from './WireEdge';
 
+/** A node component: it draws from its data, on a canvas or as a picture. */
+type Part = (props: { data: NodeData; selected?: boolean }) => ReactNode;
+
 /**
  * Default node type map — all rich components, no fallbacks.
  */
-export const PARTS: NodeTypes = {
+const PART_COMPONENTS: Record<string, Part> = {
   inputNode: InputNode,
   numericInputNode: NumericInputNode,
   outputNode: OutputNode,
@@ -38,6 +42,13 @@ export const PARTS: NodeTypes = {
   rasterDisplayNode: RasterDisplayNode,
   paletteDisplayNode: PaletteDisplayNode,
 };
+
+export const PARTS: NodeTypes = PART_COMPONENTS;
+
+/** The component that draws nodes of `type`, for a picture of one (`NodePicture`). */
+export function partComponent(type: string): Part | undefined {
+  return PART_COMPONENTS[type];
+}
 
 /** The nodes as the canvas draws them: each fades when a trace leaves it out (`trace.tsx`). */
 export const NODE_TYPES: NodeTypes = withTrace(PARTS);

@@ -22,7 +22,12 @@
  * (`monaco-editor` follows automatically as a peer of `@monaco-editor/react`.)
  */
 
-export { AddNodeButton, type AddNodeButtonProps, type NodeAdded } from './AddNodeButton';
+export {
+  AddNodeButton,
+  type AddNodeButtonProps,
+  type NodeAdded,
+  useAddNode,
+} from './AddNodeButton';
 export { applySourceChange } from './apply-change';
 export {
   CodeEditor,

@@ -7,7 +7,7 @@
 import { type CircuitDefinitions, getStdLibrary } from '@simten/core/internal';
 import { Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { type KeyboardEvent, type RefObject, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import type { CodeEditorHandle } from './CodeEditor';
 import { insertNode } from './insert-node';
 import { EditProblem, useSourceEdits } from './useSourceEdits';
@@ -51,6 +51,33 @@ function portsOf(definitions: CircuitDefinitions | null | undefined, circuit: st
   return `${names(ir.inputs)} → ${names(ir.outputs)}`;
 }
 
+/**
+ * Adds a node of a circuit to the circuit in `editor`, as "+ Add node" does,
+ * and destructures it in `connect`: one undo step, with the cursor left at the
+ * end of the new entry. Returns what was added, or null when it couldn't be,
+ * with the reason in `problem` (show it with `EditProblem`).
+ */
+export function useAddNode(
+  editor: RefObject<CodeEditorHandle | null>,
+  { into, onAdded }: { into?: string; onAdded?: (added: NodeAdded) => void } = {},
+) {
+  const { problem, run } = useSourceEdits(editor);
+  const add = useCallback(
+    (circuit: string): NodeAdded | null => {
+      const r = run((source) => insertNode(source, circuit, { into }), {
+        // The cursor goes at the end of the entry, where a person would keep typing.
+        cursorAfter: (added) => added.entry.length,
+      });
+      if (!r?.ok) return null;
+      const added = { circuit, name: r.name };
+      onAdded?.(added);
+      return added;
+    },
+    [run, into, onAdded],
+  );
+  return { problem, add };
+}
+
 export function AddNodeButton({
   editor,
   sections,
@@ -60,7 +87,7 @@ export function AddNodeButton({
 }: AddNodeButtonProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const { problem, run } = useSourceEdits(editor);
+  const { problem, add: addNode } = useAddNode(editor, { into, onAdded });
   const list = useRef<HTMLDivElement>(null);
 
   const shown = useMemo(() => {
@@ -73,11 +100,7 @@ export function AddNodeButton({
 
   const add = (circuit: string) => {
     setOpen(false);
-    const r = run((source) => insertNode(source, circuit, { into }), {
-      // The cursor goes at the end of the entry, where a person would keep typing.
-      cursorAfter: (added) => added.entry.length,
-    });
-    if (r?.ok) onAdded?.({ circuit, name: r.name });
+    addNode(circuit);
   };
 
   // Up and down move through the list, from the search box too.

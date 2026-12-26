@@ -62,7 +62,13 @@ export interface Events {
    * level. `circuit` is from the menu: a standard-library circuit or one the
    * level hands over, never one the player named.
    */
-  node_added: { level: string; circuit: string; seconds: number };
+  node_added: {
+    level: string;
+    circuit: string;
+    seconds: number;
+    /** From the Add node menu, or the parts strip: dragged onto the canvas, or tapped. */
+    via: 'menu' | 'dragged' | 'tapped';
+  };
   /** A wire drawn on the canvas into the level's code, and how long after opening the level. */
   wire_added: { level: string; seconds: number };
   /** A wire deleted on the canvas. */

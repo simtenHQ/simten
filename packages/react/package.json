@@ -56,6 +56,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.0.0",
+    "@dnd-kit/core": "^6.3.1",
     "@simten/core": "workspace:^",
     "@simten/sandbox": "workspace:^",
     "@typescript/ata": "^0.9.8",

@@ -1,4 +1,4 @@
-import { Handle, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import {
   inputHandleClass,
   outputHandleClass,
@@ -15,6 +15,7 @@ import {
 } from './gate-shapes';
 import type { NodeData } from './NodeData';
 import { OpenButton } from './OpenButton';
+import { Pin } from './Pin';
 
 interface GateShapeProps {
   componentRef: string;
@@ -120,7 +121,7 @@ export function GateShape({
 
       {/* Pins follow BaseNode's rule exactly: the same dot, centred PIN_OFFSET outside the shape's edge. */}
       {inputPorts.map((port) => (
-        <Handle
+        <Pin
           key={`in-${port.name}`}
           type="target"
           position={Position.Left}
@@ -134,7 +135,7 @@ export function GateShape({
         />
       ))}
       {output && (
-        <Handle
+        <Pin
           type="source"
           position={Position.Right}
           id={`out-${output.name}`}
