@@ -1,5 +1,36 @@
 # @simten/ui
 
+## 0.21.0
+
+### Minor Changes
+
+- d77f6e0: `@simten/react/code-editor` has `AddNodeButton`, a "+ Add node" menu of circuits that adds a node to the circuit in a `CodeEditor` and destructures it in `connect`, ready to wire. ⌘Z undoes it. Under it is `insertNode(source, circuit)`, which does the same to a string and says why when it can't. `CircuitCanvas` takes a `toolbar` for its top-left corner, where the button sits beside the canvas's own controls.
+- 8094b2d: `AddNodeButton` draws each circuit in its menu as the node it becomes. In the `toolbar` of a `CircuitCanvas` with `onDropPart`, those drawings can be dragged out onto the canvas, with a mouse or a finger, and `onDropPart` gets the circuit and the point it was let go at, in the coordinates `placements` uses; the menu fades while a part is carried and closes after. `DraggablePart` and `usePartDrag` make any element a draggable part, and `NodePicture` draws a circuit as its node off any canvas. `@simten/react/code-editor` has `useAddNode`, the hook behind `AddNodeButton`, to add a node to the editor's code from anywhere.
+- a58ad2c: `AddNodeButton` takes `sections`, groups of circuits listed with a line between them, in place of `circuits`, and shows each circuit's ports beside its name (`a b → out`): standard parts from the library, and a page's own circuits from `definitions`. A canvas now frames its circuit clear of the controls in its top and bottom corners, which on a short canvas covered nodes.
+- 4702fa2: `CircuitCanvas` takes `onWire` and `onUnwire`. With them, wires can be drawn by dragging from an output pin to an input pin or by tapping one then the other, and deleted by tapping a wire then its ×, or with the Delete key. Return false from either when the change wasn't made. When it was, every node is pinned, so the layout doesn't move under the pointer. Only for a circuit drawn whole, one without ports of its own. The canvas's layout reset is now a "Tidy" button rather than an arrow icon that read as Undo. `@simten/react/code-editor` adds `useSourceEdits(editor)`, which applies an `insertNode`, `insertWire` or `removeWire` to a `CodeEditor` and keeps the reason when one can't be made, and `EditProblem` to show it. `insertWire` now names the wire already driving an input it refuses. `WireEnd` is exported from both entries.
+- b1e4159: `CircuitCanvas` says node, not part, to match `nodes: {}` in a circuit. Its props `onPartClick`, `onPartOpen`, `openPart` and `onOpenPartChange` are now `onNodeClick`, `onNodeOpen`, `openNode` and `onOpenNodeChange`. The `OpenedPart` type is now `OpenedNode`, and its `component` field is `circuit`. The compiled engine's error for a node it can't compile now starts "Can't compile a node:" (or "nodes"), where it said "part".
+- 59bde37: `@simten/react/code-editor` has `insertWire(source, from, to)` and `removeWire(source, from, to)`, which add or take out a `.to(…)` wire in a circuit's `connect` as text edits, keeping the code's own layout and comments. A wire joins its source's existing `.to(…)` when there is one. An input that already has a wire is refused with a message, not replaced. `applySourceChange(editor, change)` applies any of these, or an `insertNode`, to a Monaco editor as one undo step. `NodeEdit` is now `TextEdit`, and the results share a `SourceChange` type.
+- 5deeb53: A wire from a wider output into a narrower input now says what's wrong and what to do, the same way wherever it's caught: "b.out is 4 bits wide, but ha.b takes 1. Wire it a single bit." (`tooWide` in `@simten/core/internal`). `insertWire` takes an optional `widthOf` and refuses such a wire before it reaches the code, and `portWidths(circuit)` from `@simten/react` makes one from a compiled circuit.
+
+### Patch Changes
+
+- 0a03a63: The canvas no longer jumps when an edit leaves the circuit's nodes, pins and wires as they were, such as typing a comment: it keeps every position instead of laying the circuit out again. When it does lay out again, nodes wait where they are for the new layout rather than flashing to a quick one first. `autoLayout` is deprecated and has no effect, since a change to nodes, pins or wires is always laid out again.
+- 3a44ec5: Closing a drill-down no longer flashes the open view's inputs and outputs at full size for a frame when the node it came from is kept ready to open again.
+- 5039889: Wiring on the canvas is easier to aim: each pin can be grabbed from 10px around its dot and rings on hover, and the pin a wire will snap to rings brighter while it's dragged.
+- 31580de: `PaletteDisplayNode` paints the frame the session sends, and only when its pixels change.
+- 8b37828: The speed slider in `ClockControls` goes up to 10 million ticks a second, for the compiled engine, and shows speeds as 950, 12k or 2.5M.
+- Updated dependencies [31580de]
+- Updated dependencies [b1e4159]
+- Updated dependencies [1ba2f43]
+- Updated dependencies [21e0f35]
+- Updated dependencies [67a0509]
+- Updated dependencies [3e288e5]
+- Updated dependencies [31580de]
+- Updated dependencies [e322b21]
+- Updated dependencies [5deeb53]
+  - @simten/core@0.27.0
+  - @simten/sandbox@0.3.0
+
 ## 0.20.0
 
 ### Minor Changes
