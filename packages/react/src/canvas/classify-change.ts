@@ -5,8 +5,9 @@
  * - `replaced`: a different circuit (a new name, or fewer than half the nodes
  *   survive). Start React Flow over, so nothing of the old one lingers.
  * - `edited`: the same circuit, edited. Lay it out again if its structure
- *   changed at all, a node, a pin or a wire (`relayout`); nodes someone
- *   dragged keep their places either way. Re-measure the nodes whose pins
+ *   changed at all, a node, a pin or a wire, or when `force`d by a layout
+ *   reset (`relayout`); an edit that changed none of them, a comment, say,
+ *   keeps every position. Nodes someone dragged keep their places either way. Re-measure the nodes whose pins
  *   changed (`handlesChanged`).
  */
 
@@ -24,7 +25,7 @@ export type Change =
   | { kind: 'replaced' }
   | { kind: 'edited'; relayout: boolean; handlesChanged: string[] };
 
-export function classifyChange(prev: Shape, next: Shape, autoLayout = false): Change {
+export function classifyChange(prev: Shape, next: Shape, force = false): Change {
   if (prev.pins.size === 0) return { kind: 'first' };
 
   let survived = 0;
@@ -49,10 +50,6 @@ export function classifyChange(prev: Shape, next: Shape, autoLayout = false): Ch
   // ones badly: a wire typed in after its nodes took a stepped detour across
   // a column laid out with no wires at all. Placed nodes stay put regardless.
   const relayout =
-    autoLayout ||
-    added > 0 ||
-    removed > 0 ||
-    handlesChanged.length > 0 ||
-    prev.wires !== next.wires;
+    force || added > 0 || removed > 0 || handlesChanged.length > 0 || prev.wires !== next.wires;
   return { kind: 'edited', relayout, handlesChanged };
 }

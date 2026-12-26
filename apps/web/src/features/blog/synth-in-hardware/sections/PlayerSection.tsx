@@ -55,7 +55,6 @@ export function PlayerSection() {
           <CircuitCanvas
             simulation={simulation}
             draggable={false}
-            autoLayout
             theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
           />
         </div>
