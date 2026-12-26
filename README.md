@@ -120,6 +120,9 @@ why `dev:sandbox` has to be running. [CONTRIBUTING.md](CONTRIBUTING.md) covers t
 Bugs and ideas go in [Issues](https://github.com/simtenHQ/simten/issues), and security
 reports to [SECURITY.md](SECURITY.md).
 
+Stuck on a level, or want to show what you built? Come say hi on
+[Discord](https://simten.dev/discord).
+
 ## License
 
 [Apache 2.0](LICENSE)

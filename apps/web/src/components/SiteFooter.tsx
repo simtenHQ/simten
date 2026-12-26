@@ -9,7 +9,7 @@ import { gameUrl } from '@/lib/game-url';
  * Multi-column site footer used on every content page.
  *
  * Brand mark on the left, then three link columns: the way in (the game,
- * only), things to read (with the RISC-V debugger as a showcase), and the
+ * and the Discord for when you get stuck), things to read (with the RISC-V debugger as a showcase), and the
  * tools for developers (the editor, MCP, the code). One column on mobile, with the brand stacking
  * above the columns below lg. A divider and the © / legal row sit at the
  * bottom. Tool routes (/circuit, /cpu/rv32i) suppress this just like they
@@ -30,13 +30,22 @@ function Col({ heading, children }: { heading: string; children: React.ReactNode
 }
 
 /** External link with the trailing ↗ affordance. */
-function ExtLink({ href, children }: { href: string; children: React.ReactNode }) {
+function ExtLink({
+  href,
+  onClick,
+  children,
+}: {
+  href: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <li>
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={onClick}
         className={`group inline-flex items-center gap-1 ${linkClass}`}
       >
         {children}
@@ -76,6 +85,10 @@ export function SiteFooter() {
                   Start building
                 </a>
               </li>
+              {/* Through /discord, so the invite lives in one place. */}
+              <ExtLink href="/discord" onClick={ctaClick('discord', 'footer')}>
+                Discord
+              </ExtLink>
             </Col>
 
             <Col heading="Read">

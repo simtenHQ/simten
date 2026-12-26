@@ -33,3 +33,9 @@ export function redirectFor(url: URL, levelIds: ReadonlySet<string>): Response |
   if (pathname === '/') return Response.redirect(`${url.origin}${MAP_PATH}${search}`, 302);
   return null;
 }
+
+/**
+ * The Discord server, by way of simten.dev so the invite can change in one
+ * place (apps/web/src/routes/discord.ts) without a game deploy.
+ */
+export const DISCORD_URL = 'https://simten.dev/discord';

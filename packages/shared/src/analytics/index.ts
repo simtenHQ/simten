@@ -54,6 +54,8 @@ export interface Events {
     seconds: number;
   };
   level_passed: { level: string; attempts: number; seconds: number; gates: number };
+  /** A level's stuck hint shown, after failed submits (apps/game/src/game/stuck.ts). */
+  stuck_hint_shown: { level: string };
   level_reset: { level: string };
   /**
    * A node added from the "+ Add node" menu, and how long after opening the

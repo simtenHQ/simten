@@ -36,6 +36,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { Network, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DesktopOnly, useIsDesktop } from '../../components/DesktopOnly';
+import { DiscordLink } from '../../components/DiscordLink';
 import { GitHubLink } from '../../components/GitHubLink';
 import { HeaderBar } from '../../components/HeaderBar';
 import { LevelComplete } from '../../components/LevelComplete';
@@ -64,6 +65,7 @@ import {
   writeLayout,
   writeProgress,
 } from '../../game/storage';
+import { stuckHint } from '../../game/stuck';
 import type { GradeResult, Level } from '../../game/types';
 import { useVictoryRun } from '../../game/useVictoryRun';
 import { useWelcome } from '../../game/useWelcome';
@@ -222,6 +224,9 @@ function PlayLevel({ level }: { level: Level }) {
   );
   const [result, setResult] = useState<GradeResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Failed submits this visit, for the stuck hint. The page is keyed by level,
+  // so a new level starts from zero.
+  const [failed, setFailed] = useState(0);
   const [specOpen, setSpecOpen] = useState(true);
   const specPanel = usePanelRef();
   useEffect(() => {
@@ -511,6 +516,7 @@ function PlayLevel({ level }: { level: Level }) {
           gates: verdict.gates,
         });
       }
+      if (verdict.status !== 'pass') setFailed((n) => n + 1);
       setResult(verdict);
       setCompleteDismissed(false);
       // The verdict shows in the spec panel.
@@ -619,6 +625,7 @@ function PlayLevel({ level }: { level: Level }) {
           >
             {submitting ? 'Checking…' : 'Submit'}
           </button>
+          <DiscordLink location="level_header" />
           <GitHubLink />
           <ThemeToggle />
         </div>
@@ -757,6 +764,7 @@ function PlayLevel({ level }: { level: Level }) {
                 activeRow={victory.active}
                 provenRows={victory.proven}
                 checking={submitting || (result?.status === 'pass' && !victory.complete)}
+                hint={stuckHint(level, failed)}
               />
             </section>
           </ResizablePanel>

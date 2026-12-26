@@ -659,6 +659,8 @@ export default circuit('And2', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And'],
+    stuckHint:
+      'OR is a `Nand` with both of its inputs flipped. Put a `Not` on `a` and one on `b` first.',
     stub: `// From here on, you add the gates yourself. Press + Add node on the
 // canvas, or type each gate into nodes and add its name to connect.
 
@@ -1192,6 +1194,8 @@ export default circuit('Equal4', {
     inputs: ['a', 'b', 'c', 'd'],
     outputs: ['odd'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      '`Xor` is 1 when one of its two inputs is on. Chain three: `a` with `b`, that with `c`, then that with `d`.',
     stub: `// There's a three-gate answer.
 
 export default circuit('Parity4', {

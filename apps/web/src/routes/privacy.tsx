@@ -65,17 +65,18 @@ function PrivacyPage() {
             the notice that the game needs a bigger screen and sending its link on from there (by
             share sheet or copied, never to whom), a submission (passed or failed, the grader&apos;s
             reason, such as a wrong output, which attempt it was and the time on the level), a level
-            passed (attempts, time taken, gate count), a level reset, a node added from the Add node
-            menu (which circuit from the menu, such as <code>Nand</code> or <code>Mux2</code>, and
-            the time on the level), a wire drawn or deleted on the canvas (with the time on the
-            level), the welcome shown and which of its buttons you picked (or that you closed it),
-            each step of the first level&apos;s guide you reached and closing it early (at which
-            step), a level&apos;s circuit opened from the map
+            passed (attempts, time taken, gate count), a hint shown after failed submissions, a
+            Discord link clicked, a level reset, a node added from the Add node menu (which circuit
+            from the menu, such as <code>Nand</code> or <code>Mux2</code>, and the time on the
+            level), a wire drawn or deleted on the canvas (with the time on the level), the welcome
+            shown and which of its buttons you picked (or that you closed it), each step of the
+            first level&apos;s guide you reached and closing it early (at which step), a
+            level&apos;s circuit opened from the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
-            the main links clicked (Start building, GitHub, and the homepage&apos;s links into the
-            editor and docs)
+            the main links clicked (Start building, GitHub, Discord, and the homepage&apos;s links
+            into the editor and docs)
           </li>
           <li>
             on both: a node opened to see inside it, with how deep and whether its circuit is from
