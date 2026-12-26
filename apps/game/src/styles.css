@@ -121,3 +121,10 @@
     0 0 0 2px rgb(52 211 153 / 0.6),
     0 0 28px 6px rgb(52 211 153 / 0.2);
 }
+
+/* A level fills the window and scrolls nothing, so a swipe on the canvas
+   must not bounce or pull the whole page on a phone or trackpad. */
+html,
+body {
+  overscroll-behavior: none;
+}

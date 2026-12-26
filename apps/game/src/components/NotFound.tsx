@@ -16,7 +16,7 @@ import { Logo } from './Logo';
 
 export function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 px-6 py-12 text-center dark:bg-[#111113]">
+    <div className="flex min-h-dvh flex-col bg-gray-50 px-6 py-12 text-center dark:bg-[#111113]">
       <main className="flex flex-1 flex-col items-center justify-center">
         <div className="max-w-sm">
           <Link

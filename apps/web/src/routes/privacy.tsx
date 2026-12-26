@@ -62,14 +62,15 @@ function PrivacyPage() {
             in the game: a level opened (with how many levels you&apos;ve solved), your first change
             to its code (how long after opening it), leaving a level without passing it (how long
             you stayed, whether you&apos;d changed the code, how many times you&apos;d submitted),
-            the notice that the game needs a bigger screen, a submission (passed or failed, the
-            grader&apos;s reason, such as a wrong output, which attempt it was and the time on the
-            level), a level passed (attempts, time taken, gate count), a level reset, a node added
-            from the Add node menu (which circuit from the menu, such as <code>Nand</code> or{' '}
-            <code>Mux2</code>, and the time on the level), a wire drawn or deleted on the canvas
-            (with the time on the level), the welcome shown and which of its buttons you picked (or
-            that you closed it), each step of the first level&apos;s guide you reached and closing
-            it early (at which step), a level&apos;s circuit opened from the map
+            the notice that the game needs a bigger screen and sending its link on from there (by
+            share sheet or copied, never to whom), a submission (passed or failed, the grader&apos;s
+            reason, such as a wrong output, which attempt it was and the time on the level), a level
+            passed (attempts, time taken, gate count), a level reset, a node added from the Add node
+            menu (which circuit from the menu, such as <code>Nand</code> or <code>Mux2</code>, and
+            the time on the level), a wire drawn or deleted on the canvas (with the time on the
+            level), the welcome shown and which of its buttons you picked (or that you closed it),
+            each step of the first level&apos;s guide you reached and closing it early (at which
+            step), a level&apos;s circuit opened from the map
           </li>
           <li>
             on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
@@ -85,11 +86,12 @@ function PrivacyPage() {
           <li>crashes in Simten&apos;s own code, with the error message and stack trace</li>
         </ul>
         <p>
-          Each event also carries the app it came from, your country (from Cloudflare, without your
-          IP), and what PostHog&apos;s library records about the page by default: browser, operating
-          system, screen and window size, language and timezone. Events never include circuit
-          source, node or wire names, or a share link&apos;s hash: URLs are cleaned in your browser
-          before anything is sent, keeping only the page path and <code>utm_</code> campaign tags.
+          Each event also carries the app it came from, whether it was opened from a home screen
+          icon, your country (from Cloudflare, without your IP), and what PostHog&apos;s library
+          records about the page by default: browser, operating system, screen and window size,
+          language and timezone. Events never include circuit source, node or wire names, or a share
+          link&apos;s hash: URLs are cleaned in your browser before anything is sent, keeping only
+          the page path and <code>utm_</code> campaign tags.
         </p>
         <p>
           This analytics is cookieless. Nothing is stored on your device, and PostHog doesn&apos;t

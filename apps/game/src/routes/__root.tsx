@@ -23,6 +23,14 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: TITLE },
       { name: 'description', content: DESCRIPTION },
+      // Added to a home screen, the game opens without the browser's bars.
+      // iOS still reads its own tags for that, alongside the manifest.
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-title', content: 'Simten' },
+      // The browser's own bars, and the status bar of the home screen app,
+      // take the page's background rather than a white strip above it.
+      { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f9fafb' },
+      { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#111113' },
       // The campaign is meant to be passed around, and a link with no preview
       // card is a much weaker share than one with a title and an image.
       { property: 'og:type', content: 'website' },
@@ -47,7 +55,7 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-      { rel: 'apple-touch-icon', href: '/icon-192.png' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
       { rel: 'manifest', href: '/manifest.json' },
     ],
   }),

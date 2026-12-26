@@ -182,7 +182,7 @@ function PlayLevelRoute() {
 /** Replaces TanStack's "Something went wrong!", which Google indexed. */
 function LevelError() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="text-xl font-semibold tracking-tight">This level did not load</h1>
       <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
         Reloading usually fixes it. Your work is saved in this browser, so nothing is lost.
@@ -562,7 +562,7 @@ function PlayLevel({ level }: { level: Level }) {
   const next = useMemo(() => nextLevel(level.id), [level.id]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-gray-50 dark:bg-[#111113]">
+    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-gray-50 dark:bg-[#111113]">
       <HeaderBar linkHome>
         <div className="h-5 w-px bg-border" />
         <span className="shrink-0 text-sm font-semibold text-foreground/80">{level.title}</span>
