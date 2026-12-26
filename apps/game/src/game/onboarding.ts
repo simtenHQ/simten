@@ -114,7 +114,7 @@ export const LEVEL_ONE_STEPS: {
   },
   {
     title: 'Test it',
-    text: 'Flip both switches on. The result should be off only when both are on.',
+    text: 'Flip both switches on. A NAND gate turns off only when both its inputs are on.',
     target: 'canvas',
   },
   { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },
