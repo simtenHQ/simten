@@ -1,19 +1,23 @@
 {
   "pages": [
+    "---Get started---",
     "index",
-    "how-it-works",
-    "component-model",
-    "simulator-engine",
-    "api-reference",
-    "verifying-circuits",
-    "architecture",
-    "hardware",
     "examples",
+    "---Guides---",
     "building-custom-uis",
     "without-react",
     "code-editor",
     "mcp-integration",
-    "security",
-    "known-issues"
+    "verifying-circuits",
+    "hardware",
+    "---Reference---",
+    "api-reference",
+    "known-issues",
+    "---How it works---",
+    "how-it-works",
+    "component-model",
+    "simulator-engine",
+    "architecture",
+    "security"
   ]
 }
