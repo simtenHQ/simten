@@ -28,9 +28,10 @@ export const Route = createRootRoute({
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-title', content: 'Simten' },
       // The browser's own bars, and the status bar of the home screen app,
-      // take the page's background rather than a white strip above it.
-      { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f9fafb' },
-      { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#111113' },
+      // take the page's dark default background rather than a white strip.
+      // One value: the theme is the game's own toggle, not the phone's
+      // setting, so a light/dark media pair would pick the wrong one.
+      { name: 'theme-color', content: '#111113' },
       // The campaign is meant to be passed around, and a link with no preview
       // card is a much weaker share than one with a title and an image.
       { property: 'og:type', content: 'website' },
