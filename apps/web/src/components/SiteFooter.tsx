@@ -9,8 +9,8 @@ import { gameUrl } from '@/lib/game-url';
  * Multi-column site footer used on every content page.
  *
  * Brand mark on the left, then three link columns: the way in (the game,
- * and the RISC-V debugger as a showcase), things to read, and the tools for
- * developers (the editor, MCP, the code). One column on mobile, with the brand stacking
+ * only), things to read (with the RISC-V debugger as a showcase), and the
+ * tools for developers (the editor, MCP, the code). One column on mobile, with the brand stacking
  * above the columns below lg. A divider and the © / legal row sit at the
  * bottom. Tool routes (/circuit, /cpu/rv32i) suppress this just like they
  * suppress the default SiteHeader.
@@ -76,11 +76,6 @@ export function SiteFooter() {
                   Start building
                 </a>
               </li>
-              <li>
-                <Link to="/cpu/rv32i" className={linkClass}>
-                  RISC-V debugger
-                </Link>
-              </li>
             </Col>
 
             <Col heading="Read">
@@ -93,6 +88,11 @@ export function SiteFooter() {
                 <a href="/docs" className={linkClass}>
                   Docs
                 </a>
+              </li>
+              <li>
+                <Link to="/cpu/rv32i" className={linkClass}>
+                  RISC-V debugger
+                </Link>
               </li>
             </Col>
 

@@ -12,11 +12,23 @@ import { source } from '@/lib/source';
 export const Route = createFileRoute('/docs/$')({
   component: Page,
   loader: async ({ params }) => {
-    const slugs = params._splat?.split('/') ?? [];
+    const slugs = params._splat?.split('/').filter(Boolean) ?? [];
     const data = await serverLoader({ data: slugs });
     await clientLoader.preload(data.path);
     return data;
   },
+  // Each page's own title in the tab and in search results, rather than the
+  // site's default, which every docs page used to share.
+  head: ({ loaderData }) => ({
+    meta: loaderData
+      ? [
+          { title: loaderData.root ? 'Docs | Simten' : `${loaderData.title} | Simten docs` },
+          ...(loaderData.description
+            ? [{ name: 'description', content: loaderData.description }]
+            : []),
+        ]
+      : [],
+  }),
 });
 
 const serverLoader = createServerFn({
@@ -29,6 +41,9 @@ const serverLoader = createServerFn({
 
     return {
       path: page.path,
+      title: page.data.title,
+      description: page.data.description,
+      root: slugs.length === 0,
       pageTree: await source.serializePageTree(source.getPageTree()),
     };
   });
