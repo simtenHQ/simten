@@ -9,9 +9,9 @@
  * The map still works on mobile, so this offers it rather than a dead end.
  */
 
-import { track } from '@simten/shared/analytics';
+import { ctaClick, track } from '@simten/shared/analytics';
 import { Link } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DESKTOP_QUERY } from './DesktopOnly';
 import { GitHubMark } from './GitHubLink';
 import { Logo } from './Logo';
@@ -22,7 +22,7 @@ export function MobileNotice({ level }: { level: string }) {
     if (!window.matchMedia(DESKTOP_QUERY).matches) track('desktop_only_shown', { level });
   }, [level]);
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 px-6 py-12 text-center dark:bg-[#111113]">
+    <div className="flex min-h-dvh flex-col bg-gray-50 px-6 py-12 text-center dark:bg-[#111113]">
       <main className="flex flex-1 flex-col items-center justify-center">
         <div className="max-w-sm">
           {/* The brand rather than a monitor icon: this is the whole page for
@@ -40,15 +40,18 @@ export function MobileNotice({ level }: { level: string }) {
 
           <h1 className="mb-2 text-xl font-semibold tracking-tight">This game needs a desktop</h1>
           <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
-            You play by wiring a circuit diagram, with its code beside it. That needs a wider screen
-            than a phone.
+            You play by wiring a circuit diagram, with its code beside it, and that needs a wider
+            screen than a phone. Send it to yourself and pick it up on a laptop.
           </p>
 
           {/* Somewhere to go, for the one visitor who cannot do the thing the
-              page is for. A phone arriving from a link has no way to play, so
-              the repo and the site are the actions available: read now, star
-              it, come back at a desk. Without these the page is a wall. */}
+              page is for. Most people on a phone will play later or not at
+              all, so the first action is keeping the link: the share sheet
+              sends it to their own laptop, notes or messages, and nothing
+              about them reaches us. The map still works here. The star is
+              for the developers who'd rather bookmark the repo. */}
           <div className="flex flex-col gap-2">
+            <SendToSelf level={level} />
             <Link
               to="/computer"
               className="rounded-md border border-border bg-card px-4 py-2 text-sm font-medium no-underline transition-colors hover:bg-accent"
@@ -59,10 +62,11 @@ export function MobileNotice({ level }: { level: string }) {
               href="https://github.com/simtenHQ/simten"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium no-underline transition-colors hover:bg-accent"
+              onClick={ctaClick('github', 'desktop_only')}
+              className="mt-2 inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground no-underline hover:text-foreground"
             >
               <GitHubMark />
-              View on GitHub
+              Or star it on GitHub
             </a>
             <div className="mt-2 text-xs text-muted-foreground">
               Read more at{' '}
@@ -77,5 +81,37 @@ export function MobileNotice({ level }: { level: string }) {
         </div>
       </main>
     </div>
+  );
+}
+
+/**
+ * Hands the level's link to the phone's share sheet, or copies it where there
+ * is none. A cancelled share is not a send, so it isn't counted.
+ */
+function SendToSelf({ level }: { level: string }) {
+  const [copied, setCopied] = useState(false);
+  const send = async () => {
+    const url = `${window.location.origin}/computer/${level}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Simten', text: 'Build a computer in your browser', url });
+        track('link_sent', { level, method: 'share' });
+      } catch {
+        // Cancelled, or the sheet couldn't open: nothing was sent.
+      }
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    track('link_sent', { level, method: 'copy' });
+  };
+  return (
+    <button
+      type="button"
+      onClick={send}
+      className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition-colors hover:bg-foreground/90"
+    >
+      {copied ? 'Link copied' : 'Send this to yourself'}
+    </button>
   );
 }

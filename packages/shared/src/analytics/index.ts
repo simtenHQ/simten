@@ -42,6 +42,8 @@ export interface Events {
   level_left: { level: string; seconds: number; edited: boolean; attempts: number };
   /** A phone or narrow window shown the game's desktop-only notice. */
   desktop_only_shown: { level: string };
+  /** The desktop-only notice's link sent on: the share sheet, or copied. */
+  link_sent: { level: string; method: 'share' | 'copy' };
   level_submitted: {
     level: string;
     result: 'pass' | 'fail' | 'error';
@@ -182,8 +184,18 @@ async function load(app: App, internal: boolean): Promise<PostHog | null> {
     before_send: redact,
   });
   // `internal` only when it's true: a visitor's events don't carry it at all.
-  posthog.register({ app, country, ...(internal && { internal: true }) });
+  posthog.register({ app, country, display: displayMode(), ...(internal && { internal: true }) });
   return posthog;
+}
+
+/**
+ * `app` when opened from a home screen icon, without the browser's bars;
+ * `browser` otherwise. iOS reports it on `navigator`, everything else through
+ * the display-mode media query.
+ */
+function displayMode(): 'app' | 'browser' {
+  const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return ios || window.matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser';
 }
 
 /**

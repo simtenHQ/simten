@@ -98,7 +98,7 @@ function MapPage() {
   const level = candidate && solved.has(candidate.id) ? candidate : undefined;
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       <HeaderBar>
         <span className="text-sm text-muted-foreground">Build a computer</span>
         <div className="ml-auto flex items-center gap-3">
