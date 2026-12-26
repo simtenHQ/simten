@@ -538,12 +538,13 @@ export const LEVELS: Level[] = [
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand'],
-    stub: `// A circuit is built from two things:
-// - nodes: the circuits you are using
-// - connect: the wires between them
+    stub: `// This is your circuit as code.
+// nodes: the parts on the canvas
+// connect: the wires between them
 //
-// A wire reads left to right: \`a.out.to(n1.a)\` runs a wire from a's
-// 'out' port into n1's 'a' port.
+// Each wire you draw on the canvas
+// shows up below as a line, like
+// a.out.to(n1.a): a's out into n1's a.
 
 export default circuit('Nand1', {
   nodes: {
@@ -553,8 +554,6 @@ export default circuit('Nand1', {
     result: Led,
   },
   connect: ({ nodes: { a, b, n1, result } }) => [
-    // Drag from b's out to n1's b on the right, then from n1's out to
-    // result's in. Each wire you draw appears here as a line. Then hit Submit.
     a.out.to(n1.a),
   ],
 });
