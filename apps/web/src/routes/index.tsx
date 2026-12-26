@@ -10,6 +10,7 @@ import { Section, SectionHeading } from '@/components/SectionHeading';
 import { PONG_GRID, usePongSimulator } from '@/features/blog/pong-in-hardware/usePongSimulator';
 import { useSnakeSimulator } from '@/features/blog/snake-in-hardware/useSnakeSimulator';
 import { BentoFeatures } from '@/features/landing/BentoFeatures';
+import { CpuTile, SynthTile } from '@/features/landing/Showcase';
 import { GAME_FOCUS_RING } from '@/lib/game-keys';
 import { gameUrl } from '@/lib/game-url';
 import { pageHead, softwareApplicationLd } from '@/lib/seo';
@@ -91,7 +92,7 @@ function Actions({ location }: { location: string }) {
  * Simten is a TypeScript HDL, and the game is how you learn it. So the page
  * opens on what it is, shows a circuit and its code as one thing, then games
  * built from nothing but gates as proof, then what it does
- * for people who write code, and how far it goes. The deep dives (the Claude
+ * for people who write code, and how little it takes to start. The deep dives (the Claude
  * demo, the RV32I debugger, drill-down, time travel, Verilog) are on
  * /developers.
  */
@@ -147,11 +148,13 @@ function LandingPage() {
         <Section>
           <SectionHeading
             title="Built with Simten"
-            description="Snake and Pong, made from nothing but logic gates. No CPU, no software."
+            description="Games, sound and a CPU, all made from logic gates."
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <SnakeCard />
             <PongCard />
+            <SynthTile />
+            <CpuTile />
           </div>
         </Section>
       </Container>
@@ -159,26 +162,52 @@ function LandingPage() {
       <BentoFeatures />
 
       <Container>
-        {/* How far it goes. Stated as what's been built in Simten, not as the
-            tutorial's last level. */}
+        {/* The last questions before a click: is this different, and how much
+            setup does it take? Other HDLs need a simulator, a testbench
+            language and a toolchain; this needs a tab or one npm install. */}
         <Section>
-          <SectionHeading
-            title="How far it goes"
-            description="A pipelined RISC-V CPU built in Simten runs programs compiled from C, and passes the official RV32I test suite."
-            cta={
+          <SectionHeading title="Nothing to install" />
+          <ul className="max-w-2xl space-y-3 text-base text-muted-foreground">
+            <li>
+              <strong className="font-semibold text-foreground">In your browser.</strong> The
+              tutorial and the editor run in a tab.
+            </li>
+            <li>
+              <strong className="font-semibold text-foreground">In your code.</strong>{' '}
+              <code className="font-mono text-[14px] text-foreground">
+                npm install @simten/core
+              </code>
+              , then simulate and test circuits in Node.
+            </li>
+            <li>
+              <strong className="font-semibold text-foreground">With your AI assistant.</strong> Add
+              the{' '}
+              <Link
+                to="/docs/$"
+                params={{ _splat: 'mcp-integration' }}
+                onClick={ctaClick('docs', 'home-mcp')}
+                className="text-foreground underline underline-offset-2 hover:text-blue-500"
+              >
+                MCP server
+              </Link>{' '}
+              and Claude, Cursor or Codex can write, test and draw circuits for you.
+            </li>
+            <li>
+              <strong className="font-semibold text-foreground">On real hardware.</strong> Export to
+              Verilog and run it on an FPGA. The same parts built a{' '}
               <Link
                 to="/blog/rv32i-cpu"
                 onClick={ctaClick('blog', 'home-cpu')}
-                className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-foreground underline underline-offset-2 hover:text-blue-500"
               >
-                How the CPU works →
+                RISC-V CPU that runs C
               </Link>
-            }
-          />
-        </Section>
-
-        <Section>
-          <Actions location="home-end" />
+              .
+            </li>
+          </ul>
+          <div className="mt-8">
+            <Actions location="home-end" />
+          </div>
         </Section>
       </Container>
     </div>
