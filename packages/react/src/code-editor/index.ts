@@ -29,7 +29,7 @@ export {
   type NodeAdded,
   useAddNode,
 } from './AddNodeButton';
-export { applySourceChange } from './apply-change';
+export { applySourceChange, isApplyingSourceChange } from './apply-change';
 export {
   CodeEditor,
   type CodeEditorDiagnostic,

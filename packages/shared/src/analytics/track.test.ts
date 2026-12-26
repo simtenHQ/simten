@@ -69,7 +69,7 @@ describe('analytics', () => {
       vi.stubGlobal('fetch', fetch);
       const { startAnalytics, track } = await analytics();
       startAnalytics('game', { production: true });
-      track('level_edited', { level: 'nand', seconds: 3 });
+      track('level_edited', { level: 'nand', seconds: 3, via: 'canvas' });
       await Promise.resolve();
     }
     expect(fetch).not.toHaveBeenCalled();
