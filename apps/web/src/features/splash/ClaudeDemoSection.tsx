@@ -1087,35 +1087,35 @@ export function ClaudeDemoSection({
     <section className="hidden md:block pt-6 pb-16">
       <Container>
         {showActions && (
-        <div className="mb-6">
-          {/* Two actions, not three. Start building leads: the game is the way
+          <div className="mb-6">
+            {/* Two actions, not three. Start building leads: the game is the way
               in, one level at a time. The editor is the advanced mode, so it
               lives further down the page rather than here. The `claude mcp add`
               command left the hero too: it is a power-user detail. It needs a
               home further down the page; see ClaudeCTA, which is written but
               not currently rendered. */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* The game's own subdomain, so a plain anchor, same tab, as in the nav. */}
-            <a
-              href={gameUrl()}
-              onClick={ctaClick('game', 'home-hero')}
-              className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
-            >
-              Start building →
-            </a>
-            <Link
-              to="/docs/$"
-              params={{ _splat: '' }}
-              onClick={ctaClick('docs', 'home-hero')}
-              // Opaque fill, like the demo pills below: the breadboard grid
-              // shows through a transparent secondary button.
-              className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
-            >
-              {/* Says who it's for: "Learn more" sent players to npm install. */}
-              For developers →
-            </Link>
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* The game's own subdomain, so a plain anchor, same tab, as in the nav. */}
+              <a
+                href={gameUrl()}
+                onClick={ctaClick('game', 'home-hero')}
+                className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
+              >
+                Start building →
+              </a>
+              <Link
+                to="/docs/$"
+                params={{ _splat: '' }}
+                onClick={ctaClick('docs', 'home-hero')}
+                // Opaque fill, like the demo pills below: the breadboard grid
+                // shows through a transparent secondary button.
+                className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
+              >
+                {/* Says who it's for: "Learn more" sent players to npm install. */}
+                For developers →
+              </Link>
+            </div>
           </div>
-        </div>
         )}
 
         <div className="relative">
