@@ -16,7 +16,7 @@ import {
   SIMTEN_DARK,
   SIMTEN_LIGHT,
 } from '@simten/react/code-editor';
-import { nodeOpened, track } from '@simten/shared/analytics';
+import { ctaClick, nodeOpened, track } from '@simten/shared/analytics';
 import { Button } from '@simten/shared/primitives/button';
 import {
   ResizableHandle,
@@ -31,6 +31,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { ErrorDisplay } from '@/features/code-editor';
 import { ShareDialog } from '@/features/share/ShareDialog';
 import { type MCPRunStart, useMCPConnection } from '@/hooks/useMCPConnection';
+import { gameUrl } from '@/lib/game-url';
 import { useUrlParam } from '@/lib/url-param';
 import { CATEGORY_COLORS, CATEGORY_LABELS, EXAMPLES, type ExampleCircuit } from '../examples';
 import { VerilogImportSheet } from './VerilogImportSheet';
@@ -433,9 +434,19 @@ export function EditorWorkspace({
           brandHref={standalone ? 'https://simten.dev' : undefined}
           right={
             <div className="flex flex-1 items-center gap-2 justify-end pl-3">
-              <span className="text-sm font-semibold text-foreground/80 mr-auto pl-2 border-l border-border">
-                Editor
-              </span>
+              <div className="mr-auto flex items-center gap-3 pl-2 border-l border-border">
+                <span className="text-sm font-semibold text-foreground/80">Editor</span>
+                {/* People reach the editor from blog posts without having played. */}
+                {!standalone && (
+                  <a
+                    href={gameUrl()}
+                    onClick={ctaClick('game', 'editor')}
+                    className="hidden md:inline text-xs text-muted-foreground no-underline hover:text-foreground"
+                  >
+                    New here? Start building &rarr;
+                  </a>
+                )}
+              </div>
 
               {!standalone && (
                 <>
