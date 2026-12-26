@@ -127,6 +127,7 @@ export function useLevelGuide({
   level,
   welcome,
   onChoose,
+  onClose,
   step,
 }: {
   ready: boolean;
@@ -134,22 +135,22 @@ export function useLevelGuide({
   level: string;
   welcome: Welcome | null;
   onChoose: (choice: OnboardingChoice) => void;
+  /** The guide's ×, on a step after the welcome. */
+  onClose: () => void;
   step: number | null;
 }) {
-  // Closing a step ends the guide for this visit.
-  const [dismissed, setDismissed] = useState(false);
   const guide = useRef<Driver | null>(null);
   const root = useRef<Root | null>(null);
   // The welcome card renders from these, so a choice always reads the latest.
-  const latest = useRef({ welcome, onChoose, step, level });
-  latest.current = { welcome, onChoose, step, level };
+  const latest = useRef({ welcome, onChoose, onClose, step, level });
+  latest.current = { welcome, onChoose, onClose, step, level };
 
   // driver.js step 0 is the welcome, then the canvas, then Submit.
   const want = !ready
     ? null
     : welcome
       ? 0
-      : step !== null && !dismissed
+      : step !== null
         ? DRIVER_STEP[LEVEL_ONE_STEPS[step].target]
         : null;
 
@@ -243,11 +244,11 @@ export function useLevelGuide({
         overlayClickBehavior: 'none',
         allowKeyboardControl: false,
         onDestroyStarted: () => {
-          const { welcome, onChoose, step, level } = latest.current;
+          const { welcome, onChoose, onClose, step, level } = latest.current;
           if (g.getActiveIndex() === 0 && welcome) onChoose('closed');
           else {
-            setDismissed(true);
             if (step !== null) track('guide_closed', { level, step: step + 1 });
+            onClose();
           }
           g.destroy();
         },

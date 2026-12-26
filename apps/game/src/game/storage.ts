@@ -66,22 +66,30 @@ export function writeStored<T>(key: string, data: T): void {
 export const LEGACY_INTRO_SEEN_KEY = 'simten:game:intro-seen';
 
 /**
- * Whether the player has met the front door: answered or closed the
- * onboarding card, or (before the card) finished or closed the page tour.
- * Until then, the first level page they open shows the card.
- *
- * One flag for both, so nobody who sat through the tour is shown the card, and
- * the newcomer redirect in `newcomer.ts` keeps reading the one key.
+ * How the player answered the welcome. Until they do, the first level page
+ * they open shows it. The newcomer redirect in `newcomer.ts` reads this key
+ * too, and only asks whether it is set.
  */
 export const ONBOARDED_KEY = 'simten:game:onboarded';
 
-export function isOnboarded(): boolean {
-  // Players from before the tour dismissed the old welcome dialog instead.
-  return readStored(ONBOARDED_KEY, false) || readStored(LEGACY_INTRO_SEEN_KEY, false);
+/** `start`: show level 1's guide. `closed`: they said no, so never. */
+export type OnboardingAnswer = 'start' | 'closed';
+
+export function readOnboarding(): OnboardingAnswer | undefined {
+  const stored = readStored<unknown>(ONBOARDED_KEY, undefined);
+  if (stored === 'start' || stored === 'closed') return stored;
+  // `true`, and the dialog from before the tour, predate keeping the answer.
+  // Those players were shown the guide, so they still are.
+  if (stored === true || readStored(LEGACY_INTRO_SEEN_KEY, false)) return 'start';
+  return undefined;
 }
 
-export function markOnboarded(): void {
-  writeStored(ONBOARDED_KEY, true);
+export function writeOnboarding(answer: OnboardingAnswer): void {
+  writeStored(ONBOARDED_KEY, answer);
+}
+
+export function isOnboarded(): boolean {
+  return readOnboarding() !== undefined;
 }
 
 /**

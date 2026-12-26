@@ -6,13 +6,20 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import {
+  answerFor,
   LEVEL_ONE_STEPS,
   levelOneHint,
   levelOneStep,
-  shouldShowOnboarding,
+  onboardingView,
   welcomeFor,
 } from '../onboarding';
-import { LEGACY_INTRO_SEEN_KEY, markOnboarded, ONBOARDED_KEY, writeStored } from '../storage';
+import {
+  LEGACY_INTRO_SEEN_KEY,
+  ONBOARDED_KEY,
+  readOnboarding,
+  writeOnboarding,
+  writeStored,
+} from '../storage';
 
 function installStorage() {
   const store = new Map<string, string>();
@@ -33,29 +40,57 @@ afterEach(() => {
 const first = LEVELS[0];
 const third = LEVELS[2];
 
-describe('shouldShowOnboarding', () => {
-  it('shows the welcome to a fresh browser', () => {
+describe('readOnboarding', () => {
+  it('is unanswered in a fresh browser, so the welcome shows', () => {
     installStorage();
-    expect(shouldShowOnboarding()).toBe(true);
+    expect(readOnboarding()).toBeUndefined();
   });
 
-  it('shows it once: any answer marks it seen', () => {
+  it('keeps the answer', () => {
     const store = installStorage();
-    markOnboarded();
+    writeOnboarding('closed');
     expect(store.has(ONBOARDED_KEY)).toBe(true);
-    expect(shouldShowOnboarding()).toBe(false);
+    expect(readOnboarding()).toBe('closed');
   });
 
-  it('skips players who already saw the tour', () => {
+  it('reads the old `true` flag as Start building', () => {
     installStorage();
     writeStored(ONBOARDED_KEY, true);
-    expect(shouldShowOnboarding()).toBe(false);
+    expect(readOnboarding()).toBe('start');
   });
 
-  it('skips players who dismissed the welcome dialog from before the tour', () => {
+  it('reads the dialog from before the tour as Start building', () => {
     installStorage();
     writeStored(LEGACY_INTRO_SEEN_KEY, true);
-    expect(shouldShowOnboarding()).toBe(false);
+    expect(readOnboarding()).toBe('start');
+  });
+});
+
+describe('answerFor', () => {
+  it('declines the guide only on ×', () => {
+    expect(answerFor('closed')).toBe('closed');
+    expect(answerFor('start')).toBe('start');
+    expect(answerFor('level-1')).toBe('start');
+    expect(answerFor('this-level')).toBe('start');
+  });
+});
+
+describe('onboardingView', () => {
+  it('shows the welcome until it is answered, and no guide under it', () => {
+    expect(onboardingView(undefined, 0)).toBe('welcome');
+  });
+
+  it('shows the guide step after Start building', () => {
+    expect(onboardingView('start', 1)).toBe(1);
+  });
+
+  it('shows nothing once level 1 is done, or off level 1', () => {
+    expect(onboardingView('start', null)).toBeNull();
+  });
+
+  it('shows no guide after ×, on the welcome or the guide', () => {
+    expect(onboardingView('closed', 0)).toBeNull();
+    expect(onboardingView('closed', 3)).toBeNull();
   });
 });
 
