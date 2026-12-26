@@ -111,6 +111,11 @@ export function SiteFooter() {
 
             <Col heading="Developers">
               <li>
+                <Link to="/developers" className={linkClass}>
+                  Overview
+                </Link>
+              </li>
+              <li>
                 <Link to="/circuit" className={linkClass}>
                   Circuit editor
                 </Link>

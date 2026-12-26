@@ -928,6 +928,8 @@ const HeroBrowserWindow = forwardRef<HeroBrowserWindowHandle, { canvasReady?: bo
 interface ClaudeDemoSectionProps {
   /** Called once when the scripted demo finishes playing. */
   onComplete?: () => void;
+  /** The Start building and For developers buttons above the demo. @default true */
+  showActions?: boolean;
   /**
    * When true, the scripted demo auto-plays immediately on mount regardless
    * of scroll position. Defaults to false; the demo waits until its desktop
@@ -937,7 +939,11 @@ interface ClaudeDemoSectionProps {
   autoPlay?: boolean;
 }
 
-export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSectionProps) {
+export function ClaudeDemoSection({
+  onComplete,
+  autoPlay = false,
+  showActions = true,
+}: ClaudeDemoSectionProps) {
   const [demoComplete, setDemoComplete] = useState(false);
   const [expanded, setExpanded] = useState(false);
   // Gates the canvas mount inside HeroBrowserWindow: stays false until
@@ -1080,6 +1086,7 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
   return (
     <section className="hidden md:block pt-6 pb-16">
       <Container>
+        {showActions && (
         <div className="mb-6">
           {/* Two actions, not three. Start building leads: the game is the way
               in, one level at a time. The editor is the advanced mode, so it
@@ -1109,6 +1116,7 @@ export function ClaudeDemoSection({ onComplete, autoPlay = false }: ClaudeDemoSe
             </Link>
           </div>
         </div>
+        )}
 
         <div className="relative">
           <div
