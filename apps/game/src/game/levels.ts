@@ -538,7 +538,7 @@ export const LEVELS: Level[] = [
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand'],
-    stub: `// This is your circuit, as code.
+    stub: `// This is your circuit as code.
 // nodes: the parts on the canvas
 // connect: the wires between them
 //
