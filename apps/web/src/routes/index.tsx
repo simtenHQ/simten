@@ -1,10 +1,15 @@
+import { circuit } from '@simten/core';
+import { And, Led, Switch, Xor } from '@simten/core/std';
 import { ctaClick } from '@simten/shared/analytics';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef } from 'react';
+import { CircuitCard } from '@/components/CircuitCard';
 import { Container } from '@/components/Container';
+import { HighlightedCode } from '@/components/HighlightedCode';
 import { Section, SectionHeading } from '@/components/SectionHeading';
 import { PONG_GRID, usePongSimulator } from '@/features/blog/pong-in-hardware/usePongSimulator';
 import { useSnakeSimulator } from '@/features/blog/snake-in-hardware/useSnakeSimulator';
+import { BentoFeatures } from '@/features/landing/BentoFeatures';
 import { GAME_FOCUS_RING } from '@/lib/game-keys';
 import { gameUrl } from '@/lib/game-url';
 import { pageHead, softwareApplicationLd } from '@/lib/seo';
@@ -12,10 +17,10 @@ import { pageHead, softwareApplicationLd } from '@/lib/seo';
 export const Route = createFileRoute('/')({
   head: () => ({
     ...pageHead({
-      title: 'Simten | Build a computer in your browser',
+      title: 'Simten | Digital circuits in TypeScript',
       titleExact: true,
       description:
-        'Wire logic gates into a working CPU, level by level, in your browser. Free, nothing to install. The same circuits export to Verilog and run on a real FPGA.',
+        'Learn how a computer works by building one, gate by gate. Draw circuits or write them in TypeScript, then run them in the browser, in Node or on an FPGA.',
       path: '/',
     }),
     scripts: [softwareApplicationLd()],
@@ -24,60 +29,153 @@ export const Route = createFileRoute('/')({
 });
 
 /**
- * The home page has one job: get a newcomer into level 1. The pitch, the
- * games made of gates as proof, and how far the same parts go. Everything
- * for people who write code is on /developers, behind "For developers".
+ * The circuit shown beside its own code: a half adder written as the
+ * tutorial writes circuits, switches and lights as nodes, so the drawing
+ * shows exactly the gates the code lists. (One with inputs and outputs of
+ * its own draws as a closed box.)
+ */
+const HalfAdder = circuit('HalfAdder', {
+  nodes: { a: Switch, b: Switch, xor1: Xor, and1: And, sum: Led, carry: Led },
+  connect: ({ nodes: { a, b, xor1, and1, sum, carry } }) => [
+    a.out.to(xor1.a, and1.a),
+    b.out.to(xor1.b, and1.b),
+    xor1.out.to(sum.in),
+    and1.out.to(carry.in),
+  ],
+});
+
+const HALF_ADDER_CODE = `export default circuit('HalfAdder', {
+  nodes: {
+    a: Switch,
+    b: Switch,
+    xor1: Xor,
+    and1: And,
+    sum: Led,
+    carry: Led,
+  },
+  connect: ({ nodes: { a, b, xor1, and1, sum, carry } }) => [
+    a.out.to(xor1.a, and1.a),
+    b.out.to(xor1.b, and1.b),
+    xor1.out.to(sum.in),
+    and1.out.to(carry.in),
+  ],
+});`;
+
+/** The tutorial's chapters, from the game's own levels. */
+const LADDER: { name: string; what: string }[] = [
+  { name: 'Gates', what: 'from one NAND' },
+  { name: 'Arithmetic', what: 'up to an ALU' },
+  { name: 'Memory', what: 'latches to registers' },
+  { name: 'A CPU', what: 'runs your instructions' },
+  { name: 'An FPGA', what: 'export to Verilog' },
+];
+
+/** The two ways in: the tutorial for anyone, the docs for people who'd rather read. */
+function Actions({ location }: { location: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <a
+        href={gameUrl()}
+        onClick={ctaClick('game', location)}
+        className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
+      >
+        Learn by building a computer →
+      </a>
+      <Link
+        to="/docs/$"
+        params={{ _splat: '' }}
+        onClick={ctaClick('docs', location)}
+        className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
+      >
+        Read the docs →
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Simten is a TypeScript HDL, and the game is how you learn it. So the page
+ * opens on what it is, shows a circuit and its code as one thing, then the
+ * tutorial's ladder with games built from gates as proof, then what it does
+ * for people who write code, and how far it goes. The deep dives (the Claude
+ * demo, the RV32I debugger, drill-down, time travel, Verilog) are on
+ * /developers.
  */
 function LandingPage() {
   return (
     <div className="breadboard text-foreground">
-      <Container className="pt-10 pb-8">
+      <Container className="pt-10 pb-6">
         <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.05] text-foreground">
-          Build a computer in your browser.
+          Digital circuits, in TypeScript.
         </h1>
         <p className="mt-4 text-base md:text-lg text-muted-foreground max-w-2xl">
-          Wire logic gates into a working CPU, level by level. When wiring gets slow, write it as
-          code.
+          Learn how a computer works by building one, gate by gate. Draw it or code it, then run it
+          in the browser, in Node or on an FPGA.
         </p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Free, nothing to install. The same circuits run on a real FPGA.
-        </p>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <a
-            href={gameUrl()}
-            onClick={ctaClick('game', 'home-hero')}
-            className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
-          >
-            Start building →
-          </a>
-          <Link
-            to="/developers"
-            onClick={ctaClick('developers', 'home-hero')}
-            className="inline-flex items-center rounded-full border border-border bg-card hover:bg-muted transition-colors px-5 py-3 text-sm font-medium text-foreground"
-          >
-            For developers →
-          </Link>
+        <div className="mt-6">
+          <Actions location="home-hero" />
         </div>
-        {/* The game needs a wider screen; a phone gets a page that offers to
-            send the link on, so say so before the tap, not after. */}
-        <p className="mt-3 text-xs text-muted-foreground md:hidden">Best on a laptop or tablet.</p>
+        {/* The tutorial needs a wider screen; a phone gets a page that offers
+            to send the link on, so say so before the tap, not after. */}
+        <p className="mt-3 text-xs text-muted-foreground md:hidden">
+          The tutorial is best on a laptop or tablet.
+        </p>
       </Container>
 
       <Container>
-        <Section className="pt-4 md:pt-6">
-          <SectionHeading title="Games made of logic gates. No CPU." />
+        {/* The reveal: what you wire is real code. Shown, not claimed. */}
+        <Section className="pt-4 md:pt-6 pb-4 md:pb-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div
+              className="rounded-lg border border-border bg-card overflow-hidden"
+              style={{ height: 300 }}
+            >
+              <CircuitCard circuit={HalfAdder} height={300} />
+            </div>
+            <div className="rounded-lg border border-border bg-card overflow-hidden">
+              <div className="px-3 py-1.5 border-b border-border text-[10px] text-muted-foreground font-mono">
+                half-adder.ts
+              </div>
+              <HighlightedCode
+                code={HALF_ADDER_CODE}
+                className="px-4 py-3 text-[11px] font-mono leading-relaxed overflow-x-auto m-0"
+              />
+            </div>
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            The same half adder, drawn and in code. Flip a switch.
+          </p>
+        </Section>
+
+        <Section>
+          <SectionHeading title="What you build" />
+          <ol className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {LADDER.map((step) => (
+              <li key={step.name} className="rounded-lg border border-border bg-card px-4 py-3">
+                <div className="text-sm font-semibold text-foreground">{step.name}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">{step.what}</div>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
             <SnakeCard />
             <PongCard />
           </div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Snake and Pong, built from nothing but gates. No CPU.
+          </p>
         </Section>
+      </Container>
 
-        {/* How far the same parts go. Stated as what's been built in Simten,
-            not as the game's last level, which doesn't reach it yet. */}
+      <BentoFeatures />
+
+      <Container>
+        {/* How far it goes. Stated as what's been built in Simten, not as the
+            tutorial's last level. */}
         <Section>
           <SectionHeading
-            title="How far gates go"
-            description="A pipelined RISC-V CPU, built in Simten from the same kind of parts, runs programs compiled from C. It passes the official RV32I test suite."
+            title="How far it goes"
+            description="A pipelined RISC-V CPU built in Simten runs programs compiled from C, and passes the official RV32I test suite."
             cta={
               <Link
                 to="/blog/rv32i-cpu"
@@ -88,6 +186,10 @@ function LandingPage() {
               </Link>
             }
           />
+        </Section>
+
+        <Section>
+          <Actions location="home-end" />
         </Section>
       </Container>
     </div>
