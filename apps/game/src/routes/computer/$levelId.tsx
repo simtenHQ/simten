@@ -4,6 +4,7 @@
 
 import { type CircuitIR, elaborate } from '@simten/core/internal';
 import {
+  type CanvasPoint,
   CircuitCanvas,
   ClockControls,
   portWidths,
@@ -22,6 +23,7 @@ import {
   registerSimtenThemes,
   removeWire,
   SIMTEN_DARK,
+  useAddNode,
   useSourceEdits,
 } from '@simten/react/code-editor';
 import { nodeOpened, track } from '@simten/shared/analytics';
@@ -553,6 +555,22 @@ function PlayLevel({ level }: { level: Level }) {
   // "+ Add node" offers the circuits the level hands over, then the gates it
   // allows, as two groups, so nothing it adds is refused.
   const menu = useMemo(() => [givenCircuits(level), level.allowed], [level]);
+  // A part dragged out of the Add node menu onto the canvas stays where it's let go.
+  const { add: addNode, problem: dropProblem } = useAddNode(editor);
+  const dropPart = useCallback(
+    (circuit: string, at: CanvasPoint) => {
+      const added = addNode(circuit);
+      if (!added) return;
+      place({ ...placements, [added.name]: at });
+      track('node_added', {
+        level: level.id,
+        circuit,
+        seconds: secondsSince(visit.current.opened),
+        via: 'dragged',
+      });
+    },
+    [addNode, place, placements, level.id],
+  );
   const intellisense = useMemo(
     () => ({
       globals: false,
@@ -713,6 +731,7 @@ function PlayLevel({ level }: { level: Level }) {
                       onNodeOpen={onNodeOpen}
                       onWire={wire}
                       onUnwire={unwire}
+                      onDropPart={dropPart}
                       toolbar={
                         <div className="flex min-w-0 items-center gap-2">
                           <AddNodeButton
@@ -724,10 +743,11 @@ function PlayLevel({ level }: { level: Level }) {
                                 level: level.id,
                                 circuit,
                                 seconds: secondsSince(visit.current.opened),
+                                via: 'menu',
                               })
                             }
                           />
-                          <EditProblem problem={wiring.problem} />
+                          <EditProblem problem={wiring.problem ?? dropProblem} />
                         </div>
                       }
                     />

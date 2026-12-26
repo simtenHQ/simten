@@ -38,6 +38,7 @@ import { CompositeInspectorDialog } from './CompositeInspectorDialog';
 import { resolveDrillTarget } from './drill-target';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
+import type { CanvasPoint } from './PartDrop';
 import { hasPorts, portsView, withPortCircuits } from './ports-view';
 import { rectOfNode } from './reveal';
 import { type SideNode, sideNodes } from './side-nodes';
@@ -112,6 +113,13 @@ export interface CircuitCanvasProps {
    */
   toolbar?: ReactNode;
   /**
+   * Takes parts dragged onto the canvas, by mouse or touch, from the items
+   * of an `AddNodeButton` in `toolbar` (or any `DraggablePart` in it): called
+   * with the circuit and the point it was let go at, in the coordinates
+   * `placements` uses, so placing the new node there keeps it there.
+   */
+  onDropPart?: (circuit: string, at: CanvasPoint) => void;
+  /**
    * Turns wiring on: a wire drawn from an output pin to an input pin, by
    * dragging or by tapping one then the other, is reported here, by node name
    * and port. Pair it with `insertWire` from `@simten/react/code-editor`, and
@@ -185,6 +193,7 @@ export function CircuitCanvas({
   openNode,
   onOpenNodeChange,
   toolbar,
+  onDropPart,
   onWire,
   onUnwire,
 }: CircuitCanvasProps): ReactElement {
@@ -359,6 +368,7 @@ export function CircuitCanvas({
           draggable={draggable}
           autoLayout={autoLayout}
           toolbar={toolbar}
+          onDropPart={onDropPart}
           // On a circuit drawn whole, canvas nodes are the circuit's own nodes.
           onWire={drawn === circuit ? onWire : undefined}
           onUnwire={drawn === circuit ? onUnwire : undefined}
