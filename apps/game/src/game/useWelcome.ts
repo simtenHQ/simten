@@ -1,49 +1,55 @@
 /**
- * When the welcome shows in the canvas bar, and what each choice in it does.
+ * The welcome's timing and answers. What shows is `onboardingView`'s call.
  *
- * Shown once per browser (`shouldShowOnboarding`), a beat after `ready` so it
- * lands on a page that has finished fading in. Any answer, closing it
- * included, counts as seen.
+ * Shown once per browser, a beat after `ready` so it lands on a page that has
+ * finished fading in. Its answer is kept: Start building (or either button on
+ * a later level) means show level 1's guide; × on it, or on the guide, means
+ * no guide, for good.
  */
 
 import { track } from '@simten/shared/analytics';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { LEVELS } from './levels';
-import { type OnboardingChoice, shouldShowOnboarding } from './onboarding';
-import { markOnboarded } from './storage';
+import { answerFor, type OnboardingChoice } from './onboarding';
+import { type OnboardingAnswer, readOnboarding, writeOnboarding } from './storage';
 
 /** Long enough for the page's fade-in (150ms) to finish first. */
 const SHOW_DELAY_MS = 200;
 
 export function useWelcome(ready: boolean, levelId: string) {
+  const [answer, setAnswer] = useState<OnboardingAnswer | undefined>(readOnboarding);
   const [open, setOpen] = useState(false);
-  // True from the start for a newcomer, so the hints wait for the welcome
-  // rather than showing first and being replaced by it a moment later.
-  const [pending, setPending] = useState(() => shouldShowOnboarding());
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!ready || !shouldShowOnboarding()) return;
+    if (!ready || answer !== undefined) return;
     const timer = window.setTimeout(() => {
       setOpen(true);
       track('onboarding_shown', { level: levelId });
     }, SHOW_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [ready, levelId]);
+  }, [ready, levelId, answer]);
+
+  const keep = useCallback((next: OnboardingAnswer) => {
+    writeOnboarding(next);
+    setAnswer(next);
+    setOpen(false);
+  }, []);
 
   const choose = useCallback(
     (choice: OnboardingChoice) => {
-      markOnboarded();
-      setOpen(false);
-      setPending(false);
+      keep(answerFor(choice));
       track('onboarding_chosen', { level: levelId, choice });
       if (choice === 'level-1') {
         void navigate({ to: '/computer/$levelId', params: { levelId: LEVELS[0].id } });
       }
     },
-    [levelId, navigate],
+    [keep, levelId, navigate],
   );
 
-  return { open, pending, choose };
+  /** The guide's own ×. */
+  const closeGuide = useCallback(() => keep('closed'), [keep]);
+
+  return { answer, open, choose, closeGuide };
 }

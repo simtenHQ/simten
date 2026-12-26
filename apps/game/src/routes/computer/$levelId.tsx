@@ -50,11 +50,10 @@ import { plainError } from '../../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
 import { nameDiagnostics } from '../../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../../game/levels';
-import { isFirstLevel, LEVEL_ONE_STEPS, welcomeFor } from '../../game/onboarding';
+import { isFirstLevel, LEVEL_ONE_STEPS, onboardingView, welcomeFor } from '../../game/onboarding';
 import {
   clearDraft,
   clearLayout,
-  isOnboarded,
   type Layout,
   markIntroSeen,
   readDrafts,
@@ -352,9 +351,9 @@ function PlayLevel({ level }: { level: Level }) {
 
   // The level intro waits until the welcome is over.
   useEffect(() => {
-    if (!revealed || welcome.open || !isOnboarded()) return;
+    if (!revealed || welcome.open || welcome.answer === undefined) return;
     if (level.intro && !readSeenIntros().includes(level.id)) setIntroOpen(true);
-  }, [level.id, level.intro, revealed, welcome.open]);
+  }, [level.id, level.intro, revealed, welcome.open, welcome.answer]);
 
   const dismissIntro = useCallback(() => {
     markIntroSeen(level.id);
@@ -442,18 +441,18 @@ function PlayLevel({ level }: { level: Level }) {
       ? null
       : state.definitions;
   const levelOne = useLevelOneStep(level.id, level.inputs, source, result?.status === 'pass');
+  const view = onboardingView(welcome.answer, levelOne.step);
+  const guideStep = typeof view === 'number' ? view : null;
   useLevelGuide({
     ready: revealed,
     level: level.id,
     welcome: welcome.open ? welcomeFor(level) : null,
     onChoose: welcome.choose,
-    step: welcome.pending ? null : levelOne.step,
+    onClose: welcome.closeGuide,
+    step: guideStep,
   });
   // The Submit step lights up the truth table below it, so the spec must be open.
-  const onSubmitStep =
-    !welcome.pending &&
-    levelOne.step !== null &&
-    LEVEL_ONE_STEPS[levelOne.step]?.target === 'submit';
+  const onSubmitStep = guideStep !== null && LEVEL_ONE_STEPS[guideStep]?.target === 'submit';
   useEffect(() => {
     if (!onSubmitStep) return;
     setSpecOpen(true);

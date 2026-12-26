@@ -14,7 +14,7 @@
  */
 
 import { LEVELS, levelIndex } from './levels';
-import { isOnboarded } from './storage';
+import type { OnboardingAnswer } from './storage';
 import type { Level } from './types';
 
 /** What the player picked in the welcome. `closed` is its ×. */
@@ -38,9 +38,23 @@ export function isFirstLevel(levelId: string): boolean {
   return LEVELS[0]?.id === levelId;
 }
 
-/** Whether the welcome is still to be shown in this browser. Anyone who saw the old tour or welcome has been onboarded. */
-export function shouldShowOnboarding(): boolean {
-  return !isOnboarded();
+/** The answer a welcome choice stores: only its × declines the guide. */
+export function answerFor(choice: OnboardingChoice): OnboardingAnswer {
+  return choice === 'closed' ? 'closed' : 'start';
+}
+
+/**
+ * What the level page shows: the welcome, level 1's guide at `step`, or
+ * nothing. The one place that decides it. `step` is null off level 1, once it
+ * has passed, or for someone who solved it before.
+ */
+export function onboardingView(
+  answer: OnboardingAnswer | undefined,
+  step: number | null,
+): 'welcome' | number | null {
+  if (answer === undefined) return 'welcome';
+  if (answer === 'closed') return null;
+  return step;
 }
 
 /**
