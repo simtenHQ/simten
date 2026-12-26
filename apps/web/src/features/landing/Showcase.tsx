@@ -1,5 +1,5 @@
 /**
- * Showcase tiles beside Snake and Pong on the home page: the synthesiser and
+ * Showcase tiles beside Snake and Pong on the home page: the synthesizer and
  * the RISC-V CPU, the same shape as the game cards, so "Built with Simten"
  * reads as a range rather than two games.
  *
@@ -98,7 +98,7 @@ function LiveSynth({ wave, setWave }: { wave: number; setWave: (w: number) => vo
   useEffect(() => () => stopRef.current(), []);
   return (
     <Tile
-      name="Synthesiser"
+      name="Synthesizer"
       detail="an oscillator, a wavetable ROM and an envelope · sound out"
       post="/blog/synth-in-hardware"
       location="home-synth"
@@ -156,7 +156,7 @@ export function SynthTile() {
         <LiveSynth wave={wave} setWave={setWave} />
       ) : (
         <Tile
-          name="Synthesiser"
+          name="Synthesizer"
           detail="an oscillator, a wavetable ROM and an envelope · sound out"
           post="/blog/synth-in-hardware"
           location="home-synth"

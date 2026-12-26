@@ -148,7 +148,7 @@ function LandingPage() {
         <Section>
           <SectionHeading
             title="Built with Simten"
-            description="Games, synthesisers and CPUs, all made from logic gates."
+            description="Games, synthesizers and CPUs, all made from logic gates."
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <SnakeCard />
