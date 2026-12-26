@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
 /**
- * The parts strip draws circuits as the nodes they become (`pictureOf`,
+ * The Add node menu draws circuits as the nodes they become (`pictureOf`,
  * `NodePicture`), off any canvas: no React Flow store, no live handles.
  */
 
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pictureOf } from '../circuit-to-flow';
-import { NodePicture } from '../PartsPalette';
+import { NodePicture } from '../PartDrop';
 
 afterEach(cleanup);
 

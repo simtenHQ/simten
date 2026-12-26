@@ -66,8 +66,8 @@ export interface Events {
     level: string;
     circuit: string;
     seconds: number;
-    /** From the Add node menu, or the parts strip: dragged onto the canvas, or tapped. */
-    via: 'menu' | 'dragged' | 'tapped';
+    /** Picked from the Add node menu, or dragged out of it onto the canvas. */
+    via: 'menu' | 'dragged';
   };
   /** A wire drawn on the canvas into the level's code, and how long after opening the level. */
   wire_added: { level: string; seconds: number };

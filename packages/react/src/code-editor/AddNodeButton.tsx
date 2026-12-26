@@ -2,15 +2,31 @@
  * "+ Add node": a button and menu of circuits that adds a node of the chosen one
  * to the circuit in a CodeEditor, and destructures it in `connect`, ready to
  * wire. The edit goes through Monaco, so ⌘Z takes it back out.
+ *
+ * Each circuit is drawn as the node it becomes. In a canvas's `toolbar`, on a
+ * canvas with `onDropPart`, the drawings can also be dragged out onto the
+ * canvas to place them; the menu fades while one is, and closes after.
  */
 
 import { type CircuitDefinitions, getStdLibrary } from '@simten/core/internal';
-import { Plus } from 'lucide-react';
+import { GripVertical, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { type KeyboardEvent, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { DraggablePart, NodePicture, usePartDrag } from '../canvas/PartDrop';
 import type { CodeEditorHandle } from './CodeEditor';
 import { insertNode } from './insert-node';
 import { EditProblem, useSourceEdits } from './useSourceEdits';
+
+/** How big the menu draws each circuit, against the canvas's own size. */
+const PICTURE_SCALE = 0.45;
 
 export interface NodeAdded {
   /** The circuit chosen, such as `Nand`. */
@@ -89,6 +105,18 @@ export function AddNodeButton({
   const [query, setQuery] = useState('');
   const { problem, add: addNode } = useAddNode(editor, { into, onAdded });
   const list = useRef<HTMLDivElement>(null);
+  // A part dragged out of the menu: it fades while the part is carried, and
+  // closes once it's let go, wherever that was.
+  const drag = usePartDrag();
+  const dragging = drag?.dragging ?? null;
+  const carried = useRef(false);
+  useEffect(() => {
+    if (dragging) carried.current = true;
+    else if (carried.current) {
+      carried.current = false;
+      setOpen(false);
+    }
+  }, [dragging]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -143,7 +171,7 @@ export function AddNodeButton({
             align="start"
             sideOffset={4}
             onKeyDown={onKeyDown}
-            className="z-50 w-64 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+            className={`z-50 w-72 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md transition-opacity ${dragging ? 'pointer-events-none opacity-0' : ''}`}
           >
             <input
               type="search"
@@ -160,6 +188,11 @@ export function AddNodeButton({
               aria-label="Search"
               className="mb-1 w-full rounded-sm border border-border bg-background px-2 py-1 text-xs outline-none focus:border-ring"
             />
+            {drag && (
+              <p className="px-2 pb-1 text-[11px] text-muted-foreground">
+                Click to add, or drag onto the canvas.
+              </p>
+            )}
             <div ref={list} role="menu" aria-label="Add node" className="max-h-72 overflow-y-auto">
               {shown.map((section, i) => (
                 <div key={section.join()} role="group">
@@ -167,25 +200,45 @@ export function AddNodeButton({
                   {section.map((circuit) => {
                     const ports = portsOf(definitions, circuit);
                     return (
-                      <button
-                        key={circuit}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => add(circuit)}
-                        className="flex w-full items-baseline justify-between gap-3 rounded-sm px-2 py-1 text-left font-mono text-xs outline-none hover:bg-accent focus:bg-accent"
-                      >
-                        <span>{circuit}</span>
-                        {ports && (
-                          // What to wire it by: shown, not read out with the name.
-                          <span
-                            aria-hidden="true"
-                            title={ports}
-                            className="truncate text-[11px] text-muted-foreground"
+                      <DraggablePart key={circuit} circuit={circuit}>
+                        {(handle) => (
+                          <button
+                            {...handle.props}
+                            ref={handle.ref}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => add(circuit)}
+                            // `touch-action: none`, or a touch drag scrolls the menu.
+                            className={`flex w-full touch-none items-center gap-2 rounded-sm px-2 py-1 text-left font-mono text-xs outline-none hover:bg-accent focus:bg-accent ${drag ? 'cursor-grab active:cursor-grabbing' : ''}`}
                           >
-                            {ports}
-                          </span>
+                            <span className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden">
+                              <span style={{ zoom: PICTURE_SCALE }}>
+                                <NodePicture circuit={circuit} definitions={definitions} />
+                              </span>
+                            </span>
+                            <span>{circuit}</span>
+                            {drag ? (
+                              // The sign it can be dragged, where there's no cursor to say so.
+                              <GripVertical
+                                aria-hidden="true"
+                                className="ml-auto h-4 w-4 shrink-0 text-muted-foreground"
+                                strokeWidth={1.5}
+                              />
+                            ) : (
+                              ports && (
+                                // What to wire it by: shown, not read out with the name.
+                                <span
+                                  aria-hidden="true"
+                                  title={ports}
+                                  className="ml-auto truncate text-[11px] text-muted-foreground"
+                                >
+                                  {ports}
+                                </span>
+                              )
+                            )}
+                          </button>
                         )}
-                      </button>
+                      </DraggablePart>
                     );
                   })}
                 </div>

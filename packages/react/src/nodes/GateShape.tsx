@@ -1,4 +1,5 @@
 import { Position } from '@xyflow/react';
+import { useContext } from 'react';
 import {
   inputHandleClass,
   outputHandleClass,
@@ -15,7 +16,7 @@ import {
 } from './gate-shapes';
 import type { NodeData } from './NodeData';
 import { OpenButton } from './OpenButton';
-import { Pin } from './Pin';
+import { PictureContext, Pin } from './Pin';
 
 interface GateShapeProps {
   componentRef: string;
@@ -51,6 +52,8 @@ export function GateShape({
   opens,
 }: GateShapeProps) {
   const height = gateHeight(inputPorts.length);
+  // A picture has no node name, so no row above the shape to hold one.
+  const top = useContext(PictureContext) ? 0 : GATE_LABEL_HEIGHT;
   // One input needs no name, and a triangle has no room for one beside its own.
   const namesPins = showPortLabels === true && inputPorts.length > 1;
   const inset = namesPins ? pinNameInset(inputPorts.map((p) => p.name)) : 0;
@@ -60,13 +63,10 @@ export function GateShape({
   const output = outputPorts[0];
 
   return (
-    <div
-      className="group/node relative"
-      style={{ width: GATE_WIDTH, height: GATE_LABEL_HEIGHT + height }}
-    >
+    <div className="group/node relative" style={{ width: GATE_WIDTH, height: top + height }}>
       <div
         className="absolute inset-x-0 top-0 truncate text-center text-xs font-medium text-[var(--embed-text-secondary)]"
-        style={{ height: GATE_LABEL_HEIGHT, lineHeight: `${GATE_LABEL_HEIGHT}px` }}
+        style={{ height: top, lineHeight: `${top}px` }}
       >
         {/* A gate named after itself (`xor: Xor`) says so once, inside. */}
         {label !== undefined && label.toLowerCase() !== componentRef.toLowerCase() ? label : ''}
@@ -74,7 +74,7 @@ export function GateShape({
 
       <svg
         className="absolute left-0 overflow-visible"
-        style={{ top: GATE_LABEL_HEIGHT, filter: SHADOW }}
+        style={{ top, filter: SHADOW }}
         width={GATE_WIDTH}
         height={height}
         viewBox={`0 0 ${GATE_WIDTH} ${height}`}
@@ -129,7 +129,7 @@ export function GateShape({
           title={port.name}
           className={inputHandleClass(port)}
           style={{
-            top: GATE_LABEL_HEIGHT + (shape.inputPins[port.index]?.y ?? height / 2),
+            top: top + (shape.inputPins[port.index]?.y ?? height / 2),
             left: (shape.inputPins[port.index]?.x ?? 0) - PIN_OFFSET,
           }}
         />
@@ -142,17 +142,14 @@ export function GateShape({
           title={output.name}
           className={outputHandleClass(output)}
           style={{
-            top: GATE_LABEL_HEIGHT + shape.outputPin.y,
+            top: top + shape.outputPin.y,
             right: GATE_WIDTH - shape.outputPin.x - PIN_OFFSET,
           }}
         />
       )}
 
       {opens && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0"
-          style={{ top: GATE_LABEL_HEIGHT }}
-        >
+        <div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ top }}>
           <OpenButton node={opens} selected={selected} />
         </div>
       )}

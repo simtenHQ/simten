@@ -555,30 +555,21 @@ function PlayLevel({ level }: { level: Level }) {
   // "+ Add node" offers the circuits the level hands over, then the gates it
   // allows, as two groups, so nothing it adds is refused.
   const menu = useMemo(() => [givenCircuits(level), level.allowed], [level]);
-  // The same parts, drawn down the canvas's side: dragged on, a part stays
-  // where it's let go; tapped, it's laid out like one from the menu.
-  const { add: addNode, problem: stripProblem } = useAddNode(editor);
-  const addPart = useCallback(
-    (circuit: string, at?: CanvasPoint) => {
+  // A part dragged out of the Add node menu onto the canvas stays where it's let go.
+  const { add: addNode, problem: dropProblem } = useAddNode(editor);
+  const dropPart = useCallback(
+    (circuit: string, at: CanvasPoint) => {
       const added = addNode(circuit);
       if (!added) return;
-      if (at) place({ ...placements, [added.name]: at });
+      place({ ...placements, [added.name]: at });
       track('node_added', {
         level: level.id,
         circuit,
         seconds: secondsSince(visit.current.opened),
-        via: at ? 'dragged' : 'tapped',
+        via: 'dragged',
       });
     },
     [addNode, place, placements, level.id],
-  );
-  const parts = useMemo(
-    () => ({
-      circuits: [...new Set(menu.flat())],
-      definitions: preview.state.definitions,
-      onAdd: addPart,
-    }),
-    [menu, preview.state.definitions, addPart],
   );
   const intellisense = useMemo(
     () => ({
@@ -740,7 +731,7 @@ function PlayLevel({ level }: { level: Level }) {
                       onNodeOpen={onNodeOpen}
                       onWire={wire}
                       onUnwire={unwire}
-                      parts={parts}
+                      onDropPart={dropPart}
                       toolbar={
                         <div className="flex min-w-0 items-center gap-2">
                           <AddNodeButton
@@ -756,7 +747,7 @@ function PlayLevel({ level }: { level: Level }) {
                               })
                             }
                           />
-                          <EditProblem problem={wiring.problem ?? stripProblem} />
+                          <EditProblem problem={wiring.problem ?? dropProblem} />
                         </div>
                       }
                     />

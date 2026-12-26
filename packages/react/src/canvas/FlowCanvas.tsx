@@ -55,7 +55,7 @@ import { useDetectTheme } from './hooks/useDetectTheme';
 import { useIsMobile } from './hooks/useIsMobile';
 import { cleanCircuitLabels } from './label-utils';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
-import { PartsPalette, type PartsProps } from './PartsPalette';
+import { type CanvasPoint, PartDrop } from './PartDrop';
 import { type Placements, positionsFromLayout, updatePlacements } from './placements';
 import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
@@ -155,10 +155,10 @@ interface FlowCanvasProps {
   /** Controls for the top-left corner, such as "+ Add node". */
   toolbar?: React.ReactNode;
   /**
-   * Parts to add, drawn down the canvas's left side: drag one on to place it,
-   * tap one to have it laid out (`PartsPalette`).
+   * Takes parts dragged onto the canvas from a `DraggablePart`, such as the
+   * items in `AddNodeButton`'s menu, with the point each was let go at.
    */
-  parts?: PartsProps;
+  onDropPart?: (circuit: string, at: CanvasPoint) => void;
   /** Consoles, UARTs and displays nested out of sight, drawn at the side. */
   sideNodes?: readonly SideNode[];
   draggable?: boolean;
@@ -487,6 +487,7 @@ export const FlowCanvas = memo(function FlowCanvas({
           empty={!circuit}
           onPlace={place}
           onResetLayout={shown.drawing.placed.size > 0 ? resetLayout : undefined}
+          partDefinitions={definitions}
         />
       </ReactFlowProvider>
     </CanvasContext.Provider>
@@ -504,7 +505,7 @@ interface FlowCanvasInnerProps
     | 'theme'
     | 'panOnMobile'
     | 'toolbar'
-    | 'parts'
+    | 'onDropPart'
     | 'onWire'
     | 'onUnwire'
   > {
@@ -518,6 +519,8 @@ interface FlowCanvasInnerProps
   onPlace?: (moved: Node[]) => void;
   /** Shown as a button while any node is placed. */
   onResetLayout?: () => void;
+  /** The circuit's definitions, to draw a part being dragged on. */
+  partDefinitions?: CircuitDefinitions | null;
 }
 
 function FlowCanvasInner({
@@ -528,6 +531,7 @@ function FlowCanvasInner({
   laysOut,
   onPlace,
   onResetLayout,
+  partDefinitions,
   draggable = true,
   onNodeDoubleClick,
   onNodeClick,
@@ -536,7 +540,7 @@ function FlowCanvasInner({
   theme: themeProp,
   panOnMobile = false,
   toolbar,
-  parts,
+  onDropPart,
   onWire,
   onUnwire,
 }: FlowCanvasInnerProps) {
@@ -545,7 +549,7 @@ function FlowCanvasInner({
   const isMobile = useIsMobile();
   // A boolean, so zooming only re-renders the canvas when it crosses the line.
   const pinLabelsReadable = useStore((s) => s.transform[2] >= PIN_LABEL_MIN_ZOOM);
-  /** The canvas's box, which a part dragged from the strip has to be let go over. */
+  /** The canvas's box, which a part dragged from a menu has to be let go over. */
   const box = useRef<HTMLDivElement>(null);
 
   // React Flow's own copy, which it moves nodes in as they're dragged.
@@ -774,12 +778,15 @@ function FlowCanvasInner({
             size={1}
             color="var(--embed-dot-color)"
           />
-          {(toolbar || parts) && (
+          {toolbar && (
             <Panel position="top-left">
-              <div className="flex flex-col items-start gap-2">
-                {toolbar}
-                {parts && <PartsPalette {...parts} canvas={box} />}
-              </div>
+              {onDropPart ? (
+                <PartDrop canvas={box} definitions={partDefinitions} onDrop={onDropPart}>
+                  {toolbar}
+                </PartDrop>
+              ) : (
+                toolbar
+              )}
             </Panel>
           )}
           <Panel position="bottom-left">
