@@ -12,7 +12,6 @@
  * level for attention, and the next level is what almost everyone wants.
  */
 
-import { ctaClick } from '@simten/shared/analytics';
 import {
   Dialog,
   DialogContent,
@@ -23,7 +22,6 @@ import {
 } from '@simten/shared/primitives/dialog';
 import { Link } from '@tanstack/react-router';
 import { ALL_GATES, gatesGainedAfter } from '../game/levels';
-import { DISCORD_URL } from '../game/paths';
 import type { Level } from '../game/types';
 
 interface LevelCompleteProps {
@@ -144,19 +142,6 @@ export function LevelComplete({ open, onOpenChange, level, next }: LevelComplete
             </a>
           )}
         </DialogFooter>
-        {/* Small, under the one action: somewhere to show it off or ask about
-            the next one, without competing with Next. */}
-        <p className="mt-3 text-right text-xs text-muted-foreground">
-          <a
-            href={DISCORD_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={ctaClick('discord', 'level_complete')}
-            className="underline underline-offset-2 hover:text-foreground"
-          >
-            Show it off on Discord
-          </a>
-        </p>
       </DialogContent>
     </Dialog>
   );
