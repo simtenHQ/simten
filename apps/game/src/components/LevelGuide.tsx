@@ -1,5 +1,5 @@
 /**
- * The guide a newcomer gets, drawn with driver.js like the tour: the welcome in
+ * The guide a newcomer gets, drawn with driver.js: the welcome in
  * the middle of the dimmed page, then on level 1 one step at a time (wire b,
  * wire the light, flip the switches, press Submit), the highlight gliding from
  * the canvas up to Submit, with the truth table lit up below it.
@@ -30,7 +30,10 @@ import {
 } from '../game/onboarding';
 import { readProgress } from '../game/storage';
 import { Logo } from './Logo';
-import { loadDriver } from './OnboardingTour';
+
+/** driver.js and its stylesheet, fetched only when the guide is about to show. */
+const loadDriver = () =>
+  Promise.all([import('driver.js'), import('driver.js/dist/driver.css')]).then(([m]) => m.driver);
 
 /**
  * Level 1's step for the level page, and a callback for when a switch is
@@ -116,8 +119,7 @@ function fillCard(step: number) {
 }
 
 /**
- * Shows the guide while `ready` (the page has faded in and no tour or dialog
- * is up). `welcome` is the welcome to show first, or null once answered;
+ * Shows the guide while `ready` (the page has faded in and no dialog is up). `welcome` is the welcome to show first, or null once answered;
  * `step` is level 1's step, or null on other levels and once it has passed.
  */
 export function useLevelGuide({

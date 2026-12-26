@@ -83,7 +83,7 @@ export function SpecPanel({ level, result, activeRow, provenRows, checking }: Sp
   return (
     <div className="h-full overflow-x-auto overflow-y-auto px-6 py-4">
       {/* Four equal columns across the sheet. They sit inside its padding, so
-          the first-level tour's spotlight still has a visible frame (it had none
+          the level 1 guide's spotlight still has a visible frame (it had none
           when this ran to the screen's edges). */}
       <div
         data-tour="spec"

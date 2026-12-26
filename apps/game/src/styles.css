@@ -41,8 +41,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ── First-level page tour (driver.js) ─────────────────────────────────────
-   driver.js builds the tour's markup itself, so its elements can't carry
+/* ── Level 1 guide (driver.js) ─────────────────────────────────────────────
+   driver.js builds the guide's markup itself, so its elements can't carry
    utility classes. These rules @apply them instead. They stay outside any
    layer and carry the extra .simten-tour class: driver.js's own stylesheet is
    unlayered and loads after this one, and unlayered CSS beats Tailwind's
