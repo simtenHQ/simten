@@ -616,12 +616,8 @@ export default circuit('Not1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not'],
-    stub: `// You built NOT last level, so it is yours to use now.
-// Add it to nodes:
-//   n: Not,
-//
-// Then add n to the destructuring in connect:
-//   ({ nodes: { a, b, n1, n, result } })
+    stub: `// You built NOT last level, so it's yours to use now.
+// Press + Add node on the canvas and pick Not.  →
 
 export default circuit('And2', {
   nodes: {

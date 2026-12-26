@@ -158,7 +158,7 @@ export function SpecPanel({
           when this ran to the screen's edges). */}
       <div
         data-tour="spec"
-        className="grid h-full w-full grid-cols-[repeat(4,minmax(200px,1fr))] divide-x divide-border [&>*]:px-6 [&>*:first-child]:pl-0"
+        className="grid min-h-full w-full grid-cols-[repeat(4,minmax(200px,1fr))] divide-x divide-border [&>*]:px-6 [&>*:first-child]:pl-0"
       >
         <div>
           <Heading>Goal</Heading>
