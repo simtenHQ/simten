@@ -87,6 +87,13 @@ export interface Level {
      */
     link?: { label: string; href: string };
   };
+  /**
+   * A nudge for a level where players get stuck, shown under the feedback
+   * after a few failed submits (see `stuckHint`). For the levels where we have
+   * watched people stop, not every level: a hint on an easy one only gets in
+   * the way.
+   */
+  stuckHint?: string;
   /** Starting source in the editor. */
   stub: string;
   /**

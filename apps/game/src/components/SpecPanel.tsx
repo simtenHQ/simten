@@ -12,10 +12,12 @@
  * waveform viewer, so the two read as one product.
  */
 
-import { useState } from 'react';
+import { ctaClick, track } from '@simten/shared/analytics';
+import { useEffect, useState } from 'react';
 import { givenCircuits } from '../game/circuits';
 import { explain } from '../game/explain';
 import { readNumbers } from '../game/numbers';
+import { DISCORD_URL } from '../game/paths';
 import type { GradeResult, Level } from '../game/types';
 import { TruthTable } from './TruthTable';
 
@@ -29,6 +31,8 @@ interface SpecPanelProps {
   provenRows: number;
   /** A submit is being graded, or a pass is still sweeping the table. */
   checking: boolean;
+  /** The level's stuck hint, once the player has failed enough (`stuckHint`). */
+  hint?: string | null;
 }
 
 function Heading({ children }: { children: React.ReactNode }) {
@@ -67,12 +71,79 @@ function Prose({ text, className }: { text: string; className: string }) {
   );
 }
 
-export function SpecPanel({ level, result, activeRow, provenRows, checking }: SpecPanelProps) {
+/**
+ * The stuck hint, under the feedback, with a way to ask for more help. Counted
+ * once per level visit when it first shows.
+ */
+function StuckHint({ level, text }: { level: string; text: string }) {
+  useEffect(() => {
+    track('stuck_hint_shown', { level });
+  }, [level]);
+  return (
+    <div className="mt-3 max-w-md border-t border-border pt-3">
+      <Prose text={text} className="text-[13px] leading-relaxed text-foreground" />
+      <a
+        href={DISCORD_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={ctaClick('discord', 'stuck_hint')}
+        className="mt-1.5 inline-block text-[12px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+      >
+        Stuck? Ask in #help
+      </a>
+    </div>
+  );
+}
+
+/**
+ * What the last submit said. Always there, so a verdict never moves the rest
+ * of the sheet or turns up somewhere new; a wrong output also reddens its
+ * column in the table.
+ */
+function Feedback({
+  level,
+  result,
+  checking,
+  hint,
+}: Pick<SpecPanelProps, 'level' | 'result' | 'checking' | 'hint'>) {
+  const reason = explain(result, level);
+  return (
+    <div>
+      <Heading>Feedback</Heading>
+      {checking ? (
+        <p className="text-[13px] leading-relaxed text-muted-foreground">Checking…</p>
+      ) : reason ? (
+        <Prose
+          text={reason}
+          className="max-w-md text-[13px] leading-relaxed text-amber-600 dark:text-amber-400"
+        />
+      ) : result?.status === 'pass' ? (
+        <p className="text-[13px] leading-relaxed text-emerald-600 dark:text-emerald-400">
+          Passed, using {result.gates} {result.gates === 1 ? 'gate' : 'gates'}.
+        </p>
+      ) : (
+        <p className="text-[13px] leading-relaxed text-muted-foreground">
+          Press Submit to check your circuit.
+        </p>
+      )}
+      {/* Mounted while checking too, so a resubmit does not count it again. */}
+      {hint && result?.status !== 'pass' && <StuckHint level={level.id} text={hint} />}
+    </div>
+  );
+}
+
+export function SpecPanel({
+  level,
+  result,
+  activeRow,
+  provenRows,
+  checking,
+  hint,
+}: SpecPanelProps) {
   // The column the grader stopped on: it reports the step's position, because
   // on a sequential level the same inputs can appear at several steps.
   const failure = result?.status === 'fail' ? result.failure : null;
   const failedIndex = failure?.kind === 'vector' ? failure.index : null;
-  const reason = explain(result, level);
   const given = givenCircuits(level);
   // Which column the decimal footnote reads: the one under the pointer, or
   // failing that the one the grader stopped on.
@@ -87,7 +158,7 @@ export function SpecPanel({ level, result, activeRow, provenRows, checking }: Sp
           when this ran to the screen's edges). */}
       <div
         data-tour="spec"
-        className="grid h-full w-full grid-cols-[repeat(4,minmax(200px,1fr))] divide-x divide-border [&>*]:px-6 [&>*:first-child]:pl-0"
+        className="grid min-h-full w-full grid-cols-[repeat(4,minmax(200px,1fr))] divide-x divide-border [&>*]:px-6 [&>*:first-child]:pl-0"
       >
         <div>
           <Heading>Goal</Heading>
@@ -174,28 +245,7 @@ export function SpecPanel({ level, result, activeRow, provenRows, checking }: Sp
           )}
         </div>
 
-        {/* What the last submit said. Always here, so a verdict never moves the
-            rest of the sheet or turns up somewhere new; a wrong output also
-            reddens its column in the table. */}
-        <div>
-          <Heading>Feedback</Heading>
-          {checking ? (
-            <p className="text-[13px] leading-relaxed text-muted-foreground">Checking…</p>
-          ) : reason ? (
-            <Prose
-              text={reason}
-              className="max-w-md text-[13px] leading-relaxed text-amber-600 dark:text-amber-400"
-            />
-          ) : result?.status === 'pass' ? (
-            <p className="text-[13px] leading-relaxed text-emerald-600 dark:text-emerald-400">
-              Passed, using {result.gates} {result.gates === 1 ? 'gate' : 'gates'}.
-            </p>
-          ) : (
-            <p className="text-[13px] leading-relaxed text-muted-foreground">
-              Press Submit to check your circuit.
-            </p>
-          )}
-        </div>
+        <Feedback level={level} result={result} checking={checking} hint={hint} />
       </div>
     </div>
   );

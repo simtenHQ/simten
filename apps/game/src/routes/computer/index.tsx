@@ -15,6 +15,7 @@ import { track } from '@simten/shared/analytics';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useIsDesktop } from '../../components/DesktopOnly';
+import { DiscordLink } from '../../components/DiscordLink';
 import { GitHubLink } from '../../components/GitHubLink';
 import { HeaderBar } from '../../components/HeaderBar';
 import { LevelDrilldown } from '../../components/LevelDrilldown';
@@ -102,6 +103,7 @@ function MapPage() {
       <HeaderBar>
         <span className="text-sm text-muted-foreground">Build a computer</span>
         <div className="ml-auto flex items-center gap-3">
+          <DiscordLink location="map_header" />
           <GitHubLink />
           <ThemeToggle />
         </div>

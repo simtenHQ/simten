@@ -582,7 +582,6 @@ export default circuit('Nand1', {
     outputs: ['result'],
     allowed: ['Nand'],
     stub: `// Let's use the NAND gate from the last level to make a NOT gate.
-// Hint: .to() can take multiple arguments to save you some typing
 
 export default circuit('Not1', {
   nodes: {
@@ -616,12 +615,8 @@ export default circuit('Not1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not'],
-    stub: `// You built NOT last level, so it is yours to use now.
-// Add it to nodes:
-//   n: Not,
-//
-// Then add n to the destructuring in connect:
-//   ({ nodes: { a, b, n1, n, result } })
+    stub: `// You built NOT last level, so it's yours to use now.
+// Press + Add node on the canvas and pick Not.  →
 
 export default circuit('And2', {
   nodes: {
@@ -659,6 +654,8 @@ export default circuit('And2', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And'],
+    stuckHint:
+      'OR is a `Nand` with both of its inputs flipped. Put a `Not` on `a` and one on `b` first.',
     stub: `// From here on, you add the gates yourself. Press + Add node on the
 // canvas, or type each gate into nodes and add its name to connect.
 
@@ -1192,6 +1189,8 @@ export default circuit('Equal4', {
     inputs: ['a', 'b', 'c', 'd'],
     outputs: ['odd'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      '`Xor` is 1 when one of its two inputs is on. Chain three: `a` with `b`, that with `c`, then that with `d`.',
     stub: `// There's a three-gate answer.
 
 export default circuit('Parity4', {

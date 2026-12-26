@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as CircuitRouteImport } from './routes/circuit'
+import { Route as DiscordRouteImport } from './routes/discord'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
@@ -47,6 +48,11 @@ const BlogRoute = BlogRouteImport.update({
 const CircuitRoute = CircuitRouteImport.update({
   id: '/circuit',
   path: '/circuit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiscordRoute = DiscordRouteImport.update({
+  id: '/discord',
+  path: '/discord',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/blog': typeof BlogRouteWithChildren
   '/circuit': typeof CircuitRoute
+  '/discord': typeof DiscordRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/api/search': typeof ApiSearchRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/circuit': typeof CircuitRoute
+  '/discord': typeof DiscordRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/api/search': typeof ApiSearchRoute
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/blog': typeof BlogRouteWithChildren
   '/circuit': typeof CircuitRoute
+  '/discord': typeof DiscordRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/api/search': typeof ApiSearchRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/'
     | '/blog'
     | '/circuit'
+    | '/discord'
     | '/privacy'
     | '/terms'
     | '/api/search'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/circuit'
+    | '/discord'
     | '/privacy'
     | '/terms'
     | '/api/search'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/'
     | '/blog'
     | '/circuit'
+    | '/discord'
     | '/privacy'
     | '/terms'
     | '/api/search'
@@ -319,6 +331,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BlogRoute: typeof BlogRouteWithChildren
   CircuitRoute: typeof CircuitRoute
+  DiscordRoute: typeof DiscordRoute
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
   ApiSearchRoute: typeof ApiSearchRoute
@@ -348,6 +361,13 @@ declare module '@tanstack/react-router' {
       path: '/circuit'
       fullPath: '/circuit'
       preLoaderRoute: typeof CircuitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discord': {
+      id: '/discord'
+      path: '/discord'
+      fullPath: '/discord'
+      preLoaderRoute: typeof DiscordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -542,6 +562,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BlogRoute: BlogRouteWithChildren,
   CircuitRoute: CircuitRoute,
+  DiscordRoute: DiscordRoute,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
   ApiSearchRoute: ApiSearchRoute,
