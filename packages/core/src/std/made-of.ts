@@ -338,6 +338,112 @@ function comparatorMadeOf(args: Record<string, ArgumentValue>) {
 }
 
 // ============================================================================
+// Shifters — a barrel of multiplexers
+// ============================================================================
+
+/** Stages a barrel shifter needs to shift `width` bits by any amount below it. */
+function stagesFor(width: number): number {
+  let stages = 0;
+  while (2 ** stages < width) stages++;
+  return stages;
+}
+
+type ShiftKind = 'left' | 'right' | 'signed';
+
+/**
+ * A shifter as a barrel shifter: one stage per bit of the shift amount, stage
+ * `j` passing its input through or shifting it by `2^j`, picked by that bit.
+ * Eight bits take three stages (1, 2, 4), so any shift from 0 to 7 is a few
+ * stages deep rather than one long chain. This is how a shift unit with a
+ * variable amount is commonly built, an ALU's included; a shift by a fixed
+ * amount needs none of it, only wiring.
+ *
+ * Each stage's shifted copy is the same wires taken a few places over, filled
+ * with zeros (or, for `signed`, copies of the sign bit). A shift amount of
+ * `width` or more shifts every bit out: any shift bit above the stages forces
+ * the result to the fill.
+ *
+ * The stages are the gate-level multiplexer from `muxMadeOf`, not `Mux`
+ * itself: a reference build holds nothing with a reference build of its own.
+ */
+function shifterMadeOf(kind: ShiftKind, name: string) {
+  return (args: Record<string, ArgumentValue>) => {
+    const width = widthOf(args, 8);
+    const steps = Array.from({ length: stagesFor(width) }, (_, j) => 2 ** j);
+    const over = width - steps.length;
+    const allOnes = 2 ** width - 1;
+    const signed = kind === 'signed';
+    // A signed shift fills with copies of the sign bit; the others with zeros.
+    const fills = signed ? steps : [];
+    return circuit(`${name}${width}_madeOf`, {
+      inputs: { value: bus(width), shift: bus(width) },
+      outputs: { result: bus(width) },
+      nodes: {
+        shiftBit: bitsOf(width),
+        // The bits each stage keeps, moved over by its step: the low end for a
+        // left shift, the high end for a right one.
+        keep: steps.map((n) =>
+          Slice({ inWidth: width, offset: kind === 'left' ? 0 : n, width: width - n }),
+        ),
+        zeros: steps.map((n) => Constant({ width: n, value: 0 })),
+        ones: fills.map((n) => Constant({ width: n, value: 2 ** n - 1 })),
+        fill: fills.map((n) => muxMadeOf({ width: n })),
+        moved: steps.map((n) =>
+          kind === 'left'
+            ? Concat({ hiWidth: width - n, loWidth: n })
+            : Concat({ hiWidth: n, loWidth: width - n }),
+        ),
+        stage: steps.map(() => muxMadeOf({ width })),
+        sign: signed ? [Slice({ inWidth: width, offset: width - 1, width: 1 })] : [],
+        tooFar: Array.from({ length: Math.max(0, over - 1) }, () => Or),
+        allZeros: Constant({ width, value: 0 }),
+        allOnes: signed ? [Constant({ width, value: allOnes })] : [],
+        allFill: signed ? [muxMadeOf({ width })] : [],
+        clamp: muxMadeOf({ width }),
+      },
+      connect: ({ inputs, outputs, nodes: n }) => {
+        // What feeds stage j: the value itself, then each stage's result.
+        const into = [inputs.value, ...n.stage.map((m) => m.out)];
+        const high = n.shiftBit.slice(steps.length);
+        const tooFar = n.tooFar.length > 0 ? n.tooFar[n.tooFar.length - 1].out : high[0].out;
+        // The bits a stage shifts in, and what a shift past the end leaves.
+        const fillOf = (j: number) => (signed ? n.fill[j].out : n.zeros[j].out);
+        const past = signed ? n.allFill[0].out : n.allZeros.out;
+        return [
+          ...n.shiftBit.map((s) => inputs.shift.to(s.in)),
+          ...n.sign.map((s) => inputs.value.to(s.in)),
+          ...n.fill.flatMap((m, j) => [
+            n.zeros[j].out.to(m.in0),
+            n.ones[j].out.to(m.in1),
+            n.sign[0].out.to(m.sel),
+          ]),
+          ...steps.flatMap((_, j) => [
+            into[j].to(n.keep[j].in, n.stage[j].in0),
+            ...(kind === 'left'
+              ? [n.keep[j].out.to(n.moved[j].high), fillOf(j).to(n.moved[j].low)]
+              : [fillOf(j).to(n.moved[j].high), n.keep[j].out.to(n.moved[j].low)]),
+            n.moved[j].out.to(n.stage[j].in1),
+            n.shiftBit[j].out.to(n.stage[j].sel),
+          ]),
+          // Any shift bit above the stages shifts every bit out.
+          ...n.tooFar.map((g, i) => (i === 0 ? high[0].out : n.tooFar[i - 1].out).to(g.a)),
+          ...n.tooFar.map((g, i) => high[i + 1].out.to(g.b)),
+          ...n.allFill.flatMap((m) => [
+            n.allZeros.out.to(m.in0),
+            n.allOnes[0].out.to(m.in1),
+            n.sign[0].out.to(m.sel),
+          ]),
+          into[steps.length].to(n.clamp.in0),
+          past.to(n.clamp.in1),
+          tooFar.to(n.clamp.sel),
+          n.clamp.out.to(outputs.result),
+        ];
+      },
+    });
+  };
+}
+
+// ============================================================================
 // The table
 // ============================================================================
 
@@ -351,6 +457,9 @@ export const MADE_OF: Readonly<Record<string, MadeOfBuilder>> = Object.freeze({
   Incrementer: incrementerMadeOf,
   Mux: muxMadeOf,
   Comparator: comparatorMadeOf,
+  LeftShifter: shifterMadeOf('left', 'LeftShifter'),
+  RightShifter: shifterMadeOf('right', 'RightShifter'),
+  SignedRightShifter: shifterMadeOf('signed', 'SignedRightShifter'),
 });
 
 /** The primitives that have a gate-level reference build. */

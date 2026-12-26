@@ -12,6 +12,7 @@ import {
   And,
   BitSlice,
   Comparator,
+  Concat,
   Constant,
   DualPortRAM,
   HexDisplay,
@@ -23,6 +24,7 @@ import {
   Or,
   Register,
   Screen,
+  Slice,
   Switch,
 } from '@simten/core/std';
 import type { BlogCircuit } from '../types';
@@ -199,19 +201,23 @@ const PhaseCounter14 = circuit('PhaseCounter14', {
   ],
 });
 
+// Y << 4 as the wiring it is in hardware: Y's low four bits moved up four
+// places, four zeros below. No gates, so opening y16 shows only wires.
 const PixelAddress = circuit('PixelAddress', {
   nodes: {
     x: Input({ value: 4 }),
     y: Input({ value: 4 }),
-    four: Input({ value: 4 }),
-    y16: LeftShifter(),
+    yLow: Slice({ inWidth: 8, offset: 0, width: 4 }),
+    zeros: Constant({ width: 4, value: 0 }),
+    y16: Concat({ hiWidth: 4, loWidth: 4 }),
     addr: Adder(),
     result: HexDisplay(),
   },
-  connect: ({ nodes: { x, y, four, y16, addr, result } }) => [
-    y.out.to(y16.value),
-    four.out.to(y16.shift),
-    y16.result.to(addr.a),
+  connect: ({ nodes: { x, y, yLow, zeros, y16, addr, result } }) => [
+    y.out.to(yLow.in),
+    yLow.out.to(y16.high),
+    zeros.out.to(y16.low),
+    y16.out.to(addr.a),
     x.out.to(addr.b),
     addr.sum.to(result.in),
   ],

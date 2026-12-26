@@ -28,7 +28,15 @@ import type { PortType } from '../../ir/circuit-ir.js';
 import { simulate } from '../../simulator/simulate.js';
 import type { Simulation } from '../../simulator/simulation.js';
 import { declareOracle, describe, verify } from '../../verify/harness.js';
-import { Adder, Comparator, Incrementer, Subtractor } from '../arithmetic.js';
+import {
+  Adder,
+  Comparator,
+  Incrementer,
+  LeftShifter,
+  RightShifter,
+  SignedRightShifter,
+  Subtractor,
+} from '../arithmetic.js';
 import { MADE_OF } from '../made-of.js';
 import { Mux } from '../routing.js';
 
@@ -164,6 +172,25 @@ const subjects: Subject[] = [
     subject(`Mux(${w})`, MADE_OF.Mux({ width: w }), Mux({ width: w }) as Circuit),
   ]),
   subject('Incrementer', MADE_OF.Incrementer({}), Incrementer as Circuit),
+  // Widths 3 and 5 aren't powers of two, so a shift can land past the end
+  // inside the stages as well as through the bits above them.
+  ...[1, 2, 3, 5, 8].flatMap((w) => [
+    subject(
+      `LeftShifter(${w})`,
+      MADE_OF.LeftShifter({ width: w }),
+      LeftShifter({ width: w }) as Circuit,
+    ),
+    subject(
+      `RightShifter(${w})`,
+      MADE_OF.RightShifter({ width: w }),
+      RightShifter({ width: w }) as Circuit,
+    ),
+    subject(
+      `SignedRightShifter(${w})`,
+      MADE_OF.SignedRightShifter({ width: w }),
+      SignedRightShifter({ width: w }) as Circuit,
+    ),
+  ]),
 ];
 
 for (const s of subjects) proveExhaustive(s);
@@ -171,6 +198,19 @@ for (const s of subjects) proveExhaustive(s);
 // Width 16 is the size the README and the synth voice actually instantiate, and
 // its space (2^33 for an adder) is far past the exhaustive cutoff. Sample it:
 // masking and carry-chain bugs that only bite above 8 bits show up here.
+for (const w of [16, 32]) {
+  for (const [name, prim] of [
+    ['LeftShifter', LeftShifter],
+    ['RightShifter', RightShifter],
+    ['SignedRightShifter', SignedRightShifter],
+  ] as const) {
+    proveSampled(
+      subject(`${name}(${w})`, MADE_OF[name]({ width: w }), prim({ width: w }) as Circuit),
+      300,
+    );
+  }
+}
+
 for (const w of [16]) {
   proveSampled(
     subject(`Adder(${w})`, MADE_OF.Adder({ width: w }), Adder({ width: w }) as Circuit),

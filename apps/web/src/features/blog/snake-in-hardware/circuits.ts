@@ -12,6 +12,7 @@ import {
   And,
   BitSlice,
   Comparator,
+  Concat,
   Constant,
   DualPortRAM,
   HexDisplay,
@@ -21,6 +22,7 @@ import {
   Mux,
   Register,
   Screen,
+  Slice,
   Switch,
 } from '@simten/core/std';
 import type { BlogCircuit } from '../types';
@@ -49,19 +51,23 @@ const SimpleFramebuffer = circuit('SimpleFramebuffer', {
   ],
 });
 
+// Y << 3 as the wiring it is in hardware: Y's low five bits moved up three
+// places, three zeros below. No gates, so opening y8 shows only wires.
 const CoordToPixel = circuit('CoordToPixel', {
   nodes: {
     x: Input({ value: 3 }),
     y: Input({ value: 2 }),
-    three: Input({ value: 3 }),
-    y8: LeftShifter(),
+    yLow: Slice({ inWidth: 8, offset: 0, width: 5 }),
+    zeros: Constant({ width: 3, value: 0 }),
+    y8: Concat({ hiWidth: 5, loWidth: 3 }),
     addr: Adder(),
     result: HexDisplay(),
   },
-  connect: ({ nodes: { x, y, three, y8, addr, result } }) => [
-    y.out.to(y8.value),
-    three.out.to(y8.shift),
-    y8.result.to(addr.a),
+  connect: ({ nodes: { x, y, yLow, zeros, y8, addr, result } }) => [
+    y.out.to(yLow.in),
+    yLow.out.to(y8.high),
+    zeros.out.to(y8.low),
+    y8.out.to(addr.a),
     x.out.to(addr.b),
     addr.sum.to(result.in),
   ],
