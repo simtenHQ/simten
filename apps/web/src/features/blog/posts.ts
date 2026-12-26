@@ -17,12 +17,12 @@ interface BlogPost {
 
 export const posts: BlogPost[] = [
   {
-    slug: 'infer-from-one-literal',
-    title: 'Infer everything from one object literal',
+    slug: 'from-nand-to-6502',
+    title: 'From NAND to a 6502',
     description:
-      "How one generic call lets a callback know the types of the keys next to it. It's what Zod and tRPC do, and two parts of it are genuinely fiddly to get right.",
-    category: 'engineering',
-    nodes: 'TypeScript',
+      'Gates, adders, memory and an ALU you can click, then a working 6502 running C in the browser.',
+    category: 'cpu',
+    nodes: '~300 nodes',
   },
   {
     slug: 'synth-in-hardware',
@@ -47,14 +47,6 @@ export const posts: BlogPost[] = [
       'A complete Snake game built entirely from logic gates, registers, and memory. No CPU, no software, just digital circuits.',
     category: 'game',
     nodes: '~100 nodes',
-  },
-  {
-    slug: 'from-nand-to-6502',
-    title: 'From NAND to a 6502',
-    description:
-      'Gates, adders, memory and an ALU you can click, then a working 6502 running C in the browser.',
-    category: 'cpu',
-    nodes: '~300 nodes',
   },
   {
     slug: 'how-tpus-work',
@@ -127,6 +119,14 @@ export const posts: BlogPost[] = [
       'A 5-stage pipelined RISC-V processor with data forwarding and hazard detection. Write C, compile it, and step through execution cycle by cycle.',
     category: 'cpu',
     nodes: '~200 nodes',
+  },
+  {
+    slug: 'infer-from-one-literal',
+    title: 'Infer everything from one object literal',
+    description:
+      "How one generic call lets a callback know the types of the keys next to it. It's what Zod and tRPC do, and two parts of it are genuinely fiddly to get right.",
+    category: 'engineering',
+    nodes: 'TypeScript',
   },
 ];
 

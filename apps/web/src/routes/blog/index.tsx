@@ -50,7 +50,8 @@ function BlogIndex() {
         </Link>
         <h1 className="text-3xl font-bold mt-6 mb-2">Blog</h1>
         <p className="text-muted-foreground text-sm mb-12">
-          Articles about hardware design, simulation, and the tools we're building.
+          Games, CPUs and ciphers built from logic gates, live on the page, plus notes on how Simten
+          works.
         </p>
         <div className="space-y-3">
           {posts.map((post) => (
