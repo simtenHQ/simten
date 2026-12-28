@@ -794,8 +794,8 @@ export default circuit('Xor1', {
     inputs: ['lights', 'door', 'ignition'],
     outputs: ['chime'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'],
-    stub: `// LightsReminder is a part of your own, with ports instead of
-// switches and an led:
+    stub: `// LightsReminder is a circuit with ports instead of switches
+// and an led:
 // - inputs: lights, door and ignition, coming in from outside
 // - outputs: chime, going back out
 //
@@ -842,7 +842,7 @@ export default circuit('TestBench', {
     par: 3,
     outro: {
       headline: "It's a component now",
-      body: 'Other circuits only need LightsReminder’s ports, not the gates inside it, so it works as a part just like a gate does. Later levels hand you parts like this to build with.',
+      body: 'In a real car, closing the door stops the chime while the lights stay on, which is how batteries went flat. Switching the lights off by themselves needs a circuit that remembers, and that comes later.',
     },
   },
 

@@ -40,13 +40,13 @@ export interface Guide {
 /** The first circuit with ports, opened from the test bench it's used in. */
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
-    title: 'A part of your own',
-    text: "In older cars, this is what chimed if you opened the door with the lights still on and the key out. You're going to build it from gates, so double-click it to look inside.",
+    title: 'A circuit inside a circuit',
+    text: "LightsReminder is a circuit, and TestBench uses it as one node, the same way it would use a gate. It's empty for now, so double-click it to build what goes inside.",
     target: { node: 'reminder' },
   },
   {
     title: 'Build the inside',
-    text: "It's empty apart from its ports: lights, door and ignition coming in, and chime going out. An AND checks two things at once, so you'll need a second one for the third, and a NOT turns ignition on into ignition off.",
+    text: "lights, door and ignition come in from TestBench and chime goes out. It should chime when the lights are on, the door is open and the ignition is off, like the reminder in older cars that told you your lights were still on. An AND checks two things at once, so you'll need a second one for the third, and a NOT turns ignition on into ignition off.",
     target: 'canvas',
   },
   {
@@ -56,7 +56,7 @@ export const COMPONENT_STEPS: readonly GuideStep[] = [
   },
   {
     title: 'From the outside',
-    text: "From out here your gates are one box, LightsReminder, a part you designed yourself. That's abstraction. Flip the switches to try it.",
+    text: 'From out here the gates you added are hidden inside one node, LightsReminder. Hiding detail behind a name like this is called abstraction. Flip the switches to try it.',
     target: 'canvas',
   },
   { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },
