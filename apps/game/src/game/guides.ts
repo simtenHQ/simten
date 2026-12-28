@@ -43,7 +43,7 @@ export interface Guide {
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
     title: 'Abstraction',
-    text: "Now that we've built the basic logic gates, we can start using abstraction to hide some of the complexity away. In this example, LightsReminder chimes if you open the door with the lights on and the ignition off, like the reminder in older cars, and TestBench uses it as a single node. Double-click it to see how it works.",
+    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components. LightsReminder is a custom component that chimes if the door opens while the lights are on and the ignition is off, giving the user a simple interface without having to worry about the internals. Double-click on it to see inside.",
     target: 'canvas',
   },
   {
