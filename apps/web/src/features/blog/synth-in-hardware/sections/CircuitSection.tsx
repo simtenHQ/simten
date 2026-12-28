@@ -9,11 +9,11 @@ export function CircuitSection() {
       <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">What you just heard</h2>
       <div className="prose-invert space-y-6">
         <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
-          Double-click the <code>SynthVoice</code> box above to see inside: sixteen nodes. A
-          register and an adder make the phase accumulator: every tick it adds <code>inc</code> to
-          itself and wraps at 2<sup>16</sup>, so <code>inc</code> is the pitch. The top twelve bits
-          index the wavetable, and the four discarded bits are the fractional part. That is a
-          zero-order hold, exactly the shortcut the era took.
+          The diagram above is the inside of <code>SynthVoice</code>: sixteen nodes. A register and
+          an adder make the phase accumulator: every tick it adds <code>inc</code> to itself and
+          wraps at 2<sup>16</sup>, so <code>inc</code> is the pitch. The top twelve bits index the
+          wavetable, and the four discarded bits are the fractional part. That is a zero-order hold,
+          exactly the shortcut the era took.
         </p>
         <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
           The table holds 0&ndash;255, so a subtractor recentres it to two&rsquo;s complement before
