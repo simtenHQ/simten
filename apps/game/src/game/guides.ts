@@ -40,7 +40,7 @@ export interface Guide {
   stepOf: (state: GuideState) => number | null;
 }
 
-/** The first circuit with ports, already built: opened, looked at, and tried from the test bench. */
+/** The first circuit with ports, already built: opened, looked at and tried inside, then submitted. */
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
     title: 'Abstraction',
@@ -52,11 +52,6 @@ export const COMPONENT_STEPS: readonly GuideStep[] = [
     text: 'Here we see the internals hidden away from the calling circuit. Set lights and door to on and watch the chime light up. Click TestBench, top right, to go back out.',
     target: 'canvas',
   },
-  {
-    title: 'Try it',
-    text: 'Flip the switches to test it. The chime only comes on with the lights on, the door open and the ignition off.',
-    target: 'canvas',
-  },
   { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },
 ];
 
@@ -64,8 +59,7 @@ export const COMPONENT_STEPS: readonly GuideStep[] = [
 export function componentStep(level: Level, state: GuideState): number | null {
   if (state.solved) return null;
   if (state.shown === level.target) return 1;
-  if (!state.visited.has(level.target)) return 0;
-  return state.flipped ? 3 : 2;
+  return state.visited.has(level.target) ? 2 : 0;
 }
 
 /** The guide `level` opens with, if it has one. */
