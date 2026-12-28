@@ -11,11 +11,11 @@
 
 import type { CircuitDefinitions, CircuitIR } from '@simten/core/internal';
 
-const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Whether `source` declares a variable called `name`, so a node can refer to it. */
 const declares = (source: string, name: string) =>
-  new RegExp(`\\b(?:const|let|var)\\s+${escape(name)}\\s*=`).test(source);
+  new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(name)}\\s*=`).test(source);
 
 /** The circuits that hold `name` as a node, at any depth, and it. */
 function containing(

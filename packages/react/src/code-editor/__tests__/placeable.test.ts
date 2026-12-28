@@ -1,4 +1,4 @@
-import { executeCircuitCode, internalsOf } from '@simten/core/internal';
+import { type CircuitIR, executeCircuitCode, internalsOf } from '@simten/core/internal';
 import { describe, expect, it } from 'vitest';
 import { placeableCircuits } from '../placeable';
 
@@ -55,13 +55,15 @@ describe('placeableCircuits', () => {
   });
 
   it('stops on a circuit that refers back to itself', () => {
-    const loop = {
-      ...byName.get('Pair'),
+    const pair = byName.get('Pair');
+    if (!pair?.nodes[0]) throw new Error('no Pair');
+    const loop: CircuitIR = {
+      ...pair,
       name: 'Loop',
-      nodes: [{ id: 'l', componentRef: 'Loop' }],
+      nodes: [{ ...pair.nodes[0], id: 'l', componentRef: 'Loop' }],
     };
     const defs = { resolveCircuit: (n: string) => (n === 'Loop' ? loop : byName.get(n)) };
-    const list = [...circuits, loop] as typeof circuits;
+    const list = [...circuits, loop];
     expect(() => placeableCircuits(SOURCE, list, defs, 'Xor2')).not.toThrow();
   });
 });

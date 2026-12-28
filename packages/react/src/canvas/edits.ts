@@ -6,6 +6,7 @@
  * pass it to `insertWire`'s `into`.
  */
 
+import { getStdLibrary } from '@simten/core/internal';
 import { ownEnd } from './ports-view';
 import type { DrawnCircuit } from './types';
 import type { WireEnd } from './wiring';
@@ -47,3 +48,7 @@ export function editsFor(drawn: DrawnCircuit, edits: CanvasEdits, at: EditAt): D
     canDeleteNode: (node) => isOwn(node) && (canDeleteNode?.(node, at) ?? true),
   };
 }
+
+/** Whether Simten's standard library has a circuit of this name. */
+export const inLibrary = (circuit: string) =>
+  getStdLibrary().definitions.resolveCircuit(circuit) !== undefined;

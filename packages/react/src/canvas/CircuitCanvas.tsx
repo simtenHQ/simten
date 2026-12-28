@@ -14,12 +14,7 @@
  * Everything else here is how it looks.
  */
 
-import {
-  type CircuitDefinitions,
-  type CircuitIR,
-  getStdLibrary,
-  type PeripheralValue,
-} from '@simten/core/internal';
+import type { CircuitDefinitions, CircuitIR, PeripheralValue } from '@simten/core/internal';
 import {
   type ReactElement,
   type ReactNode,
@@ -34,17 +29,17 @@ import { useByValue } from '../lib/useByValue';
 import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { CanvasError } from './CanvasError';
-import { CompositeInspectorDialog, type LevelOptions } from './CompositeInspectorDialog';
+import { CompositeInspectorDialog } from './CompositeInspectorDialog';
 import { resolveDrillTarget } from './drill-target';
-import { type CanvasEdits, type EditAt, editsFor } from './edits';
+import { type EditAt, inLibrary } from './edits';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import type { CanvasPoint } from './PartDrop';
-import type { Placements } from './placements';
 import { hasPorts, portsView, withPortCircuits } from './ports-view';
 import { rectOfNode } from './reveal';
 import { type SideNode, sideNodes } from './side-nodes';
 import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
+import { useEditing } from './useEditing';
 import { type CanvasActions, useValueStore } from './values';
 import type { WireEnd } from './wiring';
 
@@ -175,9 +170,6 @@ export interface OpenedNode {
   reference: boolean;
 }
 
-const inLibrary = (circuit: string) =>
-  getStdLibrary().definitions.resolveCircuit(circuit) !== undefined;
-
 function opened(frame: InspectorFrame, depth: number): OpenedNode {
   return {
     circuit: frame.componentName,
@@ -201,8 +193,6 @@ function useSideNodes(
   const onCanvas = new Set(drawn?.nodes.map((n) => n.id));
   return useByValue(sideNodes(peripherals, onCanvas, circuit, definitions));
 }
-
-const EMPTY: Placements = {};
 
 /** How long the pointer rests on a node before its insides are got ready. */
 const REST_MS = 150;
@@ -246,61 +236,19 @@ export function CircuitCanvas({
     () => (definitions ? withPortCircuits(definitions) : null),
     [definitions],
   );
-  // The page's own circuits, which it can edit unless it says otherwise.
-  const ownNames = useMemo(() => new Set(state.circuits.map((c) => c.name)), [state.circuits]);
-  const editable = useCallback(
-    (name: string) => ownNames.has(name) && (canEdit?.(name) ?? true),
-    [ownNames, canEdit],
-  );
-  // Why an opened circuit can't be edited: it's the library's, or, on a page
-  // that edits at all, the page keeps it fixed. A page that only shows
-  // circuits (a blog post) says nothing about its own.
-  const editsAnything = !!(onWire || onUnwire || onDeleteNode);
-  const badgeOf = useCallback(
-    (frame: InspectorFrame): LevelOptions['badge'] => {
-      const name = frame.componentName;
-      if (!ownNames.has(name) && inLibrary(name)) return 'library';
-      return editsAnything && !editable(name) ? 'read-only' : null;
-    },
-    [ownNames, editable, editsAnything],
-  );
-  const topAt = useMemo(() => (circuit ? { circuit: circuit.name } : null), [circuit]);
-  const pageEdits = useMemo(
-    (): CanvasEdits => ({ onWire, onUnwire, onDeleteNode, canDeleteNode }),
-    [onWire, onUnwire, onDeleteNode, canDeleteNode],
-  );
-  // A circuit built on the page (`useSimulation(HalfAdder)`) has no code to edit,
-  // but the page can still take wires for it, so the top level only asks the page.
-  const edits = useMemo(
-    () =>
-      drawn && topAt && (canEdit?.(topAt.circuit) ?? true) ? editsFor(drawn, pageEdits, topAt) : {},
-    [drawn, topAt, pageEdits, canEdit],
-  );
-  const placeTop = useMemo(
-    () =>
-      onPlacementsChange && topAt
-        ? (next: Placements) => onPlacementsChange(next, topAt)
-        : undefined,
-    [onPlacementsChange, topAt],
-  );
-  /** How a circuit opened in the drill-down behaves: like the top level when it's the page's own. */
-  const levelFor = useCallback(
-    (frame: InspectorFrame, view: DrawnCircuit): LevelOptions => {
-      const name = frame.componentName;
-      if (!editable(name)) return { at: null, edits: {}, badge: badgeOf(frame) };
-      const at = { circuit: name };
-      const kept = placementsInside && onPlacementsChange;
-      return {
-        at,
-        edits: editsFor(view, pageEdits, at),
-        badge: null,
-        placements: kept ? (placementsInside[name] ?? EMPTY) : undefined,
-        onPlacementsChange: kept ? (next) => onPlacementsChange(next, at) : undefined,
-        onNodeClick: onNodeClick && ((label) => onNodeClick(label, at)),
-      };
-    },
-    [editable, badgeOf, pageEdits, placementsInside, onPlacementsChange, onNodeClick],
-  );
+  const { topAt, edits, placeTop, levelFor, badgeOf } = useEditing({
+    circuits: state.circuits,
+    circuit,
+    drawn,
+    canEdit,
+    onPlacementsChange,
+    placementsInside,
+    onNodeClick,
+    onWire,
+    onUnwire,
+    onDeleteNode,
+    canDeleteNode,
+  });
   const values = useValueStore(state.portValues, state.peripheralState);
   const side = useSideNodes(state.peripheralState, drawn, circuit, definitions);
 

@@ -410,3 +410,99 @@ describe('CircuitCanvas getting a node ready', () => {
     expect(ready.isConnected).toBe(true);
   });
 });
+
+const BENCH = `
+const Xor2 = circuit('Xor2', {
+  inputs: { a: bit, b: bit },
+  outputs: { result: bit },
+  nodes: { xor: Xor },
+  connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor } }) => [
+    a.to(xor.a), b.to(xor.b), xor.out.to(result),
+  ],
+});
+
+export default circuit('Bench', {
+  nodes: { a: Switch, b: Switch, x: Xor2, m: Mux(), result: Led },
+  connect: ({ nodes: { a, b, x, m, result } }) => [
+    a.out.to(x.a, m.in0), b.out.to(x.b, m.in1, m.sel), x.result.to(result.in),
+  ],
+});
+`;
+
+describe('CircuitCanvas editing inside an opened circuit', () => {
+  /** The opened level on top: its trail, and whether it takes wires. */
+  const opened = () => {
+    const panel = document.querySelector('[data-embed-theme] .border-b')?.parentElement;
+    // Levels out of sight are inert.
+    const levels = [...(panel?.querySelectorAll('.react-flow') ?? [])].filter(
+      (f) => f.closest('[inert]') === null,
+    );
+    return {
+      trail: document.querySelector('[data-embed-theme] .border-b')?.textContent ?? '',
+      wiring: levels.some((f) => f.closest('[data-wiring]') !== null),
+    };
+  };
+
+  function Demo({
+    source = BENCH,
+    canEdit,
+    toolbar,
+    onCircuitShown,
+  }: {
+    source?: string;
+    canEdit?: (c: string) => boolean;
+    toolbar?: (at: { circuit: string }) => ReactNode;
+    onCircuitShown?: (at: { circuit: string }) => void;
+  }) {
+    return (
+      <CircuitCanvas
+        simulation={useSimulation({ source })}
+        height={300}
+        onWire={() => true}
+        canEdit={canEdit}
+        toolbar={toolbar}
+        onCircuitShown={onCircuitShown}
+      />
+    );
+  }
+
+  it("edits a circuit of the page's own like the top level, and says which", async () => {
+    const toolbar = vi.fn((at: { circuit: string }) => <span>add to {at.circuit}</span>);
+    const shown = vi.fn();
+    inSandbox(<Demo toolbar={toolbar} onCircuitShown={shown} />);
+    await screen.findByText('add to Bench');
+    fireEvent.doubleClick(await nodeWithId('x'));
+    await screen.findByText('add to Xor2');
+    await waitFor(() => expect(opened().wiring).toBe(true));
+    expect(opened().trail).not.toMatch(/read-only|library/);
+    expect(shown.mock.calls.map(([at]) => at.circuit)).toEqual(['Bench', 'Xor2']);
+  });
+
+  it('keeps a circuit the page holds fixed, and a library one, read-only, and says so', async () => {
+    inSandbox(<Demo canEdit={(c) => c !== 'Xor2'} />);
+    fireEvent.doubleClick(await nodeWithId('x'));
+    await waitFor(() => expect(opened().trail).toContain('read-only'));
+    expect(opened().wiring).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close inspector' }));
+    await waitFor(() => expect(opened().trail).toBe(''));
+    fireEvent.doubleClick(await nodeWithId('m'));
+    await waitFor(() => expect(opened().trail).toContain('library'));
+    expect(opened().wiring).toBe(false);
+  });
+
+  it('stays open on the same circuit when its code changes', async () => {
+    const { rerender } = inSandbox(<Demo />);
+    fireEvent.doubleClick(await nodeWithId('x'));
+    await waitFor(() => expect(opened().trail).toContain('x (Xor2)'));
+    rerender(
+      <SandboxProvider client={clients[0]}>
+        <Demo source={BENCH.replace('nodes: { xor: Xor }', 'nodes: { xor: Xor, n: Not }')} />
+      </SandboxProvider>,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('.react-flow__node[data-id="n"]')).not.toBeNull(),
+    );
+    expect(opened().trail).toContain('x (Xor2)');
+  });
+});
