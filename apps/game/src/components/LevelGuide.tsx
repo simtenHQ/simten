@@ -204,11 +204,39 @@ export function useLevelGuide({
     guide.current.refresh();
   }, [step, want]);
 
+  // driver.js takes the guide down at once, with no way out but a cut; a
+  // guide that ends because the player moved on fades first.
+  const fading = useRef<Animation[]>([]);
   useEffect(() => {
     if (want === null) {
-      guide.current?.destroy();
+      const g = guide.current;
+      if (!g?.isActive() || fading.current.length > 0) return;
+      const parts = [...document.querySelectorAll('.driver-overlay, .driver-popover')];
+      if (parts.length === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        g.destroy();
+        return;
+      }
+      const animations = parts.map((el) =>
+        el.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 200,
+          easing: 'ease-out',
+          fill: 'forwards',
+        }),
+      );
+      fading.current = animations;
+      Promise.all(animations.map((a) => a.finished)).then(
+        () => {
+          if (fading.current !== animations) return;
+          fading.current = [];
+          g.destroy();
+        },
+        // Cancelled: shown again before it was gone.
+        () => {},
+      );
       return;
     }
+    // Wanted again before the fade ended: it stays.
+    for (const a of fading.current.splice(0)) a.cancel();
     const go = (g: Driver) => {
       if (!g.isActive()) g.drive(want);
       else if (g.getActiveIndex() !== want) g.moveTo(want);

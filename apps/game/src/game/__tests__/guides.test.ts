@@ -1,6 +1,6 @@
 /**
  * The first circuit with ports comes built: its guide has the player open
- * it, look inside and go back out, then submit.
+ * it and look inside, says how to go back out and submit, and ends when they do.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -22,10 +22,10 @@ const at = (shown: string, visited: string[], flipped = false, solved = false) =
   });
 
 describe('the making-a-component guide', () => {
-  it('opens the box, goes back out, then submits', () => {
+  it('opens the box, and ends on going back out', () => {
     expect(at('TestBench', ['TestBench'])).toBe(0);
     expect(at('LightsReminder', ['TestBench', 'LightsReminder'])).toBe(1);
-    expect(at('TestBench', ['TestBench', 'LightsReminder'])).toBe(2);
+    expect(at('TestBench', ['TestBench', 'LightsReminder'])).toBeNull();
     expect(at('TestBench', ['TestBench', 'LightsReminder'], true, true)).toBeNull();
   });
 
@@ -33,8 +33,8 @@ describe('the making-a-component guide', () => {
     expect(at('TestBench', ['TestBench'], true)).toBe(0);
   });
 
-  it('points at the canvas throughout, then Submit', () => {
-    expect(COMPONENT_STEPS.map((s) => s.target)).toEqual(['canvas', 'canvas', 'submit']);
+  it('points at the canvas throughout', () => {
+    expect(COMPONENT_STEPS.map((s) => s.target)).toEqual(['canvas', 'canvas']);
   });
 
   it('is the guide that level has, and level 1 keeps its own', () => {

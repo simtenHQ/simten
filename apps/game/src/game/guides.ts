@@ -7,7 +7,7 @@
  */
 
 import type { CircuitIR } from '@simten/core/internal';
-import { isFirstLevel, LEVEL_ONE_STEPS, levelOneStep, SUBMIT_HINT } from './onboarding';
+import { isFirstLevel, LEVEL_ONE_STEPS, levelOneStep } from './onboarding';
 import type { Level } from './types';
 
 /** What a step points at: a part of the page, or a node on the canvas by name. */
@@ -40,26 +40,26 @@ export interface Guide {
   stepOf: (state: GuideState) => number | null;
 }
 
-/** The first circuit with ports, already built: opened, looked at and tried inside, then submitted. */
+/** The first circuit with ports, already built: opened, looked at and tried inside; going back out ends it. */
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
     title: 'Abstraction',
-    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\n**LightsReminder** is a custom component that chimes if the door opens while the lights are on and the ignition is off. This gives the caller (the circuit called **TestBench**) a simple interface without having to worry about the internals. Double-click on it to see inside.",
+    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\n**LightsReminder** is a custom component that chimes if the door opens while the lights are on and the ignition is off. This gives the caller (the circuit called **TestBench**) a simple interface without having to worry about the internals. **Double-click on it** to see inside.",
     target: 'canvas',
   },
   {
     title: 'Inside LightsReminder',
-    text: 'Here we see the internals hidden away from the calling circuit. Set lights and door to on and watch the chime light up. Click TestBench, top right, to go back out.',
+    text: "Here we see the internals hidden away from the calling circuit. Set lights and door to on and watch the chime light up. Switches you flip in here don't change the circuit outside.\n\nClick **TestBench** or × in the top right to go back to the calling circuit, then hit **Submit** to go to the next level.",
     target: 'canvas',
   },
-  { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },
 ];
 
 /** Which step of `COMPONENT_STEPS` the player is on, for `level`. */
 export function componentStep(level: Level, state: GuideState): number | null {
   if (state.solved) return null;
   if (state.shown === level.target) return 1;
-  return state.visited.has(level.target) ? 2 : 0;
+  // Back out of it, the guide is done: its last step said how to submit.
+  return state.visited.has(level.target) ? null : 0;
 }
 
 /** The guide `level` opens with, if it has one. */

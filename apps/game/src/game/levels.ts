@@ -786,7 +786,7 @@ export default circuit('Xor1', {
   {
     id: 'making-a-component',
     title: 'Making a Component',
-    tagline: 'Give a circuit ports, so other circuits can use it.',
+    tagline: "Abstraction: hide a circuit's internals behind its ports.",
     brief:
       '`LightsReminder` is already built: open it to see how it works, then test it from `TestBench`',
     target: 'LightsReminder',
@@ -840,8 +840,8 @@ export default circuit('TestBench', {
     ],
     par: 3,
     outro: {
-      headline: "It's a component now",
-      body: 'In a real car, closing the door stops the chime while the lights stay on, which is how batteries went flat. Switching the lights off by themselves needs a circuit that remembers, and that comes later.',
+      headline: "That's abstraction",
+      body: "Hiding the internals behind a few inputs and outputs is how big systems get built, including the CPU you'll make. The multiplexer is next.",
     },
   },
 
@@ -856,9 +856,6 @@ export default circuit('TestBench', {
     allowed: ARITHMETIC_GATES,
     stub: `// sel decides which input reaches out: a when sel is 0,
 // b when sel is 1.
-//
-// One way in: give a and b an AND each, so each one only
-// gets through when sel lets it, then OR the two together.
 
 export default circuit('Mux2', {
   nodes: {
