@@ -44,16 +44,20 @@ export function answerFor(choice: OnboardingChoice): OnboardingAnswer {
 }
 
 /**
- * What the level page shows: the welcome, level 1's guide at `step`, or
- * nothing. The one place that decides it. `step` is null off level 1, once it
- * has passed, or for someone who solved it before.
+ * What the level page shows: the welcome, the level's guide at `step`, or
+ * nothing. The one place that decides it. `step` is null on a level without a
+ * guide, once it has passed, or for someone who solved it before. `levelOne`
+ * says whether the guide is level 1's.
  */
 export function onboardingView(
   answer: OnboardingAnswer | undefined,
   step: number | null,
+  levelOne = true,
 ): 'welcome' | number | null {
   if (answer === undefined) return 'welcome';
-  if (answer === 'closed') return null;
+  // Declining the welcome, or closing level 1's guide, is about level 1's
+  // guide. A later level's guide teaches something new, so it still shows.
+  if (answer === 'closed' && levelOne) return null;
   return step;
 }
 

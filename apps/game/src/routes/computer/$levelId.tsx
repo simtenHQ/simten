@@ -47,7 +47,7 @@ import { DiscordLink } from '../../components/DiscordLink';
 import { GitHubLink } from '../../components/GitHubLink';
 import { HeaderBar } from '../../components/HeaderBar';
 import { LevelComplete } from '../../components/LevelComplete';
-import { useLevelGuide, useLevelOneStep } from '../../components/LevelGuide';
+import { useGuideStep, useLevelGuide } from '../../components/LevelGuide';
 import { LevelIntro } from '../../components/LevelIntro';
 import { MobileNotice } from '../../components/MobileNotice';
 import { SpecPanel } from '../../components/SpecPanel';
@@ -56,9 +56,10 @@ import { givenCircuits, isSkeleton, usableDraft } from '../../game/circuits';
 import { type EditVia, editVia } from '../../game/edit-via';
 import { plainError } from '../../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
+import { type GuideStep, guideFor } from '../../game/guides';
 import { nameDiagnostics } from '../../game/level-name';
 import { LEVELS_BY_ID, nextLevel } from '../../game/levels';
-import { isFirstLevel, LEVEL_ONE_STEPS, onboardingView, welcomeFor } from '../../game/onboarding';
+import { isFirstLevel, onboardingView, welcomeFor } from '../../game/onboarding';
 import {
   clearDraft,
   clearLayout,
@@ -198,6 +199,8 @@ function circuitLines(
     model.getPositionAt(span.end).lineNumber - 1,
   ];
 }
+
+const NO_STEPS: readonly GuideStep[] = [];
 
 function PlayLevelRoute() {
   const { level } = Route.useLoaderData();
@@ -431,7 +434,10 @@ function PlayLevel({ level }: { level: Level }) {
   // nor again for the circuit already shown (the canvas drawn afresh).
   const shownBefore = useRef<string | null>(null);
   const [shownCircuit, setShownCircuit] = useState<string | null>(null);
+  // The circuit on the canvas, for the guide: the top level, or one opened.
+  const [onCanvas, setOnCanvas] = useState<string | null>(null);
   const revealCircuit = useCallback((at: EditAt) => {
+    setOnCanvas(at.circuit);
     const before = shownBefore.current;
     shownBefore.current = at.circuit;
     const ed = editor.current?.getEditor();
@@ -543,19 +549,33 @@ function PlayLevel({ level }: { level: Level }) {
     : forbidden.length > 0
       ? null
       : state.definitions;
-  const levelOne = useLevelOneStep(level.id, level.inputs, source, result?.status === 'pass');
-  const view = onboardingView(welcome.answer, levelOne.step);
+  const guide = useMemo(() => guideFor(level), [level]);
+  const levelOne = isFirstLevel(level.id);
+  // Level 1's guide, once closed, stays closed; a later one closes for this visit.
+  const [guideClosed, setGuideClosed] = useState(false);
+  const guideAt = useGuideStep(guideClosed ? null : guide, level.id, level.inputs, {
+    source,
+    circuits: state.circuits,
+    shown: onCanvas,
+    solved: result?.status === 'pass',
+  });
+  const view = onboardingView(welcome.answer, guideAt.step, levelOne);
   const guideStep = typeof view === 'number' ? view : null;
+  const closeGuide = useMemo(
+    () => (levelOne ? welcome.closeGuide : () => setGuideClosed(true)),
+    [levelOne, welcome.closeGuide],
+  );
   useLevelGuide({
     ready: revealed,
     level: level.id,
     welcome: welcome.open ? welcomeFor(level) : null,
     onChoose: welcome.choose,
-    onClose: welcome.closeGuide,
+    onClose: closeGuide,
+    steps: guide?.steps ?? NO_STEPS,
     step: guideStep,
   });
   // The Submit step lights up the truth table below it, so the spec must be open.
-  const onSubmitStep = guideStep !== null && LEVEL_ONE_STEPS[guideStep]?.target === 'submit';
+  const onSubmitStep = guideStep !== null && guide?.steps[guideStep]?.target === 'submit';
   useEffect(() => {
     if (!onSubmitStep) return;
     setSpecOpen(true);
@@ -563,10 +583,10 @@ function PlayLevel({ level }: { level: Level }) {
     return () => document.body.classList.remove('simten-guide-submit');
   }, [onSubmitStep]);
   // On level 1 the canvas gets more of the row, so the circuit is the thing to touch first.
-  const codeSize = isFirstLevel(level.id) ? '35%' : '45%';
-  const canvasSize = isFirstLevel(level.id) ? '65%' : '55%';
-  const { onFlip } = levelOne;
-  // Flipping a switch on the canvas moves level 1's guide along.
+  const codeSize = levelOne ? '35%' : '45%';
+  const canvasSize = levelOne ? '65%' : '55%';
+  const { onFlip } = guideAt;
+  // Flipping a switch on the canvas moves the guide along.
   const canvasActions = useMemo(
     () => ({
       ...actions,
