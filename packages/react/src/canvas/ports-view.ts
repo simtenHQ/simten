@@ -1,19 +1,23 @@
 /**
  * A circuit's own ports, drawn (#531).
  *
- * The simulation runs the circuit itself. To give its ports something to see
- * and click, the canvas draws a control for each input port the circuit reads
- * (a Switch for a bit, a number Input for a bus) and an indicator for each
- * output it drives (a lamp, or a display for a bus), with the circuit between
- * them as one box, which shows only the circuit's name.
+ * The simulation runs the circuit itself. A composite with ports is drawn
+ * from the inside, the way the drill-down draws one: its nodes and wires, with
+ * a control on each input port (a Switch for a bit, a number Input for a bus)
+ * and an indicator on each output (a lamp, or a display for a bus), so it can
+ * be wired and edited like a circuit without ports. Every port is drawn, used
+ * or not, so there is a pin to wire it from.
  *
- * Each control and indicator is named after its port and tagged with it
- * (`port`), so it reads the session's own value for the port, `a`, and
- * a click on `a` is `set({ a: 1 })`. The box is the session's top level
- * (`path: ''`), so double-clicking it opens the circuit itself. Its id is
- * `circuit`, the key a layout places it by.
+ * Each control and indicator is tagged with its port (`port`) and set by it
+ * (`path`), so it reads the session's own value for the port, `a`, and a
+ * click on `a` is `set({ a: 1 })`. A wire to or from one is a wire on the
+ * circuit's own port (`ownEnd`).
  *
- * A circuit with no ports is drawn as it is.
+ * A primitive has no inside to draw, so it's drawn as one box between its
+ * controls and indicators. The box is the session's top level (`path: ''`),
+ * so double-clicking it opens the primitive's reference build. Its id is
+ * `circuit`, the key a layout places it by. A circuit with no ports is drawn
+ * as it is.
  */
 
 import {
@@ -21,35 +25,42 @@ import {
   type CircuitIR,
   createDefinitions,
   internalsOf,
-  TOP_LEVEL_NODE,
 } from '@simten/core/internal';
 import { HexDisplay, Input, Led, Switch } from '@simten/core/std';
+import { createDrillDownViewCircuit } from './drill-down-view';
 import type { DrawnCircuit, DrawnNode } from './types';
+import type { WireEnd } from './wiring';
 
 /** The box's node id, and the layout key that places it. */
 const BOX = 'circuit';
-
-const isCircuitPort = (nodeId: string) => nodeId === '' || nodeId === TOP_LEVEL_NODE;
 
 /** Whether the canvas draws `circuit` with its ports around it. */
 export const hasPorts = (circuit: CircuitIR) =>
   circuit.inputs.length > 0 || circuit.outputs.length > 0;
 
-/**
- * The circuit as drawn: controls, the circuit as one box, indicators. Only
- * ports the circuit uses get a node: an input once something inside reads it,
- * an output once something inside drives it, so the diagram never shows a
- * wire into a port that goes nowhere. A primitive's ports are all live.
- */
+/** The circuit as drawn: a composite from the inside, a primitive as one box. */
 export function portsView(circuit: CircuitIR): DrawnCircuit {
-  const isPrimitive = circuit.implementation.kind === 'primitive';
-  const read = new Set<string>();
-  const driven = new Set<string>();
-  for (const c of circuit.connections) {
-    if (isCircuitPort(c.source.nodeId)) read.add(c.source.portName);
-    if (isCircuitPort(c.target.nodeId)) driven.add(c.target.portName);
-  }
+  return circuit.implementation.kind === 'primitive'
+    ? primitiveView(circuit)
+    : createDrillDownViewCircuit(circuit, { atTop: true });
+}
 
+/**
+ * One end of a wire drawn on `drawn`, as code names it: a pin on a port's
+ * control or indicator is the circuit's own port (`node: ''`), and any other
+ * pin is the node's own.
+ */
+export function ownEnd(drawn: DrawnCircuit, end: WireEnd): WireEnd {
+  const port = drawn.nodes.find((n) => n.id === end.node)?.port;
+  return port === undefined ? end : { node: '', port };
+}
+
+/** Whether the node with this id on `drawn` is the circuit's own, rather than a port's. */
+export const isOwnNode = (drawn: DrawnCircuit, id: string) =>
+  drawn.nodes.some((n) => n.id === id && n.port === undefined);
+
+/** A primitive: its controls, itself as one box, its indicators. */
+function primitiveView(circuit: CircuitIR): DrawnCircuit {
   const nodes: DrawnNode[] = [
     {
       id: BOX,
@@ -75,7 +86,6 @@ export function portsView(circuit: CircuitIR): DrawnCircuit {
   let id = 0;
 
   for (const input of circuit.inputs) {
-    if (!isPrimitive && !read.has(input.name)) continue;
     const bit = input.portType.kind === 'bit';
     nodes.push({
       id: input.name,
@@ -96,7 +106,6 @@ export function portsView(circuit: CircuitIR): DrawnCircuit {
   }
 
   for (const output of circuit.outputs) {
-    if (!isPrimitive && !driven.has(output.name)) continue;
     const bit = output.portType.kind === 'bit';
     nodes.push({
       id: output.name,

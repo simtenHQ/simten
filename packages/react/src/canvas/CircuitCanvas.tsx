@@ -5,9 +5,9 @@
  *   <CircuitCanvas simulation={sim} />
  *
  * It shows its own loading and error states. A circuit with ports is drawn
- * with a switch or number input on each input port and a lamp or display on
- * each output, around the circuit as one box (`ports-view.ts`). Clicking a
- * switch, or typing into a number input, calls the simulation's actions.
+ * from the inside, with a switch or number input on each input port and a
+ * lamp or display on each output (`ports-view.ts`). Clicking a switch, or
+ * typing into a number input, calls the simulation's actions.
  * Double-clicking a composite opens its insides as a live view of the same
  * simulation, with breadcrumbs (`CompositeInspectorDialog`). Clicking a node
  * lights what feeds it, and hovering a wire lights its net (`trace.tsx`).
@@ -39,7 +39,7 @@ import { resolveDrillTarget } from './drill-target';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import type { CanvasPoint } from './PartDrop';
-import { hasPorts, portsView, withPortCircuits } from './ports-view';
+import { hasPorts, isOwnNode, ownEnd, portsView, withPortCircuits } from './ports-view';
 import { rectOfNode } from './reveal';
 import { type SideNode, sideNodes } from './side-nodes';
 import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
@@ -55,8 +55,7 @@ export interface CircuitCanvasProps {
   theme?: 'light' | 'dark';
   /**
    * Node positions by label (or id), to skip the layout engine. A circuit with
-   * ports is drawn with its ports' switches and lamps named after the ports,
-   * around the circuit as one box, placed by the key `circuit`.
+   * ports is drawn with its ports' switches and lamps named after the ports.
    */
   layout?: Record<string, { x: number; y: number }>;
   /**
@@ -124,11 +123,10 @@ export interface CircuitCanvasProps {
    * dragging or by tapping one then the other, is reported here, by node name
    * and port. Pair it with `insertWire` from `@simten/react/code-editor`, and
    * return false when the wire wasn't made. When it was, every node is pinned,
-   * through `onPlacementsChange`, so nothing moves under the pointer.
+   * through `onPlacementsChange`, so nothing moves under the pointer. A pin on
+   * a port's switch or lamp is the circuit's own port, `node: ''`.
    *
-   * Only for a circuit drawn whole, one without ports of its own. A circuit
-   * with ports is drawn as a box between its inputs and outputs, and wiring
-   * inside it, in the drill-down, isn't offered.
+   * On the top-level circuit only: wiring inside the drill-down isn't offered.
    */
   onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
   /** A wire deleted from the canvas. Pair it with `removeWire`. Same limits as `onWire`. */
@@ -136,7 +134,8 @@ export interface CircuitCanvasProps {
   /**
    * Turns deleting nodes on: a node tapped, then its Delete button, or
    * selected and Delete pressed, is reported here by name. Return false when
-   * it wasn't deleted. On the top-level circuit only, like wiring.
+   * it wasn't deleted. On the top-level circuit only, like wiring, and never
+   * a port's switch or lamp.
    */
   onDeleteNode?: (node: string) => boolean | undefined;
   /** Whether the node called `node` can be deleted, such as one a level needs. @default every node */
@@ -182,6 +181,27 @@ function useSideNodes(
   return useByValue(sideNodes(peripherals, onCanvas, circuit, definitions));
 }
 
+type Edits = Pick<CircuitCanvasProps, 'onWire' | 'onUnwire' | 'onDeleteNode' | 'canDeleteNode'>;
+
+/**
+ * Edits made on the canvas, as code names them. A pin on a port's switch or
+ * lamp is the circuit's own port, and those switches and lamps aren't nodes
+ * to delete. A primitive's box (`ports-view.ts`) has nothing inside to edit.
+ */
+function useOwnEdits(drawn: DrawnCircuit | null, edits: Edits): Edits {
+  const { onWire, onUnwire, onDeleteNode, canDeleteNode } = edits;
+  return useMemo(() => {
+    if (!drawn || drawn.nodes.some((n) => n.path === '')) return {};
+    const own = (from: WireEnd, to: WireEnd) => [ownEnd(drawn, from), ownEnd(drawn, to)] as const;
+    return {
+      onWire: onWire && ((from, to) => onWire(...own(from, to))),
+      onUnwire: onUnwire && ((from, to) => onUnwire(...own(from, to))),
+      onDeleteNode,
+      canDeleteNode: (node) => isOwnNode(drawn, node) && (canDeleteNode?.(node) ?? true),
+    };
+  }, [drawn, onWire, onUnwire, onDeleteNode, canDeleteNode]);
+}
+
 /** How long the pointer rests on a node before its insides are got ready. */
 const REST_MS = 150;
 
@@ -212,7 +232,7 @@ export function CircuitCanvas({
   const detectedTheme = useDetectTheme();
   const theme = themeProp ?? detectedTheme;
 
-  // What's drawn: the circuit with its ports around it.
+  // What's drawn: the circuit from the inside, with its ports at the edges.
   const drawn = useMemo(
     () => (circuit && hasPorts(circuit) ? portsView(circuit) : circuit),
     [circuit],
@@ -221,6 +241,7 @@ export function CircuitCanvas({
     () => (definitions ? withPortCircuits(definitions) : null),
     [definitions],
   );
+  const edits = useOwnEdits(drawn, { onWire, onUnwire, onDeleteNode, canDeleteNode });
   const values = useValueStore(state.portValues, state.peripheralState);
   const side = useSideNodes(state.peripheralState, drawn, circuit, definitions);
 
@@ -379,11 +400,10 @@ export function CircuitCanvas({
           autoLayout={autoLayout}
           toolbar={toolbar}
           onDropPart={onDropPart}
-          // On a circuit drawn whole, canvas nodes are the circuit's own nodes.
-          onWire={drawn === circuit ? onWire : undefined}
-          onUnwire={drawn === circuit ? onUnwire : undefined}
-          onDeleteNode={drawn === circuit ? onDeleteNode : undefined}
-          canDeleteNode={canDeleteNode}
+          onWire={edits.onWire}
+          onUnwire={edits.onUnwire}
+          onDeleteNode={edits.onDeleteNode}
+          canDeleteNode={edits.canDeleteNode}
         />
       </div>
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (

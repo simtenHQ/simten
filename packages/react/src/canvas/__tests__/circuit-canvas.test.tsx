@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 /**
- * `CircuitCanvas` on a circuit with ports: the box opens on the session's top
- * level, and what is inside it (a Screen's pixels, a memory to load a program
- * onto) works there as it does on a circuit drawn as it is. And a circuit that
- * fails to open after a good compile leaves the last drawing up.
+ * `CircuitCanvas` on a circuit with ports: it's drawn from the inside, and
+ * what is inside it (a Screen's pixels, a memory to load a program onto) works
+ * there as it does on a circuit without ports. And a circuit that fails to
+ * open after a good compile leaves the last drawing up.
  */
 
 import { bit, bus, circuit } from '@simten/core';
@@ -20,7 +20,7 @@ import { type UseSimulationResult, useSimulation } from '../../sandbox/useSimula
 import { CircuitCanvas } from '../CircuitCanvas';
 import { PARTS } from '../node-types';
 
-/** Two ANDs in a row, drawn as a box with switches `a`, `b` and lamp `y`. */
+/** Two ANDs in a row, drawn between switches `a`, `b` and lamp `y`. */
 const Chain = circuit('Chain', {
   inputs: { a: bit, b: bit },
   outputs: { y: bit },
@@ -46,7 +46,7 @@ const Choose = circuit('Choose', {
   ],
 });
 
-/** A RAM drawn on a Screen, with one port so the canvas draws it as a box. */
+/** A RAM drawn on a Screen, behind ports. */
 const Display = circuit('Display', {
   inputs: { we: bit },
   outputs: { first: bus(8) },
@@ -67,6 +67,18 @@ const Fetch = circuit('Fetch', {
   connect: ({ inputs, outputs, nodes: { imem } }) => [
     inputs.pc.to(imem.addr),
     imem.instruction.to(outputs.instruction),
+  ],
+});
+
+/** `Chain` as a node, to open. */
+const Wrap = circuit('Wrap', {
+  inputs: { a: bit, b: bit },
+  outputs: { y: bit },
+  nodes: { chain: Chain },
+  connect: ({ inputs, outputs, nodes: { chain } }) => [
+    inputs.a.to(chain.a),
+    inputs.b.to(chain.b),
+    chain.y.to(outputs.y),
   ],
 });
 
@@ -113,30 +125,40 @@ function nodeShowing(text: string): Promise<Element> {
   });
 }
 
+/** The drawn node with this id, once React Flow has drawn it. */
+function nodeWithId(id: string): Promise<HTMLElement> {
+  return waitFor(() => {
+    const node = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
+    if (!node) throw new Error(`no node ${id} yet`);
+    return node;
+  });
+}
+
 const litPixels = () => document.querySelectorAll('rect[fill="#00ff00"]').length;
 
 describe('CircuitCanvas on a circuit with ports', () => {
-  it("shows a Screen's pixels once its box is opened", async () => {
+  it('draws it from the inside, between a switch per input and a lamp per output', async () => {
+    function Demo() {
+      return <CircuitCanvas simulation={useSimulation(Chain)} height={300} />;
+    }
+    inSandbox(<Demo />);
+    for (const id of ['g1', 'g2', '__boundary_in_a', '__boundary_in_b', '__boundary_out_y']) {
+      await nodeWithId(id);
+    }
+    expect(screen.queryByLabelText('Open Chain')).toBeNull();
+  });
+
+  it("shows a Screen's pixels", async () => {
     function Demo() {
       const simulation = useSimulation(Display, { memory: { ram: { 0: 1, 9: 1, 63: 1 } } });
       return <CircuitCanvas simulation={simulation} height={300} />;
     }
     inSandbox(<Demo />);
-    fireEvent.doubleClick(await nodeShowing('Display'));
     await screen.findByText('8×8 pixels');
     await waitFor(() => expect(litPixels()).toBe(3));
   });
 
-  it('opens the box from its open button, as a double-click does', async () => {
-    function Demo() {
-      return <CircuitCanvas simulation={useSimulation(Display)} height={300} />;
-    }
-    inSandbox(<Demo />);
-    fireEvent.click(await screen.findByLabelText('Open Display'));
-    await screen.findByText('8×8 pixels');
-  });
-
-  it('loads a program onto a memory inside the box', async () => {
+  it('loads a program onto a memory inside it', async () => {
     const onLoadMemory = vi.fn();
     function Demo() {
       return (
@@ -144,7 +166,6 @@ describe('CircuitCanvas on a circuit with ports', () => {
       );
     }
     inSandbox(<Demo />);
-    fireEvent.doubleClick(await nodeShowing('Fetch'));
     await screen.findByText('IMEM');
     const input = document.querySelector('input[type="file"]');
     if (!input) throw new Error('no file input');
@@ -184,7 +205,7 @@ describe('CircuitCanvas when a circuit fails to open', () => {
       return <CircuitCanvas simulation={simulation} height={300} />;
     }
     const { rerender } = inSandbox(<Demo source={GOOD} />);
-    await nodeShowing('Pass');
+    await nodeWithId('g');
 
     const client = clients[0];
     rerender(
@@ -197,7 +218,7 @@ describe('CircuitCanvas when a circuit fails to open', () => {
     );
     expect(seen.sim?.state.error).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    await nodeShowing('Pass');
+    await nodeWithId('g');
   });
 });
 
@@ -222,7 +243,7 @@ describe('CircuitCanvas on an update', () => {
         return <CircuitCanvas simulation={simulation} height={300} />;
       }
       inSandbox(<Demo />);
-      await nodeShowing('Chain');
+      await nodeWithId('g1');
       await new Promise((r) => setTimeout(r, 50));
       renders.clear();
 
@@ -232,7 +253,7 @@ describe('CircuitCanvas on an update', () => {
         await new Promise((r) => setTimeout(r, 50));
       });
       expect(seen.sim?.state.portValues?.get('a')).toBe(1);
-      expect([...renders.keys()]).toEqual(['a']);
+      expect([...renders.keys()]).toEqual(['__boundary_in_a']);
     } finally {
       Object.assign(PARTS, originals);
     }
@@ -255,9 +276,8 @@ describe('CircuitCanvas with placements', () => {
       );
     }
     const { rerender } = inSandbox(<Demo placements={{ a: { x: 1234, y: 567 } }} />);
-    await nodeShowing('Chain');
-    const switchA = document.querySelector<HTMLElement>('.react-flow__node[data-id="a"]');
-    expect(switchA?.style.transform).toBe('translate(1234px,567px)');
+    const switchA = await nodeWithId('__boundary_in_a');
+    expect(switchA.style.transform).toBe('translate(1234px,567px)');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tidy' }));
     expect(onPlacementsChange).toHaveBeenCalledWith({});
@@ -290,7 +310,6 @@ describe('CircuitCanvas tracing', () => {
       );
     }
     inSandbox(<Demo />);
-    fireEvent.doubleClick(await nodeShowing('Chain'));
     const [g1, g2] = [await drawn('g1'), await drawn('g2')];
 
     fireEvent.click(g1.node);
@@ -312,19 +331,11 @@ describe('CircuitCanvas tracing', () => {
       );
     }
     inSandbox(<Demo />);
-    fireEvent.doubleClick(await nodeShowing('Choose'));
-    expect(onNodeOpen).toHaveBeenLastCalledWith({
-      circuit: 'Choose',
-      depth: 1,
-      library: false,
-      reference: false,
-    });
-
     // A Mux, from the standard library, opens to the gates it's made of.
     fireEvent.doubleClick((await drawn('m')).node);
     await waitFor(() =>
       expect(onNodeOpen).toHaveBeenLastCalledWith(
-        expect.objectContaining({ circuit: 'Mux', depth: 2, library: true, reference: true }),
+        expect.objectContaining({ circuit: 'Mux', depth: 1, library: true, reference: true }),
       ),
     );
   });
@@ -347,11 +358,10 @@ describe('CircuitCanvas with the open node in a URL', () => {
         />
       );
     }
-    // A link to the Mux inside the circuit's box opens both.
+    // A link to the Mux opens it.
     inSandbox(<Demo start="m" />);
     const trail = () => document.querySelector('[data-embed-theme] .border-b')?.textContent ?? '';
     await waitFor(() => expect(trail()).toContain('m (Mux)'));
-    expect(trail()).toContain('Choose');
     expect(changes).toEqual([]);
 
     // Going back out reports the shorter path.
@@ -383,10 +393,10 @@ describe('CircuitCanvas with the open node in a URL', () => {
 describe('CircuitCanvas getting a node ready', () => {
   it('lays out the insides of a node the pointer rests on, unseen, and opens with them', async () => {
     function Demo() {
-      return <CircuitCanvas simulation={useSimulation(Choose)} height={300} />;
+      return <CircuitCanvas simulation={useSimulation(Wrap)} height={300} />;
     }
     inSandbox(<Demo />);
-    const box = await nodeShowing('Choose');
+    const box = await nodeWithId('chain');
     fireEvent.mouseEnter(box);
     const ready = await waitFor(() => {
       const flow = document.querySelector('[inert] .react-flow');

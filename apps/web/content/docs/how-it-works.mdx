@@ -26,16 +26,7 @@ const HalfAdder = circuit('HalfAdder', {
 });
 ```
 
-<CircuitCard
-  circuit={HalfAdder}
-  layout={{
-    a:     { x: 10,  y: 10 },
-    b:     { x: 10,  y: 170 },
-    circuit: { x: 220, y: 90 },
-    sum:   { x: 430, y: 10 },
-    carry: { x: 430, y: 170 },
-  }}
-/>
+<CircuitCard circuit={HalfAdder} />
 
 Toggle the input switches. The output reflects the change immediately because everything here is combinational logic, with no clock involved.
 
@@ -43,36 +34,18 @@ Toggle the input switches. The output reflects the change immediately because ev
 
 Hardware is recursive. A circuit is built of circuits, which are built of circuits, all the way down to primitives. **Double-click a circuit to open it**, or use the open button that shows on hover.
 
-<CircuitCard
-  circuit={FullAdder}
-  layout={{
-    a:       { x: 10,  y: 10 },
-    b:       { x: 10,  y: 110 },
-    cin:     { x: 10,  y: 210 },
-    circuit: { x: 220, y: 90 },
-    sum:     { x: 430, y: 50 },
-    cout:    { x: 430, y: 170 },
-  }}
-/>
+<CircuitCard circuit={FullAdder} />
 
-The canvas draws `FullAdder` as one box between its switches and lamps. Open it and you'll find two `HalfAdder`s, `ha1` and `ha2`, and an `Or` gate. Open `ha1` and you'll see the same circuit you wrote above, with its XOR and AND gates exposed. You can keep opening as long as there's structure inside.
+The canvas draws `FullAdder` from the inside: two `HalfAdder`s, `ha1` and `ha2`, and an `Or` gate. Open `ha1` and you'll see the same circuit you wrote above, with its XOR and AND gates exposed. You can keep opening as long as there's structure inside.
 
 ## 3. Sequential vs combinational
 
 Combinational logic answers *what*: the output is a pure function of the inputs.
 Sequential logic remembers *when*: state advances on each clock tick.
 
-<CircuitCard
-  circuit={DelayLine}
-  layout={{
-    d:       { x: 10,  y: 80 },
-    circuit: { x: 220, y: 80 },
-    q1:      { x: 430, y: 20 },
-    q2:      { x: 430, y: 140 },
-  }}
-/>
+<CircuitCard circuit={DelayLine} />
 
-Toggle `d` and hit ▶. The bit shifts one stage per cycle, so `q1` lags `d` by one tick, `q2` by two. Open the box to watch the two flip-flops, `dff1` and `dff2`, hand it along. Flip-flops remember; gates don't.
+Toggle `d` and hit ▶. The bit shifts one stage per cycle, so `q1` lags `d` by one tick, `q2` by two. Watch the two flip-flops, `dff1` and `dff2`, hand it along. Flip-flops remember; gates don't.
 
 ```ts
 const DelayLine = circuit('DelayLine', {

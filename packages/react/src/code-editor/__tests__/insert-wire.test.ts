@@ -114,6 +114,25 @@ describe('insertWire', () => {
     expect(wired(twice, '.a', 'x.b', 'Half')).toContain('inputs.a.to(x.a, x.b)');
   });
 
+  it('writes destructured ports by their names, adding a port the pattern lacks', () => {
+    const src = `export default circuit('Xor2', {
+  inputs: { a: bit, b: bit },
+  outputs: { result: bit },
+  nodes: { xor: Xor },
+  connect: ({ inputs: { a }, outputs: {}, nodes: { xor } }) => [
+    //
+  ],
+});`;
+    let s = wired(src, '.a', 'xor.a');
+    s = wired(s, '.b', 'xor.b');
+    s = wired(s, 'xor.out', '.result');
+    expect(s).toContain('({ inputs: { a, b }, outputs: { result }, nodes: { xor } })');
+    expect(s).toContain('a.to(xor.a),\n    b.to(xor.b),\n    xor.out.to(result),');
+    // Read back too: the same wire again is refused, and one can be taken out.
+    expect(insertWire(s, end('.a'), end('xor.a')).ok).toBe(false);
+    expect(unwired(s, '.b', 'xor.b')).not.toContain('b.to(xor.b)');
+  });
+
   it('refuses an input that already has a driver, naming it, and a wire already there', () => {
     expect(insertWire(NAND, end('b.out'), end('n1.a'))).toMatchObject({
       ok: false,

@@ -6,11 +6,10 @@
  * draws exactly what they wrote and the switches are theirs to click. There is
  * no interface concept to explain before the first gate.
  *
- * Level 8 introduces ports, and the black box that comes with them is the
- * lesson rather than a wart: your circuit collapses into a single component
- * precisely because its insides have stopped being anyone else's problem. It
- * is also the gate to composition: a self-contained circuit cannot be reused,
- * so nothing later can build on your XOR until you have wrapped it.
+ * Level 8 introduces ports. The canvas draws them where the switches and leds
+ * were, so it's wired the same way, but the circuit is now one a bigger one
+ * can use as a node. It is the gate to composition: a self-contained circuit
+ * cannot be reused, so nothing later can build on your XOR until it has ports.
  *
  * The middle of the act follows NAND → NOT → AND → OR → NOR → XOR → XNOR. Each
  * gate is reachable from the one before it, so the act reads as a single line
@@ -800,9 +799,8 @@ export default circuit('Xor1', {
 //
 // A port wires like anything else: \`a.to(xor.a)\` runs a wire from the
 // circuit's 'a' input into xor, and \`xor.out.to(result)\` runs one back out.
-//
-// The box on the right is your circuit seen from outside. Double-click it
-// to look in.
+// On the canvas, a and b sit where the switches were, and result where
+// the led was.
 
 export default circuit('Xor2', {
   inputs: { a: bit, b: bit },
@@ -824,7 +822,7 @@ export default circuit('Xor2', {
     par: 1,
     outro: {
       headline: "It's a component now",
-      body: 'Ports instead of switches, and the diagram collapsed into one box. That is what lets circuits build on each other, which is where this goes next.',
+      body: 'Ports instead of switches, so a bigger circuit can use this one as a single node. That is how circuits build on each other, which is where this goes next.',
     },
   },
 
