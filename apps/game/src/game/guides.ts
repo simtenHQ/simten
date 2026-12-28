@@ -49,7 +49,7 @@ export const COMPONENT_STEPS: readonly GuideStep[] = [
   },
   {
     title: 'Inside LightsReminder',
-    text: "Inside are the three gates that make it work, a NOT and two ANDs. From the outside you don't need to know any of this, which is the point. Click TestBench, top right, to go back out.",
+    text: 'Here we see the internals hidden away from the calling circuit. Click TestBench, top right, to go back out.',
     target: 'canvas',
   },
   {
