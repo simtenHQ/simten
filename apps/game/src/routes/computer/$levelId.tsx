@@ -430,10 +430,11 @@ function PlayLevel({ level }: { level: Level }) {
   const revealCircuit = useCallback((at: EditAt) => {
     const before = shownBefore.current;
     shownBefore.current = at.circuit;
-    setShownCircuit(at.circuit);
     const ed = editor.current?.getEditor();
     const model = ed?.getModel();
     if (before === null || before === at.circuit || !ed || !model) return;
+    // The editor marks it for a moment.
+    setShownCircuit(at.circuit);
     const lines = circuitLines(model, at.circuit);
     if (lines) ed.revealLinesNearTop(lines[0] + 1, lines[1] + 1);
   }, []);
@@ -779,10 +780,8 @@ function PlayLevel({ level }: { level: Level }) {
                   <CodeEditor
                     ref={editor}
                     value={source}
-                    // Which circuit the canvas is in, once there's more than one.
-                    highlightCircuit={
-                      compiledCircuits.length > 1 ? (shownCircuit ?? undefined) : undefined
-                    }
+                    // The circuit the canvas just went into or back out to.
+                    highlightCircuit={shownCircuit ?? undefined}
                     onChange={(v, change) => {
                       const next = v ?? '';
                       setSource(next);

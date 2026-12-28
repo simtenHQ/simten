@@ -77,8 +77,9 @@ export interface CodeEditorProps
   /** Diagnostics to render as squiggles. Pass `[]` (or omit) to clear. */
   diagnostics?: CodeEditorDiagnostic[];
   /**
-   * A circuit to mark with a bar in the margin, by the name in
-   * `circuit('Name', …)`: the one a canvas beside the editor is showing.
+   * The circuit a canvas beside the editor is showing, by the name in
+   * `circuit('Name', …)`: its lines get a bar in the margin for a moment
+   * whenever it changes.
    */
   highlightCircuit?: string;
   /** React 19 imperative handle. */
@@ -139,7 +140,7 @@ export function CodeEditor({
   }, [ed]);
 
   useTypeAcquisition(source, monaco, typeAcquisition);
-  useCircuitMarker(ed, source, highlightCircuit);
+  useCircuitMarker(ed, highlightCircuit);
 
   // Render diagnostics as markers. Waits for ed+monaco+model; `[]` clears them.
   useEffect(() => {
