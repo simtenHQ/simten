@@ -6,10 +6,11 @@
  * draws exactly what they wrote and the switches are theirs to click. There is
  * no interface concept to explain before the first gate.
  *
- * Level 8 introduces ports. The canvas draws them where the switches and leds
- * were, so it's wired the same way, but the circuit is now one a bigger one
- * can use as a node. It is the gate to composition: a self-contained circuit
- * cannot be reused, so nothing later can build on your XOR until it has ports.
+ * Level 8, the multiplexer, is the first circuit that does more than any one
+ * gate, and level 9 introduces ports by handing it back as MyMux, opened from
+ * a test bench that uses it as one node. It is the gate to composition: a
+ * self-contained circuit cannot be reused, so nothing past the fork can build
+ * on a multiplexer until it has ports.
  *
  * The middle of the act follows NAND → NOT → AND → OR → NOR → XOR → XNOR. Each
  * gate is reachable from the one before it, so the act reads as a single line
@@ -779,66 +780,7 @@ export default circuit('Xor1', {
     par: 2,
     outro: {
       headline: 'Every gate, from one gate',
-      body: 'Six gates built from the NAND you started with. Next you turn one into a circuit you can use inside others.',
-    },
-  },
-
-  {
-    id: 'making-a-component',
-    title: 'Making a Component',
-    tagline: 'Give a circuit ports, so other circuits can use it.',
-    brief:
-      'Connect the ports of `MyXnor`, the XNOR from the last level, so `TestBench` can use it as one node',
-    target: 'MyXnor',
-    show: 'TestBench',
-    inputs: ['a', 'b'],
-    outputs: ['result'],
-    allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor'],
-    stub: `// MyXnor is the XNOR from the last level, but with ports instead of
-// switches and leds:
-// - inputs: a and b, coming in from outside
-// - outputs: result, going back out
-//
-// The gates are wired to each other. Connect the ports to them.
-const MyXnor = circuit('MyXnor', {
-  inputs: { a: bit, b: bit },
-  outputs: { result: bit },
-  nodes: {
-    xor1: Xor,
-    not1: Not,
-  },
-  connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor1, not1 } }) => [
-    xor1.out.to(not1.in),
-    //
-  ],
-});
-
-// TestBench uses MyXnor as one node, already wired to switches and a led.
-// Open the x box to see what's inside it.
-export default circuit('TestBench', {
-  nodes: {
-    a: Switch,
-    b: Switch,
-    x: MyXnor,
-    result: Led,
-  },
-  connect: ({ nodes: { a, b, x, result } }) => [
-    a.out.to(x.a),
-    b.out.to(x.b),
-    x.result.to(result.in),
-  ],
-});
-`,
-    vectors: [
-      { inputs: { a: 0, b: 0 }, expect: { result: 1 } },
-      { inputs: { a: 0, b: 1 }, expect: { result: 0 } },
-      { inputs: { a: 1, b: 0 }, expect: { result: 0 } },
-      { inputs: { a: 1, b: 1 }, expect: { result: 1 } },
-    ],
-    par: 2,
-    outro: {
-      headline: "It's a component now",
-      body: 'Ports instead of switches, so a bigger circuit can use this one as a single node. That is how circuits build on each other, which is where this goes next.',
+      body: 'Six gates built from the NAND you started with. Next you put some of them together into a circuit that does more than any one gate can.',
     },
   },
 
@@ -882,7 +824,76 @@ export default circuit('Mux2', {
     par: 3,
     outro: {
       headline: 'A switch made of gates',
-      body: "You'll use this whenever a circuit has to choose between values. Par is three, so if you used four, try XOR.",
+      body: "You'll use this whenever a circuit has to choose between values, starting on the next level, where it becomes a part. Par is three, so if you used four, try XOR.",
+    },
+  },
+
+  {
+    id: 'making-a-component',
+    title: 'Making a Component',
+    tagline: 'Give a circuit ports, so other circuits can use it.',
+    brief:
+      'Connect the ports of `MyMux`, the multiplexer from the last level, so `TestBench` can use it as one node',
+    target: 'MyMux',
+    show: 'TestBench',
+    inputs: ['a', 'b', 'sel'],
+    outputs: ['out'],
+    allowed: ARITHMETIC_GATES,
+    stub: `// MyMux is the multiplexer from the last level, but with ports
+// instead of switches and an led:
+// - inputs: a, b and sel, coming in from outside
+// - outputs: out, going back out
+//
+// The gates are wired to each other. Connect the ports to them.
+const MyMux = circuit('MyMux', {
+  inputs: { a: bit, b: bit, sel: bit },
+  outputs: { out: bit },
+  nodes: {
+    not1: Not,
+    and1: And,
+    and2: And,
+    or1: Or,
+  },
+  connect: ({ inputs: { a, b, sel }, outputs: { out }, nodes: { not1, and1, and2, or1 } }) => [
+    not1.out.to(and1.b),
+    and1.out.to(or1.a),
+    and2.out.to(or1.b),
+    //
+  ],
+});
+
+// TestBench uses MyMux as one node, already wired to switches and an led.
+// Open the x box to see what's inside it.
+export default circuit('TestBench', {
+  nodes: {
+    a: Switch,
+    b: Switch,
+    sel: Switch,
+    x: MyMux,
+    out: Led,
+  },
+  connect: ({ nodes: { a, b, sel, x, out } }) => [
+    a.out.to(x.a),
+    b.out.to(x.b),
+    sel.out.to(x.sel),
+    x.out.to(out.in),
+  ],
+});
+`,
+    vectors: [
+      { inputs: { a: 0, b: 0, sel: 0 }, expect: { out: 0 } },
+      { inputs: { a: 0, b: 0, sel: 1 }, expect: { out: 0 } },
+      { inputs: { a: 0, b: 1, sel: 0 }, expect: { out: 0 } },
+      { inputs: { a: 0, b: 1, sel: 1 }, expect: { out: 1 } },
+      { inputs: { a: 1, b: 0, sel: 0 }, expect: { out: 1 } },
+      { inputs: { a: 1, b: 0, sel: 1 }, expect: { out: 0 } },
+      { inputs: { a: 1, b: 1, sel: 0 }, expect: { out: 1 } },
+      { inputs: { a: 1, b: 1, sel: 1 }, expect: { out: 1 } },
+    ],
+    par: 4,
+    outro: {
+      headline: "It's a component now",
+      body: 'Other circuits only need MyMux’s ports, not the gates inside it, so you can build with it like any other part. The next levels do.',
     },
   },
 

@@ -40,23 +40,23 @@ export interface Guide {
 /** The first circuit with ports, opened from the test bench it's used in. */
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
-    title: 'Your XNOR, in a box',
-    text: 'Inside this box is the XNOR you built on the last level, made of gates. Double-click it to look inside.',
+    title: 'Your multiplexer, in a box',
+    text: 'Inside this box is the multiplexer you built on the last level, made of gates. Double-click it to look inside.',
     target: { node: 'x' },
   },
   {
     title: 'Connect the ports',
-    text: "The gates are already wired to each other. a, b and result are MyXnor's ports, its way in and out, so wire a and b into the XOR and the NOT's output into result.",
+    text: "The gates are already wired to each other. a, b, sel and out are MyMux's ports, its way in and out, so wire each one to the gate it belongs to.",
     target: 'canvas',
   },
   {
     title: 'Go back out',
-    text: 'Click TestBench, up here, to go back out to the circuit that uses MyXnor.',
+    text: 'Click TestBench, up here, to go back out to the circuit that uses MyMux.',
     target: 'trail',
   },
   {
     title: 'From the outside',
-    text: "From out here the whole XNOR is one box, MyXnor, and that's what a component is. Flip both switches to try it.",
+    text: "From out here the four gates are one box, MyMux, and that's abstraction. You'll use it on the next levels to pick one of four inputs and to make registers hold a value. Flip the switches to try it.",
     target: 'canvas',
   },
   { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },

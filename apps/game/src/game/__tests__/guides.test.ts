@@ -17,8 +17,8 @@ const circuitsOf = (source: string) =>
 
 const stub = circuitsOf(level.stub);
 const wiredSource = level.stub.replace(
-  '    xor1.out.to(not1.in),\n',
-  '    xor1.out.to(not1.in),\n    a.to(xor1.a),\n    b.to(xor1.b),\n    not1.out.to(result),\n',
+  '    and2.out.to(or1.b),\n',
+  '    and2.out.to(or1.b),\n    a.to(and1.a),\n    b.to(and2.a),\n    sel.to(not1.in, and2.b),\n    or1.out.to(out),\n',
 );
 const wired = circuitsOf(wiredSource);
 
@@ -28,18 +28,18 @@ const at = (shown: string, circuits = stub, flipped = false, solved = false) =>
 describe('the making-a-component guide', () => {
   it('opens the box, wires its ports, goes back out, tests, then submits', () => {
     expect(at('TestBench')).toBe(0);
-    expect(at('MyXnor')).toBe(1);
-    expect(at('MyXnor', wired)).toBe(2);
+    expect(at('MyMux')).toBe(1);
+    expect(at('MyMux', wired)).toBe(2);
     expect(at('TestBench', wired)).toBe(3);
     expect(at('TestBench', wired, true)).toBe(4);
     expect(at('TestBench', wired, true, true)).toBeNull();
   });
 
   it('steps back when a port comes unwired, wherever the player is', () => {
-    const partly = circuitsOf(wiredSource.replace('    not1.out.to(result),\n', ''));
-    expect(portsWired(partly.find((c) => c.name === 'MyXnor'))).toBe(false);
+    const partly = circuitsOf(wiredSource.replace('    or1.out.to(out),\n', ''));
+    expect(portsWired(partly.find((c) => c.name === 'MyMux'))).toBe(false);
     expect(at('TestBench', partly, true)).toBe(0);
-    expect(at('MyXnor', partly)).toBe(1);
+    expect(at('MyMux', partly)).toBe(1);
   });
 
   it('points at the box, the canvas, the trail, the canvas, then Submit', () => {

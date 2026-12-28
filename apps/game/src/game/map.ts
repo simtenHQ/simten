@@ -29,8 +29,8 @@ export const MAP_ROWS: string[][] = [
   ['nor'],
   ['xor'],
   ['xnor'],
-  ['making-a-component'],
   ['multiplexer'],
+  ['making-a-component'],
   ['buses'],
   // The fork. Rows past here are ranks only; `MAP_COLUMNS` says which column
   // each level sits in.
@@ -116,14 +116,15 @@ export const MAP_REQUIRES: Record<string, string[]> = {
   nor: ['or'],
   xor: ['nor'],
   xnor: ['xor'],
-  'making-a-component': ['xnor'],
 
-  // Every branch needs every gate, the multiplexer and numbers on wires, so the
-  // fork comes after all three: nothing downstream can hand over a circuit the
-  // player skipped. Memory uses the multiplexer to hold or load, and every
-  // branch has 4-bit levels.
-  multiplexer: ['making-a-component'],
-  buses: ['multiplexer'],
+  // Every branch needs every gate, the multiplexer, components and numbers on
+  // wires, so the fork comes after all of them: nothing downstream can hand
+  // over a circuit the player skipped. Memory uses the multiplexer to hold or
+  // load, and every branch has 4-bit levels. Components come straight after
+  // the multiplexer, which is the first circuit worth wrapping as one.
+  multiplexer: ['xnor'],
+  'making-a-component': ['multiplexer'],
+  buses: ['making-a-component'],
 
   'majority-vote': ['buses'],
   'half-adder': ['buses'],
