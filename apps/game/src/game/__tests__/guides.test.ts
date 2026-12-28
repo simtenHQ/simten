@@ -17,8 +17,8 @@ const circuitsOf = (source: string) =>
 
 const stub = circuitsOf(level.stub);
 const wiredSource = level.stub.replace(
-  '    and2.out.to(or1.b),\n',
-  '    and2.out.to(or1.b),\n    a.to(and1.a),\n    b.to(and2.a),\n    sel.to(not1.in, and2.b),\n    or1.out.to(out),\n',
+  '  nodes: {},\n  connect: ({ inputs: { lights, door, ignition }, outputs: { chime }, nodes: {} }) => [\n    //\n',
+  '  nodes: { not1: Not, and1: And, and2: And },\n  connect: ({ inputs: { lights, door, ignition }, outputs: { chime }, nodes: { not1, and1, and2 } }) => [\n    ignition.to(not1.in),\n    lights.to(and1.a),\n    door.to(and1.b),\n    and1.out.to(and2.a),\n    not1.out.to(and2.b),\n    and2.out.to(chime),\n',
 );
 const wired = circuitsOf(wiredSource);
 
@@ -28,23 +28,23 @@ const at = (shown: string, circuits = stub, flipped = false, solved = false) =>
 describe('the making-a-component guide', () => {
   it('opens the box, wires its ports, goes back out, tests, then submits', () => {
     expect(at('TestBench')).toBe(0);
-    expect(at('MyMux')).toBe(1);
-    expect(at('MyMux', wired)).toBe(2);
+    expect(at('LightsReminder')).toBe(1);
+    expect(at('LightsReminder', wired)).toBe(2);
     expect(at('TestBench', wired)).toBe(3);
     expect(at('TestBench', wired, true)).toBe(4);
     expect(at('TestBench', wired, true, true)).toBeNull();
   });
 
   it('steps back when a port comes unwired, wherever the player is', () => {
-    const partly = circuitsOf(wiredSource.replace('    or1.out.to(out),\n', ''));
-    expect(portsWired(partly.find((c) => c.name === 'MyMux'))).toBe(false);
+    const partly = circuitsOf(wiredSource.replace('    and2.out.to(chime),\n', ''));
+    expect(portsWired(partly.find((c) => c.name === 'LightsReminder'))).toBe(false);
     expect(at('TestBench', partly, true)).toBe(0);
-    expect(at('MyMux', partly)).toBe(1);
+    expect(at('LightsReminder', partly)).toBe(1);
   });
 
   it('points at the box, the canvas, the trail, the canvas, then Submit', () => {
     expect(COMPONENT_STEPS.map((s) => s.target)).toEqual([
-      { node: 'x' },
+      { node: 'reminder' },
       'canvas',
       'trail',
       'canvas',

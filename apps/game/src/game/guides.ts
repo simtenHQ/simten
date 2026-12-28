@@ -40,23 +40,23 @@ export interface Guide {
 /** The first circuit with ports, opened from the test bench it's used in. */
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
-    title: 'Your multiplexer, in a box',
-    text: 'Inside this box is the multiplexer you built on the last level, made of gates. Double-click it to look inside.',
-    target: { node: 'x' },
+    title: 'A part of your own',
+    text: "In older cars, this is what chimed if you opened the door with the lights still on and the key out. You're going to build it from gates, so double-click it to look inside.",
+    target: { node: 'reminder' },
   },
   {
-    title: 'Connect the ports',
-    text: "The gates are already wired to each other. a, b, sel and out are MyMux's ports, its way in and out, so wire each one to the gate it belongs to.",
+    title: 'Build the inside',
+    text: "It's empty apart from its ports: lights, door and ignition coming in, and chime going out. An AND checks two things at once, so you'll need a second one for the third, and a NOT turns ignition on into ignition off.",
     target: 'canvas',
   },
   {
     title: 'Go back out',
-    text: 'Click TestBench, up here, to go back out to the circuit that uses MyMux.',
+    text: 'Click TestBench, up here, to go back out.',
     target: 'trail',
   },
   {
     title: 'From the outside',
-    text: "From out here the four gates are one box, MyMux, and that's abstraction. You'll use it on the next levels to pick one of four inputs and to make registers hold a value. Flip the switches to try it.",
+    text: "From out here your gates are one box, LightsReminder, a part you designed yourself. That's abstraction. Flip the switches to try it.",
     target: 'canvas',
   },
   { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },

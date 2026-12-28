@@ -6,11 +6,10 @@
  * draws exactly what they wrote and the switches are theirs to click. There is
  * no interface concept to explain before the first gate.
  *
- * Level 8, the multiplexer, is the first circuit that does more than any one
- * gate, and level 9 introduces ports by handing it back as MyMux, opened from
- * a test bench that uses it as one node. It is the gate to composition: a
- * self-contained circuit cannot be reused, so nothing past the fork can build
- * on a multiplexer until it has ports.
+ * Level 8 introduces ports, on a part of the player's own design: a car's
+ * lights-on reminder, opened from a test bench that uses it as one node. It
+ * is the gate to composition: a self-contained circuit cannot be reused, so
+ * nothing past the fork can build on a circuit until it has ports.
  *
  * The middle of the act follows NAND → NOT → AND → OR → NOR → XOR → XNOR. Each
  * gate is reachable from the one before it, so the act reads as a single line
@@ -780,7 +779,70 @@ export default circuit('Xor1', {
     par: 2,
     outro: {
       headline: 'Every gate, from one gate',
-      body: 'Six gates built from the NAND you started with. Next you put some of them together into a circuit that does more than any one gate can.',
+      body: 'Six gates built from the NAND you started with. Next you turn one into a circuit you can use inside others.',
+    },
+  },
+
+  {
+    id: 'making-a-component',
+    title: 'Making a Component',
+    tagline: 'Give a circuit ports, so other circuits can use it.',
+    brief:
+      'Build `LightsReminder`: `chime` is on when the `lights` are on, the `door` is open and the `ignition` is off',
+    target: 'LightsReminder',
+    show: 'TestBench',
+    inputs: ['lights', 'door', 'ignition'],
+    outputs: ['chime'],
+    allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'],
+    stub: `// LightsReminder is a part of your own, with ports instead of
+// switches and an led:
+// - inputs: lights, door and ignition, coming in from outside
+// - outputs: chime, going back out
+//
+// chime should be on only when the lights are on, the door is open and
+// the ignition is off. An AND checks two things at once, so you'll need a
+// second one for the third, and a NOT turns ignition on into ignition off.
+const LightsReminder = circuit('LightsReminder', {
+  inputs: { lights: bit, door: bit, ignition: bit },
+  outputs: { chime: bit },
+  nodes: {},
+  connect: ({ inputs: { lights, door, ignition }, outputs: { chime }, nodes: {} }) => [
+    //
+  ],
+});
+
+// TestBench uses LightsReminder as one node, already wired to switches
+// and an led. Open the reminder box to build what's inside it.
+export default circuit('TestBench', {
+  nodes: {
+    lights: Switch,
+    door: Switch,
+    ignition: Switch,
+    reminder: LightsReminder,
+    chime: Led,
+  },
+  connect: ({ nodes: { lights, door, ignition, reminder, chime } }) => [
+    lights.out.to(reminder.lights),
+    door.out.to(reminder.door),
+    ignition.out.to(reminder.ignition),
+    reminder.chime.to(chime.in),
+  ],
+});
+`,
+    vectors: [
+      { inputs: { lights: 0, door: 0, ignition: 0 }, expect: { chime: 0 } },
+      { inputs: { lights: 0, door: 0, ignition: 1 }, expect: { chime: 0 } },
+      { inputs: { lights: 0, door: 1, ignition: 0 }, expect: { chime: 0 } },
+      { inputs: { lights: 0, door: 1, ignition: 1 }, expect: { chime: 0 } },
+      { inputs: { lights: 1, door: 0, ignition: 0 }, expect: { chime: 0 } },
+      { inputs: { lights: 1, door: 0, ignition: 1 }, expect: { chime: 0 } },
+      { inputs: { lights: 1, door: 1, ignition: 0 }, expect: { chime: 1 } },
+      { inputs: { lights: 1, door: 1, ignition: 1 }, expect: { chime: 0 } },
+    ],
+    par: 3,
+    outro: {
+      headline: "It's a component now",
+      body: 'Other circuits only need LightsReminder’s ports, not the gates inside it, so it works as a part just like a gate does. Later levels hand you parts like this to build with.',
     },
   },
 
@@ -824,76 +886,7 @@ export default circuit('Mux2', {
     par: 3,
     outro: {
       headline: 'A switch made of gates',
-      body: "You'll use this whenever a circuit has to choose between values, starting on the next level, where it becomes a part. Par is three, so if you used four, try XOR.",
-    },
-  },
-
-  {
-    id: 'making-a-component',
-    title: 'Making a Component',
-    tagline: 'Give a circuit ports, so other circuits can use it.',
-    brief:
-      'Connect the ports of `MyMux`, the multiplexer from the last level, so `TestBench` can use it as one node',
-    target: 'MyMux',
-    show: 'TestBench',
-    inputs: ['a', 'b', 'sel'],
-    outputs: ['out'],
-    allowed: ARITHMETIC_GATES,
-    stub: `// MyMux is the multiplexer from the last level, but with ports
-// instead of switches and an led:
-// - inputs: a, b and sel, coming in from outside
-// - outputs: out, going back out
-//
-// The gates are wired to each other. Connect the ports to them.
-const MyMux = circuit('MyMux', {
-  inputs: { a: bit, b: bit, sel: bit },
-  outputs: { out: bit },
-  nodes: {
-    not1: Not,
-    and1: And,
-    and2: And,
-    or1: Or,
-  },
-  connect: ({ inputs: { a, b, sel }, outputs: { out }, nodes: { not1, and1, and2, or1 } }) => [
-    not1.out.to(and1.b),
-    and1.out.to(or1.a),
-    and2.out.to(or1.b),
-    //
-  ],
-});
-
-// TestBench uses MyMux as one node, already wired to switches and an led.
-// Open the x box to see what's inside it.
-export default circuit('TestBench', {
-  nodes: {
-    a: Switch,
-    b: Switch,
-    sel: Switch,
-    x: MyMux,
-    out: Led,
-  },
-  connect: ({ nodes: { a, b, sel, x, out } }) => [
-    a.out.to(x.a),
-    b.out.to(x.b),
-    sel.out.to(x.sel),
-    x.out.to(out.in),
-  ],
-});
-`,
-    vectors: [
-      { inputs: { a: 0, b: 0, sel: 0 }, expect: { out: 0 } },
-      { inputs: { a: 0, b: 0, sel: 1 }, expect: { out: 0 } },
-      { inputs: { a: 0, b: 1, sel: 0 }, expect: { out: 0 } },
-      { inputs: { a: 0, b: 1, sel: 1 }, expect: { out: 1 } },
-      { inputs: { a: 1, b: 0, sel: 0 }, expect: { out: 1 } },
-      { inputs: { a: 1, b: 0, sel: 1 }, expect: { out: 0 } },
-      { inputs: { a: 1, b: 1, sel: 0 }, expect: { out: 1 } },
-      { inputs: { a: 1, b: 1, sel: 1 }, expect: { out: 1 } },
-    ],
-    par: 4,
-    outro: {
-      headline: "It's a component now",
-      body: 'Other circuits only need MyMux’s ports, not the gates inside it, so you can build with it like any other part. The next levels do.',
+      body: "You'll use this whenever a circuit has to choose between values. Par is three, so if you used four, try XOR.",
     },
   },
 
