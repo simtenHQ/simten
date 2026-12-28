@@ -67,17 +67,20 @@ export interface Events {
    */
   node_added: {
     level: string;
+    /** A gate or a circuit the level hands over, by name, or `custom` for one the player wrote. */
     circuit: string;
     seconds: number;
     /** Picked from the Add node menu, or dragged out of it onto the canvas. */
     via: 'menu' | 'dragged';
+    /** Inside a circuit opened on the canvas, rather than the one the level shows. */
+    inside: boolean;
   };
   /** A wire drawn on the canvas into the level's code, and how long after opening the level. */
-  wire_added: { level: string; seconds: number };
+  wire_added: { level: string; seconds: number; inside: boolean };
   /** A wire deleted on the canvas. */
-  wire_removed: { level: string; seconds: number };
+  wire_removed: { level: string; seconds: number; inside: boolean };
   /** A node deleted on the canvas. */
-  node_deleted: { level: string; seconds: number };
+  node_deleted: { level: string; seconds: number; inside: boolean };
   /** The onboarding card shown over a newcomer's first level page, once per browser. */
   onboarding_shown: { level: string };
   /** What the newcomer picked on the card; `closed` is the ×, Escape or a click outside it. */

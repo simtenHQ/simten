@@ -309,7 +309,7 @@ function PlayLevel({ level }: { level: Level }) {
       saved: usableDraft(level, readDrafts()[level.id]) !== undefined,
       solved: Object.keys(readProgress()).length,
     });
-  }, [level.id]);
+  }, [level]);
 
   // Leaving without passing: for another page (this unmounts or changes
   // level) or closing the tab (`pagehide`, sent by beacon so it outlives the page).
@@ -360,6 +360,17 @@ function PlayLevel({ level }: { level: Level }) {
   // input it's dropped on is refused before it reaches the code.
   const compiled = useRef<CircuitIR | null>(null);
   const definitionsRef = useRef<CircuitDefinitions | null>(null);
+  // For analytics: whether an edit was inside a circuit opened on the canvas,
+  // and a circuit's name only when it's the game's, never one the player wrote.
+  const topName = useRef<string | null>(null);
+  const isInside = useCallback((at: EditAt) => at.circuit !== topName.current, []);
+  const trackedName = useCallback(
+    (circuit: string) =>
+      level.allowed.includes(circuit) || givenCircuits(level).includes(circuit)
+        ? circuit
+        : 'custom',
+    [level],
+  );
   // Edits name the circuit they were made in: the one on show, or one opened inside it.
   const wire = useCallback(
     (from: WireEnd, to: WireEnd, at: EditAt) => {
@@ -369,10 +380,10 @@ function PlayLevel({ level }: { level: Level }) {
         focus: false,
       });
       const seconds = secondsSince(visit.current.opened);
-      if (r?.ok) track('wire_added', { level: level.id, seconds });
+      if (r?.ok) track('wire_added', { level: level.id, seconds, inside: isInside(at) });
       return r?.ok ?? false;
     },
-    [wiring, level.id],
+    [wiring, level.id, isInside],
   );
   const unwire = useCallback(
     (from: WireEnd, to: WireEnd, at: EditAt) => {
@@ -380,10 +391,10 @@ function PlayLevel({ level }: { level: Level }) {
         focus: false,
       });
       const seconds = secondsSince(visit.current.opened);
-      if (r?.ok) track('wire_removed', { level: level.id, seconds });
+      if (r?.ok) track('wire_removed', { level: level.id, seconds, inside: isInside(at) });
       return r?.ok ?? false;
     },
-    [wiring, level.id],
+    [wiring, level.id, isInside],
   );
   const deleteNode = useCallback(
     (name: string, at: EditAt) => {
@@ -391,14 +402,13 @@ function PlayLevel({ level }: { level: Level }) {
         focus: false,
       });
       const seconds = secondsSince(visit.current.opened);
-      if (r?.ok) track('node_deleted', { level: level.id, seconds });
+      if (r?.ok) track('node_deleted', { level: level.id, seconds, inside: isInside(at) });
       return r?.ok ?? false;
     },
-    [wiring, level.id],
+    [wiring, level.id, isInside],
   );
   // The level's own switches and outputs stay: it's graded on them. Only on
   // the circuit on show: a node inside another of the same name is the player's.
-  const topName = useRef<string | null>(null);
   const canDeleteNode = useCallback(
     (name: string, at: EditAt) =>
       at.circuit !== topName.current ||
@@ -704,14 +714,15 @@ function PlayLevel({ level }: { level: Level }) {
       if (!added) return undefined;
       track('node_added', {
         level: level.id,
-        circuit,
+        circuit: trackedName(circuit),
         seconds: secondsSince(visit.current.opened),
         via: 'dragged',
+        inside: isInside(into),
       });
       // The canvas places it where it was let go.
       return added.name;
     },
-    [addNode, level.id],
+    [addNode, level.id, isInside, trackedName],
   );
   const intellisense = useMemo(
     () => ({
@@ -917,9 +928,10 @@ function PlayLevel({ level }: { level: Level }) {
                             onAdded={({ circuit }) =>
                               track('node_added', {
                                 level: level.id,
-                                circuit,
+                                circuit: trackedName(circuit),
                                 seconds: secondsSince(visit.current.opened),
                                 via: 'menu',
+                                inside: isInside(at),
                               })
                             }
                           />
