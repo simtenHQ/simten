@@ -360,7 +360,7 @@ describe('CircuitCanvas with the open node in a URL', () => {
     }
     // A link to the Mux opens it.
     inSandbox(<Demo start="m" />);
-    const trail = () => document.querySelector('[data-embed-theme] .border-b')?.textContent ?? '';
+    const trail = () => document.querySelector('[data-trail]')?.textContent ?? '';
     await waitFor(() => expect(trail()).toContain('m (Mux)'));
     expect(changes).toEqual([]);
 
@@ -432,13 +432,13 @@ export default circuit('Bench', {
 describe('CircuitCanvas editing inside an opened circuit', () => {
   /** The opened level on top: its trail, and whether it takes wires. */
   const opened = () => {
-    const panel = document.querySelector('[data-embed-theme] .border-b')?.parentElement;
+    const panel = document.querySelector('[data-trail]')?.parentElement;
     // Levels out of sight are inert.
     const levels = [...(panel?.querySelectorAll('.react-flow') ?? [])].filter(
       (f) => f.closest('[inert]') === null,
     );
     return {
-      trail: document.querySelector('[data-embed-theme] .border-b')?.textContent ?? '',
+      trail: document.querySelector('[data-trail]')?.textContent ?? '',
       wiring: levels.some((f) => f.closest('[data-wiring]') !== null),
     };
   };

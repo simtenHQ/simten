@@ -201,7 +201,7 @@ function InspectorBreadcrumb({ stack, onNavigate, theme = 'dark' }: BreadcrumbPr
   const description = topFrame?.componentDef.metadata?.description;
   const dark = theme === 'dark';
   return (
-    <div className="flex items-center gap-1 text-sm min-w-0">
+    <div className="flex min-w-0 items-center gap-1">
       {stack.map((frame, index) => (
         <React.Fragment key={index}>
           {index > 0 && (
@@ -402,46 +402,51 @@ export function CompositeInspectorDialog({
   // A reference build is the library's, like any circuit not in the page's code.
   const badge = topFrame && (topFrame.reference ? 'library' : (badgeOf?.(topFrame) ?? null));
 
+  // The trail, top right on the canvas, level with the toolbar top left, so
+  // the canvas keeps its full height and "+ Add node" stays where it is.
   const header = (
     <div
-      className={`flex items-center justify-between border-b px-3 py-2 ${
-        dark ? 'border-gray-700' : 'border-gray-200'
-      }`}
+      data-trail=""
+      className="absolute top-[15px] right-[15px] z-40 flex max-w-[60%] min-w-0 items-center gap-1 rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] py-1 pr-1 pl-2 text-xs text-[var(--embed-text-secondary)]"
     >
-      <div className="flex min-w-0 items-center gap-1 text-sm">
-        {/* The trail starts at the circuit, unless the circuit itself is the first box opened. */}
-        {rootLabel && stack[0]?.path !== '' && (
-          <>
-            <button
-              type="button"
-              onClick={close}
-              className={`${dark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-800'} shrink-0 font-medium hover:underline`}
-            >
-              {rootLabel}
-            </button>
-            <span className={`${dark ? 'text-gray-500' : 'text-gray-400'} shrink-0`}>&gt;</span>
-          </>
-        )}
-        <InspectorBreadcrumb stack={stack} onNavigate={backTo} theme={theme} />
-        {badge && (
-          <span
-            className={`ml-1 shrink-0 rounded border px-1.5 text-[11px] ${dark ? 'border-gray-700 text-gray-400' : 'border-gray-300 text-gray-500'}`}
+      {/* The trail starts at the circuit, unless the circuit itself is the first box opened. */}
+      {rootLabel && stack[0]?.path !== '' && (
+        <>
+          <button
+            type="button"
+            onClick={close}
+            className={`${dark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-800'} shrink-0 font-medium hover:underline`}
           >
-            {badge}
-          </span>
-        )}
-      </div>
+            {rootLabel}
+          </button>
+          <span className={`${dark ? 'text-gray-500' : 'text-gray-400'} shrink-0`}>&gt;</span>
+        </>
+      )}
+      <InspectorBreadcrumb stack={stack} onNavigate={backTo} theme={theme} />
+      {badge && (
+        <span
+          className={`ml-1 shrink-0 rounded border px-1.5 text-[11px] ${dark ? 'border-gray-700 text-gray-400' : 'border-gray-300 text-gray-500'}`}
+        >
+          {badge}
+        </span>
+      )}
       <button
         type="button"
         onClick={close}
-        className={`rounded p-1 ${
+        className={`ml-1 shrink-0 rounded p-0.5 ${
           dark
             ? 'text-gray-400 hover:bg-gray-800 hover:text-gray-300'
             : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
         }`}
         aria-label="Close inspector"
       >
-        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg
+          className="h-3.5 w-3.5"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -500,9 +505,9 @@ export function CompositeInspectorDialog({
       className={`absolute inset-0 z-30 flex flex-col overflow-hidden bg-[var(--embed-bg-primary)] ${unseen}`}
       inert={!isOpen}
     >
-      {header}
       <div className="relative flex-1 overflow-hidden">
         {levels}
+        {header}
         {referenceError}
       </div>
     </div>
