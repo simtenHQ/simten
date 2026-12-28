@@ -436,8 +436,10 @@ function PlayLevel({ level }: { level: Level }) {
   const [shownCircuit, setShownCircuit] = useState<string | null>(null);
   // The circuit on the canvas, for the guide: the top level, or one opened.
   const [onCanvas, setOnCanvas] = useState<string | null>(null);
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const revealCircuit = useCallback((at: EditAt) => {
     setOnCanvas(at.circuit);
+    setVisited((seen) => (seen.has(at.circuit) ? seen : new Set(seen).add(at.circuit)));
     const before = shownBefore.current;
     shownBefore.current = at.circuit;
     const ed = editor.current?.getEditor();
@@ -557,6 +559,7 @@ function PlayLevel({ level }: { level: Level }) {
     source,
     circuits: state.circuits,
     shown: onCanvas,
+    visited,
     solved: result?.status === 'pass',
   });
   const view = onboardingView(welcome.answer, guideAt.step, levelOne);

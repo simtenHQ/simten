@@ -6,7 +6,7 @@
  * `LevelGuide` draws whichever one a level has.
  */
 
-import { type CircuitIR, TOP_LEVEL_NODE } from '@simten/core/internal';
+import type { CircuitIR } from '@simten/core/internal';
 import { isFirstLevel, LEVEL_ONE_STEPS, levelOneStep, SUBMIT_HINT } from './onboarding';
 import type { Level } from './types';
 
@@ -26,6 +26,8 @@ export interface GuideState {
   circuits: readonly CircuitIR[];
   /** The circuit the canvas is showing: the top level, or one opened in it. */
   shown: string | null;
+  /** Every circuit the canvas has shown on this visit, opened ones included. */
+  visited: ReadonlySet<string>;
   /** Whether they've flipped every switch the level drives. */
   flipped: boolean;
   solved: boolean;
@@ -37,51 +39,32 @@ export interface Guide {
   stepOf: (state: GuideState) => number | null;
 }
 
-/** The first circuit with ports, opened from the test bench it's used in. */
+/** The first circuit with ports, already built: opened, looked at, and tried from the test bench. */
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
-    title: 'A circuit inside a circuit',
-    text: "LightsReminder is a circuit, and TestBench uses it as one node, the same way it would use a gate. It's empty for now, so double-click it to build what goes inside.",
-    target: { node: 'reminder' },
-  },
-  {
-    title: 'Build the inside',
-    text: "lights, door and ignition come in from TestBench and chime goes out. It should chime when the lights are on, the door is open and the ignition is off, like the reminder in older cars that told you your lights were still on. An AND checks two things at once, so you'll need a second one for the third, and a NOT turns ignition on into ignition off.",
+    title: 'Abstraction',
+    text: "Now that we've built the basic logic gates, we can start using abstraction to hide some of the complexity away. In this example, LightsReminder chimes if you open the door with the lights on and the ignition off, like the reminder in older cars, and TestBench uses it as a single node. Double-click it to see how it works.",
     target: 'canvas',
   },
   {
-    title: 'Go back out',
-    text: 'Click TestBench, up here, to go back out.',
-    target: 'trail',
+    title: 'Inside LightsReminder',
+    text: "Inside are the three gates that make it work, a NOT and two ANDs. From the outside you don't need to know any of this, which is the point. Click TestBench, top right, to go back out.",
+    target: 'canvas',
   },
   {
-    title: 'From the outside',
-    text: 'From out here the gates you added are hidden inside one node, LightsReminder. Hiding detail behind a name like this is called abstraction. Flip the switches to try it.',
+    title: 'Try it',
+    text: 'Flip the switches to test it. The chime only comes on with the lights on, the door open and the ignition off.',
     target: 'canvas',
   },
   { title: 'Check your circuit', text: SUBMIT_HINT, target: 'submit' },
 ];
 
-const isOwnPort = (nodeId: string) => nodeId === '' || nodeId === TOP_LEVEL_NODE;
-
-/** Whether every one of `circuit`'s ports is wired to something inside it. */
-export function portsWired(circuit: CircuitIR | undefined): boolean {
-  if (!circuit) return false;
-  const used = new Set<string>();
-  for (const c of circuit.connections) {
-    if (isOwnPort(c.source.nodeId)) used.add(c.source.portName);
-    if (isOwnPort(c.target.nodeId)) used.add(c.target.portName);
-  }
-  return [...circuit.inputs, ...circuit.outputs].every((p) => used.has(p.name));
-}
-
 /** Which step of `COMPONENT_STEPS` the player is on, for `level`. */
 export function componentStep(level: Level, state: GuideState): number | null {
   if (state.solved) return null;
-  const inside = state.shown === level.target;
-  if (!portsWired(state.circuits.find((c) => c.name === level.target))) return inside ? 1 : 0;
-  if (inside) return 2;
-  return state.flipped ? 4 : 3;
+  if (state.shown === level.target) return 1;
+  if (!state.visited.has(level.target)) return 0;
+  return state.flipped ? 3 : 2;
 }
 
 /** The guide `level` opens with, if it has one. */

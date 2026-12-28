@@ -788,31 +788,30 @@ export default circuit('Xor1', {
     title: 'Making a Component',
     tagline: 'Give a circuit ports, so other circuits can use it.',
     brief:
-      'Build `LightsReminder`: `chime` is on when the `lights` are on, the `door` is open and the `ignition` is off',
+      '`LightsReminder` is already built: open it to see how it works, then test it from `TestBench`',
     target: 'LightsReminder',
     show: 'TestBench',
     inputs: ['lights', 'door', 'ignition'],
     outputs: ['chime'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'],
-    stub: `// LightsReminder is a circuit with ports instead of switches
-// and an led:
-// - inputs: lights, door and ignition, coming in from outside
-// - outputs: chime, going back out
-//
-// chime should be on only when the lights are on, the door is open and
-// the ignition is off. An AND checks two things at once, so you'll need a
-// second one for the third, and a NOT turns ignition on into ignition off.
+    stub: `// LightsReminder is a circuit with ports instead of switches and an led:
+// lights, door and ignition come in, and chime goes out. It chimes if the
+// door opens while the lights are on and the ignition is off.
 const LightsReminder = circuit('LightsReminder', {
   inputs: { lights: bit, door: bit, ignition: bit },
   outputs: { chime: bit },
-  nodes: {},
-  connect: ({ inputs: { lights, door, ignition }, outputs: { chime }, nodes: {} }) => [
-    //
+  nodes: { not1: Not, and1: And, and2: And },
+  connect: ({ inputs: { lights, door, ignition }, outputs: { chime }, nodes: { not1, and1, and2 } }) => [
+    ignition.to(not1.in),
+    lights.to(and1.a),
+    door.to(and1.b),
+    and1.out.to(and2.a),
+    not1.out.to(and2.b),
+    and2.out.to(chime),
   ],
 });
 
-// TestBench uses LightsReminder as one node, already wired to switches
-// and an led. Open the reminder box to build what's inside it.
+// TestBench uses LightsReminder as one node, wired to switches and an led.
 export default circuit('TestBench', {
   nodes: {
     lights: Switch,
