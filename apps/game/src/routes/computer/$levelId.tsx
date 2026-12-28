@@ -387,10 +387,9 @@ function PlayLevel({ level }: { level: Level }) {
     (name: string) => !level.inputs.includes(name) && !level.outputs.includes(name),
     [level],
   );
-  // The circuits a level hands over finished, and a test bench its stub wires
-  // the target into, can be looked inside but not changed.
+  // The circuits a level hands over finished can be looked inside but not changed.
   const canEdit = useCallback(
-    (circuit: string) => circuit !== level.show && !givenCircuits(level).includes(circuit),
+    (circuit: string) => !givenCircuits(level).includes(circuit),
     [level],
   );
   // A node clicked on the canvas: select where it's declared, in the circuit it's in.
@@ -843,22 +842,20 @@ function PlayLevel({ level }: { level: Level }) {
                       onDropPart={dropPart}
                       toolbar={(at) => (
                         <div className="flex min-w-0 items-center gap-2">
-                          {at.circuit !== level.show && (
-                            <AddNodeButton
-                              editor={editor}
-                              into={at.circuit}
-                              sections={menu}
-                              definitions={preview.state.definitions}
-                              onAdded={({ circuit }) =>
-                                track('node_added', {
-                                  level: level.id,
-                                  circuit,
-                                  seconds: secondsSince(visit.current.opened),
-                                  via: 'menu',
-                                })
-                              }
-                            />
-                          )}
+                          <AddNodeButton
+                            editor={editor}
+                            into={at.circuit}
+                            sections={menu}
+                            definitions={preview.state.definitions}
+                            onAdded={({ circuit }) =>
+                              track('node_added', {
+                                level: level.id,
+                                circuit,
+                                seconds: secondsSince(visit.current.opened),
+                                via: 'menu',
+                              })
+                            }
+                          />
                           <EditProblem problem={wiring.problem ?? dropProblem} />
                         </div>
                       )}
