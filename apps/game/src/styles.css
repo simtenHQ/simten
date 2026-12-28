@@ -41,6 +41,42 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ── The guide and the canvas ───────────────────────────────────────────────
+   driver.js keeps the highlighted part of the page usable by giving it, and
+   everything inside it, pointer-events: auto. That overrides React Flow's own
+   values, and its see-through layers (the one the nodes sit in, the one edge
+   labels sit in) start catching clicks meant for the wires under them, so a
+   wire can't be selected or deleted while a guide points at the canvas. These
+   put React Flow's values back inside the highlight, matching its stylesheet. */
+.driver-active .driver-active-element .react-flow__background,
+.driver-active .driver-active-element .react-flow__viewport,
+.driver-active .driver-active-element .react-flow__edges svg,
+.driver-active .driver-active-element .react-flow__edge.inactive,
+.driver-active .driver-active-element .react-flow__edge .react-flow__edge-text,
+.driver-active .driver-active-element .react-flow__connection,
+.driver-active .driver-active-element .react-flow__nodes,
+.driver-active .driver-active-element .react-flow__nodesselection,
+.driver-active .driver-active-element .react-flow__handle,
+.driver-active .driver-active-element .react-flow__pane.selection .react-flow__panel,
+.driver-active .driver-active-element .react-flow__edgelabel-renderer {
+  pointer-events: none;
+}
+.driver-active .driver-active-element .react-flow__edge {
+  pointer-events: visibleStroke;
+}
+.driver-active .driver-active-element .react-flow__edge *,
+.driver-active .driver-active-element .react-flow__edgelabel-renderer * {
+  pointer-events: inherit;
+}
+.driver-active .driver-active-element .react-flow__edge-textwrapper,
+.driver-active .driver-active-element .react-flow__node,
+.driver-active .driver-active-element .react-flow__nodesselection-rect,
+.driver-active .driver-active-element .react-flow__handle.connectingfrom,
+.driver-active .driver-active-element .react-flow__handle.connectionindicator,
+.driver-active .driver-active-element .react-flow__edgeupdater {
+  pointer-events: all;
+}
+
 /* ── Level 1 guide (driver.js) ─────────────────────────────────────────────
    driver.js builds the guide's markup itself, so its elements can't carry
    utility classes. These rules @apply them instead. They stay outside any
