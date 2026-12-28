@@ -426,9 +426,11 @@ function PlayLevel({ level }: { level: Level }) {
   // report, the circuit the level opens on, which the editor already shows,
   // nor again for the circuit already shown (the canvas drawn afresh).
   const shownBefore = useRef<string | null>(null);
+  const [shownCircuit, setShownCircuit] = useState<string | null>(null);
   const revealCircuit = useCallback((at: EditAt) => {
     const before = shownBefore.current;
     shownBefore.current = at.circuit;
+    setShownCircuit(at.circuit);
     const ed = editor.current?.getEditor();
     const model = ed?.getModel();
     if (before === null || before === at.circuit || !ed || !model) return;
@@ -777,6 +779,10 @@ function PlayLevel({ level }: { level: Level }) {
                   <CodeEditor
                     ref={editor}
                     value={source}
+                    // Which circuit the canvas is in, once there's more than one.
+                    highlightCircuit={
+                      compiledCircuits.length > 1 ? (shownCircuit ?? undefined) : undefined
+                    }
                     onChange={(v, change) => {
                       const next = v ?? '';
                       setSource(next);
