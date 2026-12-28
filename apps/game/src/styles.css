@@ -98,7 +98,8 @@
   @apply text-[15px] leading-snug font-semibold;
 }
 .simten-tour .driver-popover-description {
-  @apply text-[13px] leading-normal text-muted-foreground;
+  /* A blank line in a step's text starts a new paragraph. */
+  @apply text-[13px] leading-normal text-muted-foreground whitespace-pre-line;
 }
 /* Steps that show code: short lists, and code as a chip so it stands out. */
 .simten-tour .driver-popover-description ul {
