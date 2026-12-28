@@ -26,12 +26,30 @@ import { resolveDrillTarget } from './drill-target';
 import type { DrawnEdits, EditAt } from './edits';
 import { FlowCanvas } from './FlowCanvas';
 import type { CanvasPoint } from './PartDrop';
+import type { Placements } from './placements';
 import { clearZooms, nodeElement, rectOfNode, zoomIn, zoomOut } from './reveal';
 import type { DrawnCircuit, InspectorFrame } from './types';
 import { useReferenceSession } from './useReferenceSession';
 import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
 
 // ── Inner canvas for a single inspector level ──
+
+/**
+ * How one opened circuit behaves, from the page (`CircuitCanvas`): edited like
+ * the top level when it's the page's own, with its own saved positions, or
+ * only looked at when it's a library circuit or one the page keeps fixed.
+ */
+export interface LevelOptions {
+  /** The circuit edits go to, when it can be edited. */
+  at: EditAt | null;
+  edits: DrawnEdits;
+  /** Why it can't be edited, for the trail: a library circuit, or one kept read-only. */
+  badge: 'library' | 'read-only' | null;
+  placements?: Placements;
+  onPlacementsChange?: (next: Placements) => void;
+  /** A node of it clicked, by label. */
+  onNodeClick?: (label: string) => void;
+}
 
 interface InspectorCanvasProps {
   frame: InspectorFrame;
@@ -40,16 +58,17 @@ interface InspectorCanvasProps {
   values: ValueStore;
   actions: CanvasActions;
   onPushLevel: (frame: InspectorFrame) => void;
-  onNodeClick?: (nodeData: NodeData) => void;
   /** The pointer rests on a node here, or left it: its insides can be got ready. */
   onPrepare?: (nodeData: NodeData | null, definitions: CircuitDefinitions) => void;
   theme?: 'light' | 'dark';
-  /** How the circuit opened in `frame` can be edited, if it can (see `CircuitCanvas`). */
-  editsFor?: (frame: InspectorFrame, view: DrawnCircuit) => DrawnEdits;
-  /** Controls for the corner, given the circuit opened. */
+  /** How the circuit opened in `frame` behaves; looked at only, without it. */
+  levelFor?: (frame: InspectorFrame, view: DrawnCircuit) => LevelOptions;
+  /** Controls for the corner, given the circuit opened, where it can be edited. */
   toolbar?: (at: EditAt) => React.ReactNode;
-  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => void;
+  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => string | undefined;
 }
+
+const LOOK_ONLY: LevelOptions = { at: null, edits: {}, badge: null };
 
 function InspectorCanvas({
   frame,
@@ -57,10 +76,9 @@ function InspectorCanvas({
   values,
   actions,
   onPushLevel,
-  onNodeClick,
   onPrepare,
   theme = 'dark',
-  editsFor,
+  levelFor,
   toolbar,
   onDropPart,
 }: InspectorCanvasProps) {
@@ -74,16 +92,18 @@ function InspectorCanvas({
     [frame.componentDef],
   );
 
-  const edits = useMemo(() => editsFor?.(frame, viewCircuit) ?? {}, [editsFor, frame, viewCircuit]);
-  // Controls only where it can be edited: a library circuit's insides take none.
-  const editable = !!(edits.onWire || edits.onDeleteNode);
-  const at = useMemo(
-    () => (editable ? { circuit: frame.componentName } : null),
-    [editable, frame.componentName],
+  const level = useMemo(
+    () => levelFor?.(frame, viewCircuit) ?? LOOK_ONLY,
+    [levelFor, frame, viewCircuit],
   );
+  const { at, edits, onNodeClick } = level;
   const drop = useMemo(
     () => (at && onDropPart ? (c: string, p: CanvasPoint) => onDropPart(c, p, at) : undefined),
     [at, onDropPart],
+  );
+  const clicked = useMemo(
+    () => onNodeClick && ((node: NodeData) => onNodeClick(node.label ?? node.nodeId)),
+    [onNodeClick],
   );
 
   const canvas = useRef<HTMLDivElement>(null);
@@ -114,11 +134,13 @@ function InspectorCanvas({
         values={values}
         actions={actions}
         onNodeDoubleClick={handleNodeDoubleClick}
-        onNodeClick={onNodeClick}
+        onNodeClick={clicked}
         onNodeHover={onPrepare ? handleHover : undefined}
         theme={theme}
         height="100%"
         panOnMobile
+        placements={level.placements}
+        onPlacementsChange={level.onPlacementsChange}
         toolbar={at && toolbar?.(at)}
         onDropPart={drop}
         onWire={edits.onWire}
@@ -242,12 +264,12 @@ interface CompositeInspectorDialogProps {
   onPopLevel: () => void;
   onPushLevel: (frame: InspectorFrame) => void;
   onNavigate: (index: number) => void;
-  /** A node of the simulated circuit itself was clicked, not one inside a node of it. */
-  onNodeClick?: (nodeData: NodeData) => void;
-  /** How a circuit opened can be edited, if it can. */
-  editsFor?: (frame: InspectorFrame, view: DrawnCircuit) => DrawnEdits;
+  /** How each circuit opened behaves; looked at only, without it. */
+  levelFor?: (frame: InspectorFrame, view: DrawnCircuit) => LevelOptions;
+  /** Why the circuit opened can't be edited, for the trail. */
+  badgeOf?: (frame: InspectorFrame) => LevelOptions['badge'];
   toolbar?: (at: EditAt) => React.ReactNode;
-  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => void;
+  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => string | undefined;
 }
 
 export function CompositeInspectorDialog({
@@ -265,8 +287,8 @@ export function CompositeInspectorDialog({
   onPopLevel,
   onPushLevel,
   onNavigate,
-  onNodeClick,
-  editsFor,
+  levelFor,
+  badgeOf,
   toolbar,
   onDropPart,
 }: CompositeInspectorDialogProps) {
@@ -377,6 +399,8 @@ export function CompositeInspectorDialog({
   if (!topFrame && !prepared) return null;
 
   const dark = theme === 'dark';
+  // A reference build is the library's, like any circuit not in the page's code.
+  const badge = topFrame && (topFrame.reference ? 'library' : (badgeOf?.(topFrame) ?? null));
 
   const header = (
     <div
@@ -399,6 +423,13 @@ export function CompositeInspectorDialog({
           </>
         )}
         <InspectorBreadcrumb stack={stack} onNavigate={backTo} theme={theme} />
+        {badge && (
+          <span
+            className={`ml-1 shrink-0 rounded border px-1.5 text-[11px] ${dark ? 'border-gray-700 text-gray-400' : 'border-gray-300 text-gray-500'}`}
+          >
+            {badge}
+          </span>
+        )}
       </div>
       <button
         type="button"
@@ -439,14 +470,11 @@ export function CompositeInspectorDialog({
         values={inReference ? referenceValues : values}
         actions={inReference ? noActions : mainActions}
         onPushLevel={onPushLevel}
-        // Only the circuit's own level: deeper ones show the insides of
-        // its nodes, whose labels belong to other circuits.
-        onNodeClick={frame.path === '' && !inReference ? onNodeClick : undefined}
         onPrepare={
           onPrepare && !inReference ? (node, defs) => onPrepare(node, i + 1, defs) : undefined
         }
         theme={theme}
-        editsFor={inReference ? undefined : editsFor}
+        levelFor={inReference ? undefined : levelFor}
         toolbar={toolbar}
         onDropPart={onDropPart}
       />

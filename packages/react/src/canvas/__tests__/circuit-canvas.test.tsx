@@ -280,7 +280,7 @@ describe('CircuitCanvas with placements', () => {
     expect(switchA.style.transform).toBe('translate(1234px,567px)');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tidy' }));
-    expect(onPlacementsChange).toHaveBeenCalledWith({});
+    expect(onPlacementsChange).toHaveBeenCalledWith({}, { circuit: 'Chain' });
 
     // Placements only for nodes that aren't drawn: nothing to reset.
     rerender(
@@ -313,7 +313,7 @@ describe('CircuitCanvas tracing', () => {
     const [g1, g2] = [await drawn('g1'), await drawn('g2')];
 
     fireEvent.click(g1.node);
-    expect(onNodeClick).toHaveBeenCalledWith('g1');
+    expect(onNodeClick).toHaveBeenCalledWith('g1', { circuit: 'Chain' });
     await waitFor(() => expect(g2.faded()).toBe(true));
     expect(g1.faded()).toBe(false);
 

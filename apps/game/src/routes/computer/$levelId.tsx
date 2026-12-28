@@ -63,10 +63,12 @@ import {
   type Layout,
   markIntroSeen,
   readDrafts,
+  readInsideLayouts,
   readLayout,
   readProgress,
   readSeenIntros,
   writeDraft,
+  writeInsideLayout,
   writeLayout,
   writeProgress,
 } from '../../game/storage';
@@ -177,6 +179,17 @@ export function givenPreambleEnd(lines: string[]): number | null {
   return target + 1;
 }
 
+/**
+ * The lines of `circuit('Name', …)` in the editor, first and last, or [0, -1]
+ * when it isn't there. A circuit's block ends at the first `});` after it.
+ */
+export function definitionLines(lines: string[], name: string): [number, number] {
+  const from = lines.findIndex((l) => l.includes(`circuit('${name}'`));
+  if (from < 0) return [0, -1];
+  const end = lines.findIndex((l, i) => i > from && l.startsWith('});'));
+  return [from, end < 0 ? lines.length - 1 : end];
+}
+
 function PlayLevelRoute() {
   const { level } = Route.useLoaderData();
   // Phones never mount the editor. The CSS gate handles what is visible.
@@ -227,6 +240,15 @@ function PlayLevel({ level }: { level: Level }) {
     (next: Layout) => {
       setPlacements(next);
       writeLayout(level.id, next);
+    },
+    [level.id],
+  );
+  // Inside a circuit opened on the canvas, kept by circuit.
+  const [placementsInside, setPlacementsInside] = useState(() => readInsideLayouts(level.id));
+  const placeInside = useCallback(
+    (circuit: string, next: Layout) => {
+      setPlacementsInside((now) => ({ ...now, [circuit]: next }));
+      writeInsideLayout(level.id, circuit, next);
     },
     [level.id],
   );
@@ -327,7 +349,6 @@ function PlayLevel({ level }: { level: Level }) {
   // Edits name the circuit they were made in: the one on show, or one opened inside it.
   const wire = useCallback(
     (from: WireEnd, to: WireEnd, at: EditAt) => {
-      if (at.circuit === level.show) return false;
       const into = definitionsRef.current?.resolveCircuit(at.circuit) ?? compiled.current;
       const widthOf = into ? portWidths(into) : undefined;
       const r = wiring.run((src) => insertWire(src, from, to, { widthOf, into: at.circuit }), {
@@ -337,11 +358,10 @@ function PlayLevel({ level }: { level: Level }) {
       if (r?.ok) track('wire_added', { level: level.id, seconds });
       return r?.ok ?? false;
     },
-    [wiring, level.id, level.show],
+    [wiring, level.id],
   );
   const unwire = useCallback(
     (from: WireEnd, to: WireEnd, at: EditAt) => {
-      if (at.circuit === level.show) return false;
       const r = wiring.run((src) => removeWire(src, from, to, { into: at.circuit }), {
         focus: false,
       });
@@ -349,7 +369,7 @@ function PlayLevel({ level }: { level: Level }) {
       if (r?.ok) track('wire_removed', { level: level.id, seconds });
       return r?.ok ?? false;
     },
-    [wiring, level.id, level.show],
+    [wiring, level.id],
   );
   const deleteNode = useCallback(
     (name: string, at: EditAt) => {
@@ -362,19 +382,25 @@ function PlayLevel({ level }: { level: Level }) {
     },
     [wiring, level.id],
   );
-  // The level's own switches and outputs stay: it's graded on them. So does a
-  // test bench the target is shown in, which the stub wires up.
+  // The level's own switches and outputs stay: it's graded on them.
   const canDeleteNode = useCallback(
-    (name: string, at: EditAt) =>
-      at.circuit !== level.show && !level.inputs.includes(name) && !level.outputs.includes(name),
+    (name: string) => !level.inputs.includes(name) && !level.outputs.includes(name),
     [level],
   );
-  const revealNode = useCallback((label: string) => {
+  // The circuits a level hands over finished, and a test bench its stub wires
+  // the target into, can be looked inside but not changed.
+  const canEdit = useCallback(
+    (circuit: string) => circuit !== level.show && !givenCircuits(level).includes(circuit),
+    [level],
+  );
+  // A node clicked on the canvas: select where it's declared, in the circuit it's in.
+  const revealNode = useCallback((label: string, at: EditAt) => {
     const ed = editor.current?.getEditor();
     const lines = ed?.getModel()?.getLinesContent() ?? [];
-    let line = lines.length - 1;
-    while (line >= 0 && !lines[line].trimStart().startsWith(`${label}:`)) line--;
-    if (!ed || line < 0) return;
+    const [from, to] = definitionLines(lines, at.circuit);
+    let line = to;
+    while (line >= from && !lines[line].trimStart().startsWith(`${label}:`)) line--;
+    if (!ed || line < from) return;
     const column = lines[line].indexOf(label) + 1;
     ed.setSelection({
       startLineNumber: line + 1,
@@ -383,6 +409,19 @@ function PlayLevel({ level }: { level: Level }) {
       endColumn: column + label.length,
     });
     ed.revealLineInCenterIfOutsideViewport(line + 1);
+  }, []);
+  // Going into a circuit, or back out: show its code. Not on the first
+  // report, the circuit the level opens on, which the editor already shows.
+  const shownBefore = useRef<string | null>(null);
+  const revealCircuit = useCallback((at: EditAt) => {
+    const first = shownBefore.current === null;
+    shownBefore.current = at.circuit;
+    const ed = editor.current?.getEditor();
+    if (first || !ed) return;
+    const lines = ed.getModel()?.getLinesContent() ?? [];
+    const [from, to] = definitionLines(lines, at.circuit);
+    if (to < 0) return;
+    ed.revealLinesNearTop(from + 1, to + 1);
   }, []);
   useEffect(() => () => stopWatchingColour.current(), []);
   const editorShown = editorReady || timedOut;
@@ -584,6 +623,7 @@ function PlayLevel({ level }: { level: Level }) {
     track('level_reset', { level: level.id });
     setSource(level.stub);
     setPlacements({});
+    setPlacementsInside({});
     setResult(null);
     victory.reset();
   }, [level.id, level.stub, victory]);
@@ -600,19 +640,19 @@ function PlayLevel({ level }: { level: Level }) {
   // A part dragged out of the Add node menu onto the canvas stays where it's let go.
   const { add: addNode, problem: dropProblem } = useAddNode(editor);
   const dropPart = useCallback(
-    (circuit: string, point: CanvasPoint, into: EditAt) => {
+    (circuit: string, _point: CanvasPoint, into: EditAt) => {
       const added = addNode(circuit, { into: into.circuit });
-      if (!added) return;
-      // Placements are the shown circuit's; one dropped inside a box is laid out there.
-      if (into.circuit === shownName) place({ ...placements, [added.name]: point });
+      if (!added) return undefined;
       track('node_added', {
         level: level.id,
         circuit,
         seconds: secondsSince(visit.current.opened),
         via: 'dragged',
       });
+      // The canvas places it where it was let go.
+      return added.name;
     },
-    [addNode, place, placements, level.id, shownName],
+    [addNode, level.id],
   );
   const intellisense = useMemo(
     () => ({
@@ -788,7 +828,12 @@ function PlayLevel({ level }: { level: Level }) {
                     <CircuitCanvas
                       simulation={canvasSimulation}
                       placements={placements}
-                      onPlacementsChange={place}
+                      placementsInside={placementsInside}
+                      onPlacementsChange={(next, at) =>
+                        at.circuit === shownName ? place(next) : placeInside(at.circuit, next)
+                      }
+                      canEdit={canEdit}
+                      onCircuitShown={revealCircuit}
                       onNodeClick={revealNode}
                       onNodeOpen={onNodeOpen}
                       onWire={wire}

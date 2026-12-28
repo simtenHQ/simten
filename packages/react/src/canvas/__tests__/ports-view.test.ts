@@ -10,7 +10,8 @@ import { internalsOf, nodesOf } from '@simten/core/internal';
 import { And, Xor } from '@simten/core/std';
 import { describe, expect, it } from 'vitest';
 import { projectCircuit } from '../circuit-to-flow';
-import { hasPorts, isOwnNode, ownEnd, portsView, withPortCircuits } from '../ports-view';
+import { editsFor } from '../edits';
+import { hasPorts, ownEnd, portsView, withPortCircuits } from '../ports-view';
 
 const HalfAdder = circuit('ViewHalfAdder', {
   inputs: { a: bit, b: bit, unused: bus(4) },
@@ -94,7 +95,8 @@ describe('portsView', () => {
       port: 'sum',
     });
     expect(ownEnd(view, { node: 'x', port: 'a' })).toEqual({ node: 'x', port: 'a' });
-    expect(isOwnNode(view, 'x')).toBe(true);
-    expect(isOwnNode(view, '__boundary_in_a')).toBe(false);
+    const { canDeleteNode } = editsFor(view, {}, { circuit: 'ViewHalfAdder' });
+    expect(canDeleteNode?.('x')).toBe(true);
+    expect(canDeleteNode?.('__boundary_in_a')).toBe(false);
   });
 });
