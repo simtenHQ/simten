@@ -54,6 +54,20 @@ describe('placeableCircuits', () => {
     expect(placeableCircuits(SOURCE, circuits, definitions, 'Pair')).toEqual(['Xor2']);
   });
 
+  it('leaves out a circuit declared below the one added to, which isn’t there yet', () => {
+    const source = `${SOURCE}
+const Late = circuit('Late', {
+  inputs: { a: bit },
+  outputs: { y: bit },
+  nodes: { n: Not },
+  connect: ({ inputs, outputs, nodes: { n } }) => [inputs.a.to(n.in), n.out.to(outputs.y)],
+});`;
+    const late = executeCircuitCode(source).circuits.map((c) => internalsOf(c).ir);
+    const lateDefs = { resolveCircuit: (n: string) => late.find((c) => c.name === n) };
+    expect(placeableCircuits(source, late, lateDefs, 'Pair')).toEqual(['Xor2']);
+    expect(placeableCircuits(source, late, lateDefs, 'Late')).toEqual(['Xor2', 'Pair']);
+  });
+
   it('stops on a circuit that refers back to itself', () => {
     const pair = byName.get('Pair');
     if (!pair?.nodes[0]) throw new Error('no Pair');

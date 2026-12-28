@@ -236,7 +236,7 @@ export function CircuitCanvas({
     () => (definitions ? withPortCircuits(definitions) : null),
     [definitions],
   );
-  const { topAt, edits, placeTop, levelFor, badgeOf } = useEditing({
+  const { topAt, topEditable, edits, placeTop, levelFor, badgeOf } = useEditing({
     circuits: state.circuits,
     circuit,
     drawn,
@@ -333,26 +333,25 @@ export function CircuitCanvas({
   // in the new code, so the view stays where it is and draws the change. A
   // path that no longer matches (the circuit renamed or deleted) opens as far
   // as it still goes. The frames keep where they grew from, so going back
-  // still shrinks into the node.
+  // still shrinks into the node. A reference build and anything opened in it
+  // aren't the page's code, so they stay as they are while the path to them
+  // still opens.
   useEffect(() => {
     if (!drawn || !drawnDefinitions) return;
     setStack((now) => {
-      if (now.length === 0) return now;
-      const next = stackForPath(drawn, drawnDefinitions, pathOfStack(now));
+      const reference = now.findIndex((frame) => frame.reference);
+      const own = reference < 0 ? now : now.slice(0, reference);
+      if (own.length === 0) return now;
+      const next = stackForPath(drawn, drawnDefinitions, own.at(-1)?.path ?? '');
       const same =
-        next.length === now.length && next.every((f, i) => f.componentDef === now[i]?.componentDef);
+        next.length === own.length && next.every((f, i) => f.componentDef === own[i]?.componentDef);
       if (same) return now;
-      return next.map((f, i) => ({ ...f, from: now[i]?.from, fromNode: now[i]?.fromNode }));
+      const kept = next.map((f, i) => ({ ...f, from: own[i]?.from, fromNode: own[i]?.fromNode }));
+      return next.length === own.length && reference >= 0
+        ? [...kept, ...now.slice(reference)]
+        : kept;
     });
   }, [drawn, drawnDefinitions]);
-
-  // The circuit on show, reported when it changes, so a page can show its code.
-  const shownName = stack.at(-1)?.componentName ?? circuit?.name;
-  const shownRef = useRef(onCircuitShown);
-  shownRef.current = onCircuitShown;
-  useEffect(() => {
-    if (shownName) shownRef.current?.({ circuit: shownName });
-  }, [shownName]);
 
   // The open node, kept in step with `openNode`. A new `openNode` came from
   // outside (a link, the back button), so the canvas opens down to it; a new
@@ -382,6 +381,19 @@ export function CircuitCanvas({
       reportRef.current?.(openedPath);
     }
   }, [openNode, openedPath, drawn, drawnDefinitions]);
+
+  // The circuit on show, reported when someone goes into a node or back out,
+  // so a page can show its code. Not on a recompile: a renamed circuit, or one
+  // drawn again, is still where the person is.
+  const shownName = stack.at(-1)?.componentName ?? circuit?.name;
+  const shownRef = useRef(onCircuitShown);
+  shownRef.current = onCircuitShown;
+  const reportedPath = useRef<string | null>(null);
+  useEffect(() => {
+    if (!shownName || reportedPath.current === openedPath) return;
+    reportedPath.current = openedPath;
+    shownRef.current?.({ circuit: shownName });
+  }, [openedPath, shownName]);
 
   // Inline layouts, placements and focus lists are new objects on every render; compare them by value.
   const stableLayout = useByValue(layout);
@@ -430,8 +442,10 @@ export function CircuitCanvas({
           focus={stableFocus}
           draggable={draggable}
           autoLayout={autoLayout}
-          toolbar={typeof toolbar === 'function' ? topAt && toolbar(topAt) : toolbar}
-          onDropPart={onDropPart && topAt ? (c, p) => onDropPart(c, p, topAt) : undefined}
+          toolbar={typeof toolbar === 'function' ? topEditable && topAt && toolbar(topAt) : toolbar}
+          onDropPart={
+            onDropPart && topEditable && topAt ? (c, p) => onDropPart(c, p, topAt) : undefined
+          }
           onWire={edits.onWire}
           onUnwire={edits.onUnwire}
           onDeleteNode={edits.onDeleteNode}

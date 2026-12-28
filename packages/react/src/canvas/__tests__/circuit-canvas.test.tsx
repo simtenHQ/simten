@@ -491,6 +491,38 @@ describe('CircuitCanvas editing inside an opened circuit', () => {
     expect(opened().wiring).toBe(false);
   });
 
+  it('offers no controls on a top level the page keeps fixed', async () => {
+    const toolbar = vi.fn((at: { circuit: string }) => <span>add to {at.circuit}</span>);
+    inSandbox(<Demo canEdit={(c) => c !== 'Bench'} toolbar={toolbar} />);
+    await nodeWithId('x');
+    expect(screen.queryByText('add to Bench')).toBeNull();
+    fireEvent.doubleClick(await nodeWithId('x'));
+    await screen.findByText('add to Xor2');
+  });
+
+  it('keeps what is open inside a reference build when the code changes', async () => {
+    const withAdder = BENCH.replace('result: Led }', 'result: Led, sum: Adder({ width: 2 }) }');
+    const { rerender } = inSandbox(<Demo source={withAdder} />);
+    fireEvent.doubleClick(await nodeWithId('sum'));
+    await waitFor(() => expect(opened().trail).toContain('sum (Adder)'));
+    const fullAdder = await waitFor(() => {
+      const node = [...document.querySelectorAll('[data-embed-theme] .react-flow__node')].find(
+        (n) => n.closest('[inert]') === null && n.textContent?.includes('FullAdder'),
+      );
+      if (!node) throw new Error('no full adder yet');
+      return node;
+    });
+    fireEvent.doubleClick(fullAdder);
+    await waitFor(() => expect(opened().trail).toContain('(FullAdder)'));
+    rerender(
+      <SandboxProvider client={clients[0]}>
+        <Demo source={withAdder.replace('nodes: { xor: Xor }', 'nodes: { xor: Xor, n: Not }')} />
+      </SandboxProvider>,
+    );
+    await new Promise((r) => setTimeout(r, 600));
+    expect(opened().trail).toContain('(FullAdder)');
+  });
+
   it('stays open on the same circuit when its code changes', async () => {
     const { rerender } = inSandbox(<Demo />);
     fireEvent.doubleClick(await nodeWithId('x'));

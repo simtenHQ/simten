@@ -20,6 +20,8 @@ import {
   findCircuit,
   findProp,
   finish,
+  freeName,
+  isBindable,
   keyName,
   lineStart,
   type N,
@@ -269,10 +271,25 @@ const addOnce = (list: string[], name: string) => {
   if (!list.includes(name)) list.push(name);
 };
 
+/** Every name `connect`'s parameter binds, so a port added to it doesn't clash. */
+function boundNames(names: Names): Set<string> {
+  const bound = [
+    ...names.locals.values(),
+    ...names.inputLocals.values(),
+    ...names.outputLocals.values(),
+    names.nodesWhole,
+    names.inputs,
+    names.outputs,
+  ];
+  return new Set(bound.filter((n): n is string => n !== null));
+}
+
 /**
  * How code names the circuit's own `port` on `side`: through `inputs` taken
  * whole, by its local name in `inputs: { a }`, or added to that pattern, or
  * else through `inputs` added to the parameter. Null with no parameter to add to.
+ * A port added to a pattern under a name it can't bind (`in`, or one a node
+ * already has) gets a local of its own, `in: in1`.
  */
 function writePort(
   names: Names,
@@ -280,14 +297,17 @@ function writePort(
   port: string,
   side: Side,
   added: Added,
+  bound: Set<string>,
 ): string | null {
   const whole = names[side];
   if (whole) return `${whole}.${port}`;
   const local = (side === 'inputs' ? names.inputLocals : names.outputLocals).get(port);
   if (local) return local;
   if (names[`${side}Pattern`]) {
-    addOnce(added[side], port);
-    return port;
+    const name = isBindable(port) && !bound.has(port) ? port : freeName(port, bound);
+    bound.add(name);
+    addOnce(added[side], name === port ? port : `${port}: ${name}`);
+    return name;
   }
   if (!hasParam) return null;
   addOnce(added.params, side);
@@ -320,8 +340,9 @@ export function insertWire(
   // Names to add to `connect`'s parameter, gathered so each list gets one edit.
   const newLocals: string[] = [];
   const added: Added = { params: [], inputs: [], outputs: [] };
+  const bound = boundNames(names);
   const write = (end: WireEnd, side: Side): string | null => {
-    if (end.node === '') return writePort(names, !!connect.param, end.port, side, added);
+    if (end.node === '') return writePort(names, !!connect.param, end.port, side, added, bound);
     const local = names.locals.get(end.node);
     if (local) return `${local}.${end.port}`;
     if (names.nodesWhole) return `${names.nodesWhole}.${end.node}.${end.port}`;

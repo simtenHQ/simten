@@ -68,11 +68,15 @@ export function useEditing({
   );
   // A circuit built on the page (`useSimulation(HalfAdder)`) has no code to
   // edit, but the page can still take wires for it, so the top level only
-  // asks the page.
+  // asks the page. A primitive drawn as one box has no inside to edit.
+  const topEditable =
+    !!drawn &&
+    !!topAt &&
+    !drawn.nodes.some((n) => n.path === '') &&
+    (canEdit?.(topAt.circuit) ?? true);
   const edits = useMemo(
-    () =>
-      drawn && topAt && (canEdit?.(topAt.circuit) ?? true) ? editsFor(drawn, pageEdits, topAt) : {},
-    [drawn, topAt, pageEdits, canEdit],
+    () => (topEditable && drawn && topAt ? editsFor(drawn, pageEdits, topAt) : {}),
+    [topEditable, drawn, topAt, pageEdits],
   );
   const placeTop = useMemo(
     () =>
@@ -101,5 +105,5 @@ export function useEditing({
     [editable, badgeOf, pageEdits, placementsInside, onPlacementsChange, onNodeClick],
   );
 
-  return { topAt, edits, placeTop, levelFor, badgeOf };
+  return { topAt, topEditable, edits, placeTop, levelFor, badgeOf };
 }

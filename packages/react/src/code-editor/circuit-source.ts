@@ -100,7 +100,7 @@ function circuitNameOf(call: N): string | null {
 export function findCircuit(
   program: N,
   into: string | undefined,
-): { options: N } | { fail: 'no-circuit' | 'ambiguous' } {
+): { options: N; call: N } | { fail: 'no-circuit' | 'ambiguous' } {
   const calls: { call: N; exportedDefault: boolean }[] = [];
   walk(program, (n, parent) => {
     if (n.type !== 'CallExpression') return;
@@ -120,7 +120,41 @@ export function findCircuit(
     if (!target && calls.length > 1) return { fail: 'ambiguous' };
   }
   if (!target) return { fail: 'no-circuit' };
-  return { options: (target.arguments as N[])[1] as N };
+  return { options: (target.arguments as N[])[1] as N, call: target };
+}
+
+/**
+ * Where `circuit('Name', …)` is in `source`, as offsets of the whole call, or
+ * null when the source doesn't parse or has no circuit by that name.
+ */
+export function circuitSpan(source: string, name: string): { start: number; end: number } | null {
+  const parsed = parseSource(source);
+  const found = parsed && findCircuit(parsed.program, name);
+  if (!found || 'fail' in found) return null;
+  return { start: found.call.start, end: found.call.end };
+}
+
+/** Words that can't name a variable, so a port called one needs another local name. */
+const RESERVED = new Set(
+  (
+    'break case catch class const continue debugger default delete do else enum export ' +
+    'extends false finally for function if implements import in instanceof interface let ' +
+    'new null package private protected public return static super switch this throw true ' +
+    'try typeof var void while with yield await arguments eval'
+  ).split(' '),
+);
+
+/** Whether `name` can be a variable's name. */
+export const isBindable = (name: string) => /^[A-Za-z_$][\w$]*$/.test(name) && !RESERVED.has(name);
+
+/**
+ * A name not in `taken`, after `base`: `nand1`, `nand2`, …, lowercased first.
+ * `Mux2` numbers as `mux2_1`, since `mux21` reads as twenty-one.
+ */
+export function freeName(base: string, taken: ReadonlySet<string>): string {
+  const lowered = base.charAt(0).toLowerCase() + base.slice(1);
+  const stem = /\d$/.test(lowered) ? `${lowered}_` : lowered;
+  for (let i = 1; ; i++) if (!taken.has(`${stem}${i}`)) return `${stem}${i}`;
 }
 
 /** The first parameter of `connect`, and the function itself, if it's a function. */

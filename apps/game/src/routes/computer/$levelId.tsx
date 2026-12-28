@@ -18,6 +18,7 @@ import {
   buildGlobalsFor,
   CodeEditor,
   type CodeEditorHandle,
+  circuitSpan,
   EditProblem,
   insertWire,
   isApplyingSourceChange,
@@ -181,14 +182,19 @@ export function givenPreambleEnd(lines: string[]): number | null {
 }
 
 /**
- * The lines of `circuit('Name', …)` in the editor, first and last, or [0, -1]
- * when it isn't there. A circuit's block ends at the first `});` after it.
+ * The lines of `circuit('Name', …)` in the editor's code, first and last,
+ * 0-based, found by parsing it; null when it doesn't parse or has no such circuit.
  */
-export function definitionLines(lines: string[], name: string): [number, number] {
-  const from = lines.findIndex((l) => l.includes(`circuit('${name}'`));
-  if (from < 0) return [0, -1];
-  const end = lines.findIndex((l, i) => i > from && l.startsWith('});'));
-  return [from, end < 0 ? lines.length - 1 : end];
+function circuitLines(
+  model: { getValue(): string; getPositionAt(offset: number): { lineNumber: number } },
+  name: string,
+): [number, number] | null {
+  const span = circuitSpan(model.getValue(), name);
+  if (!span) return null;
+  return [
+    model.getPositionAt(span.start).lineNumber - 1,
+    model.getPositionAt(span.end).lineNumber - 1,
+  ];
 }
 
 function PlayLevelRoute() {
@@ -383,9 +389,13 @@ function PlayLevel({ level }: { level: Level }) {
     },
     [wiring, level.id],
   );
-  // The level's own switches and outputs stay: it's graded on them.
+  // The level's own switches and outputs stay: it's graded on them. Only on
+  // the circuit on show: a node inside another of the same name is the player's.
+  const topName = useRef<string | null>(null);
   const canDeleteNode = useCallback(
-    (name: string) => !level.inputs.includes(name) && !level.outputs.includes(name),
+    (name: string, at: EditAt) =>
+      at.circuit !== topName.current ||
+      (!level.inputs.includes(name) && !level.outputs.includes(name)),
     [level],
   );
   // The circuits a level hands over finished can be looked inside but not changed.
@@ -396,8 +406,10 @@ function PlayLevel({ level }: { level: Level }) {
   // A node clicked on the canvas: select where it's declared, in the circuit it's in.
   const revealNode = useCallback((label: string, at: EditAt) => {
     const ed = editor.current?.getEditor();
-    const lines = ed?.getModel()?.getLinesContent() ?? [];
-    const [from, to] = definitionLines(lines, at.circuit);
+    const model = ed?.getModel();
+    const lines = model?.getLinesContent() ?? [];
+    // Code that doesn't parse yet: look through all of it, as before.
+    const [from, to] = (model && circuitLines(model, at.circuit)) ?? [0, lines.length - 1];
     let line = to;
     while (line >= from && !lines[line].trimStart().startsWith(`${label}:`)) line--;
     if (!ed || line < from) return;
@@ -411,17 +423,17 @@ function PlayLevel({ level }: { level: Level }) {
     ed.revealLineInCenterIfOutsideViewport(line + 1);
   }, []);
   // Going into a circuit, or back out: show its code. Not on the first
-  // report, the circuit the level opens on, which the editor already shows.
+  // report, the circuit the level opens on, which the editor already shows,
+  // nor again for the circuit already shown (the canvas drawn afresh).
   const shownBefore = useRef<string | null>(null);
   const revealCircuit = useCallback((at: EditAt) => {
-    const first = shownBefore.current === null;
+    const before = shownBefore.current;
     shownBefore.current = at.circuit;
     const ed = editor.current?.getEditor();
-    if (first || !ed) return;
-    const lines = ed.getModel()?.getLinesContent() ?? [];
-    const [from, to] = definitionLines(lines, at.circuit);
-    if (to < 0) return;
-    ed.revealLinesNearTop(from + 1, to + 1);
+    const model = ed?.getModel();
+    if (before === null || before === at.circuit || !ed || !model) return;
+    const lines = circuitLines(model, at.circuit);
+    if (lines) ed.revealLinesNearTop(lines[0] + 1, lines[1] + 1);
   }, []);
   useEffect(() => () => stopWatchingColour.current(), []);
   const editorShown = editorReady || timedOut;
@@ -518,6 +530,7 @@ function PlayLevel({ level }: { level: Level }) {
   // With no earlier good circuit, show nothing rather than the banned gate.
   const shown = forbidden.length > 0 ? lastPermitted.current : null;
   const canvasCircuit = shown ? shown.circuit : forbidden.length > 0 ? null : state.circuit;
+  topName.current = canvasCircuit?.name ?? null;
   const canvasDefinitions = shown
     ? shown.definitions
     : forbidden.length > 0
@@ -638,13 +651,21 @@ function PlayLevel({ level }: { level: Level }) {
   // show (those the level hands over among them), then the gates the level
   // allows, as two groups, so nothing it adds is refused.
   const { circuits: compiledCircuits, definitions: compiledDefinitions } = preview.state;
-  const menuFor = useCallback(
-    (into: string) => [
-      placeableCircuits(source, compiledCircuits, compiledDefinitions, into),
-      level.allowed,
-    ],
-    [source, compiledCircuits, compiledDefinitions, level.allowed],
-  );
+  // Kept per circuit until the code changes, since the canvas asks on every render.
+  const menuFor = useMemo(() => {
+    const menus = new Map<string, (readonly string[])[]>();
+    return (into: string) => {
+      let menu = menus.get(into);
+      if (!menu) {
+        menu = [
+          placeableCircuits(source, compiledCircuits, compiledDefinitions, into),
+          level.allowed,
+        ];
+        menus.set(into, menu);
+      }
+      return menu;
+    };
+  }, [source, compiledCircuits, compiledDefinitions, level.allowed]);
   // A part dragged out of the Add node menu onto the canvas stays where it's let go.
   const { add: addNode, problem: dropProblem } = useAddNode(editor);
   const dropPart = useCallback(
@@ -838,7 +859,9 @@ function PlayLevel({ level }: { level: Level }) {
                       placements={placements}
                       placementsInside={placementsInside}
                       onPlacementsChange={(next, at) =>
-                        at.circuit === shownName ? place(next) : placeInside(at.circuit, next)
+                        at.circuit === canvasCircuit.name
+                          ? place(next)
+                          : placeInside(at.circuit, next)
                       }
                       canEdit={canEdit}
                       onCircuitShown={revealCircuit}

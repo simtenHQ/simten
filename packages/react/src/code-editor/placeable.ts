@@ -5,17 +5,22 @@
  *
  * A circuit is offered when it has ports to wire, is written in the code under
  * its own name (`const Xor2 = circuit('Xor2', …)`, which is what the added node
- * refers to), and isn't the circuit being added to or one that contains it,
- * which would put a circuit inside itself.
+ * refers to) above the circuit being added to (a node refers to it when that
+ * circuit is built, so one declared below isn't there yet), and isn't that
+ * circuit or one that contains it, which would put a circuit inside itself.
  */
 
 import type { CircuitDefinitions, CircuitIR } from '@simten/core/internal';
 
 const escapeRegExp = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether `source` declares a variable called `name`, so a node can refer to it. */
-const declares = (source: string, name: string) =>
-  new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(name)}\\s*=`).test(source);
+/** Where `source` declares a variable called `name`, so a node can refer to it, or -1. */
+const declaredAt = (source: string, name: string) =>
+  source.search(new RegExp(`\\b(?:const|let|var)\\s+${escapeRegExp(name)}\\s*=`));
+
+/** Where `circuit('name'` is in `source`, or -1. */
+const builtAt = (source: string, name: string) =>
+  source.search(new RegExp(`\\bcircuit\\(\\s*['"\`]${escapeRegExp(name)}['"\`]`));
 
 /** The circuits that hold `name` as a node, at any depth, and it. */
 function containing(
@@ -46,9 +51,12 @@ export function placeableCircuits(
   into: string,
 ): string[] {
   const excluded = containing(into, circuits, definitions);
+  // Not found (a circuit built by a helper, say): every declared one is offered.
+  const intoAt = builtAt(source, into);
+  const before = (at: number) => at >= 0 && (intoAt < 0 || at < intoAt);
   const names = circuits
     .filter((c) => c.inputs.length + c.outputs.length > 0)
     .map((c) => c.name)
-    .filter((name) => !excluded.has(name) && declares(source, name));
+    .filter((name) => !excluded.has(name) && before(declaredAt(source, name)));
   return [...new Set(names)];
 }
