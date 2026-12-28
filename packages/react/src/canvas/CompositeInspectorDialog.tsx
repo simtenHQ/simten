@@ -188,6 +188,21 @@ function InspectorLevel({ visible, layerRef, values, theme, ...canvas }: Inspect
   );
 }
 
+/**
+ * Where the canvas is: top right, level with its toolbar. The drill-down's
+ * trail, and the circuit's name at the top level of a canvas with a toolbar.
+ */
+export function Trail({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      data-trail=""
+      className="absolute top-[15px] right-[15px] z-40 flex max-w-[60%] min-w-0 items-center gap-1 rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] px-2 py-1 text-xs text-[var(--embed-text-secondary)]"
+    >
+      {children}
+    </div>
+  );
+}
+
 // ── Breadcrumb navigation ──
 
 interface BreadcrumbProps {
@@ -405,10 +420,7 @@ export function CompositeInspectorDialog({
   // The trail, top right on the canvas, level with the toolbar top left, so
   // the canvas keeps its full height and "+ Add node" stays where it is.
   const header = (
-    <div
-      data-trail=""
-      className="absolute top-[15px] right-[15px] z-40 flex max-w-[60%] min-w-0 items-center gap-1 rounded border border-[var(--embed-border)] bg-[var(--embed-bg-tertiary)] py-1 pr-1 pl-2 text-xs text-[var(--embed-text-secondary)]"
-    >
+    <Trail>
       {/* The trail starts at the circuit, unless the circuit itself is the first box opened. */}
       {rootLabel && stack[0]?.path !== '' && (
         <>
@@ -455,7 +467,7 @@ export function CompositeInspectorDialog({
           />
         </svg>
       </button>
-    </div>
+    </Trail>
   );
 
   const levels = [...stack, ...(prepared ? [prepared] : [])].map((frame, i) => {

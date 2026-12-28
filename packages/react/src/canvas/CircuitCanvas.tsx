@@ -29,7 +29,7 @@ import { useByValue } from '../lib/useByValue';
 import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { CanvasError } from './CanvasError';
-import { CompositeInspectorDialog } from './CompositeInspectorDialog';
+import { CompositeInspectorDialog, Trail } from './CompositeInspectorDialog';
 import { resolveDrillTarget } from './drill-target';
 import { type EditAt, inLibrary } from './edits';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
@@ -452,6 +452,14 @@ export function CircuitCanvas({
           canDeleteNode={edits.canDeleteNode}
         />
       </div>
+      {/* Which circuit this is, where the drill-down's trail goes, on a canvas people edit. */}
+      {toolbar && stack.length === 0 && (circuit?.name ?? state.circuitName) && (
+        <Trail>
+          <span className="font-semibold text-[var(--embed-text-primary)]">
+            {state.circuitName ?? circuit?.name}
+          </span>
+        </Trail>
+      )}
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (
         // Over this canvas, filling it; the theme attribute gives it the canvas's styles.
         <div data-embed-theme={theme} className="contents">
