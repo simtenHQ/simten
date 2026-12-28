@@ -788,19 +788,19 @@ export default circuit('Xor1', {
     title: 'Making a Component',
     tagline: 'Give a circuit ports, so other circuits can use it.',
     brief:
-      'Connect the ports of `Xnor2`, the XNOR from the last level, so `TryXnor2` can use it as one node',
-    target: 'Xnor2',
-    show: 'TryXnor2',
+      'Connect the ports of `MyXnor`, the XNOR from the last level, so `TestBench` can use it as one node',
+    target: 'MyXnor',
+    show: 'TestBench',
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor'],
-    stub: `// Xnor2 is the XNOR from the last level, but with ports instead of
+    stub: `// MyXnor is the XNOR from the last level, but with ports instead of
 // switches and leds:
 // - inputs: a and b, coming in from outside
 // - outputs: result, going back out
 //
 // The gates are wired to each other. Connect the ports to them.
-const Xnor2 = circuit('Xnor2', {
+const MyXnor = circuit('MyXnor', {
   inputs: { a: bit, b: bit },
   outputs: { result: bit },
   nodes: {
@@ -813,13 +813,13 @@ const Xnor2 = circuit('Xnor2', {
   ],
 });
 
-// TryXnor2 uses your Xnor2 as one node, already wired to switches and a led.
+// TestBench uses MyXnor as one node, already wired to switches and a led.
 // Open the x box to see what's inside it.
-export default circuit('TryXnor2', {
+export default circuit('TestBench', {
   nodes: {
     a: Switch,
     b: Switch,
-    x: Xnor2,
+    x: MyXnor,
     result: Led,
   },
   connect: ({ nodes: { a, b, x, result } }) => [

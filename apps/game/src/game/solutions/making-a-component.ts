@@ -3,7 +3,7 @@
 import { bit, circuit } from '@simten/core';
 import { Not, Xor } from '@simten/core/std';
 
-export const Xnor2 = circuit('Xnor2', {
+export const MyXnor = circuit('MyXnor', {
   inputs: { a: bit, b: bit },
   outputs: { result: bit },
   nodes: { xor1: Xor, not1: Not },
