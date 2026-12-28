@@ -44,7 +44,7 @@ export interface Guide {
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
     title: 'Abstraction',
-    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\n**LightsReminder** is a custom component that chimes if the door opens while the lights are on and the ignition is off. This gives the caller (the circuit called **TestBench**) a simple interface without having to worry about the internals. **Double-click on it** to see inside.",
+    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\n**LightsReminder** is a circuit we've built for you. Its chime turns on when lights and door are on and ignition is off. Custom components give the caller (the circuit called **TestBench**) a simple interface without having to worry about the internals. **Double-click on LightsReminder** to see inside.",
     target: 'canvas',
   },
   {
