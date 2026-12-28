@@ -77,6 +77,14 @@
   pointer-events: all;
 }
 
+/* Menus open in a portal outside the highlighted part of the page, such as
+   "+ Add node" on the canvas, so they'd be dead under a guide. Radix marks
+   them, and they stay usable. */
+.driver-active [data-radix-popper-content-wrapper],
+.driver-active [data-radix-popper-content-wrapper] * {
+  pointer-events: auto;
+}
+
 /* ── Level 1 guide (driver.js) ─────────────────────────────────────────────
    driver.js builds the guide's markup itself, so its elements can't carry
    utility classes. These rules @apply them instead. They stay outside any
