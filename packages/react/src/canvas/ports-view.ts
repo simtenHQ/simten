@@ -42,7 +42,7 @@ export const hasPorts = (circuit: CircuitIR) =>
 export function portsView(circuit: CircuitIR): DrawnCircuit {
   return circuit.implementation.kind === 'primitive'
     ? primitiveView(circuit)
-    : createDrillDownViewCircuit(circuit, { atTop: true });
+    : createDrillDownViewCircuit(circuit);
 }
 
 /**

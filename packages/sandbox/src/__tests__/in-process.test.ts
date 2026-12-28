@@ -22,6 +22,30 @@ describe('inProcessSandbox', () => {
     expect(sim.getState().ports.get('q.in')).toBe(1);
   });
 
+  it('opens a library circuit the code only uses, by name', async () => {
+    const client = inProcessSandbox();
+    open.push(client);
+    const compiled = await client.compile(`
+const Sum3 = circuit('Sum3', {
+  inputs: { a: bit, b: bit, c: bit },
+  outputs: { sum: bit },
+  nodes: { fa: FullAdder },
+  connect: ({ inputs, outputs, nodes: { fa } }) => [
+    inputs.a.to(fa.a),
+    inputs.b.to(fa.b),
+    inputs.c.to(fa.carry_in),
+    fa.sum.to(outputs.sum),
+  ],
+})
+`);
+    const sim = await client.open(
+      { compiled, circuit: 'FullAdder' },
+      { initialInputs: { a: 1, b: 1, carry_in: 1 } },
+    );
+    expect(sim.getState().ports.get('sum')).toBe(1);
+    expect(sim.getState().ports.get('carry_out')).toBe(1);
+  });
+
   it('runs source through the given execute', async () => {
     const calls: string[] = [];
     const client = inProcessSandbox({

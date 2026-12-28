@@ -116,6 +116,8 @@ export interface SimulationState<Outs extends string = string> {
   /** Every circuit the last good compile built, for pickers. */
   circuits: CircuitIR[];
   definitions: CircuitDefinitions | null;
+  /** The compile the session runs, to open another session on one of its circuits. */
+  compiled: Compiled | undefined;
 }
 
 /** What you can tell the simulation to do. Failures land in `state.error`, not in a rejection. */
@@ -509,6 +511,7 @@ export function useSimulation(
   const simulated = session?.circuit ?? null;
   const circuitName = live?.name ?? null;
   const circuits = compiled?.circuits ?? NO_CIRCUITS;
+  const running = live?.compiled;
   // A new object only when something in it changes, so memos that depend on it hold.
   const state = useMemo(
     (): SimulationState => ({
@@ -528,6 +531,7 @@ export function useSimulation(
       circuitName,
       circuits,
       definitions,
+      compiled: running,
     }),
     [
       ready,
@@ -546,6 +550,7 @@ export function useSimulation(
       circuitName,
       circuits,
       definitions,
+      running,
     ],
   );
 

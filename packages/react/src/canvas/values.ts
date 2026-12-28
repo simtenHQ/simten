@@ -12,7 +12,14 @@
  */
 
 import type { PeripheralValue } from '@simten/core/internal';
-import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { NodeData } from '../nodes';
 import type { TraceStore } from './trace';
 import type { WireEnd } from './wiring';
@@ -82,10 +89,11 @@ export function useValueStore(
 
 /**
  * `source`, but held at its last values while `live` is false: a canvas kept
- * on the page out of sight costs no renders, and catches up when shown.
+ * on the page out of sight costs no renders, and catches up when shown. A new
+ * `source` makes a new store.
  */
 export function useHeldValues(source: ValueStore, live: boolean): ValueStore {
-  const [store] = useState(() => {
+  const store = useMemo(() => {
     let held: SessionValues | null = null;
     const listeners = new Set<() => void>();
     const notify = () => {
@@ -109,7 +117,7 @@ export function useHeldValues(source: ValueStore, live: boolean): ValueStore {
         if (on) notify();
       },
     };
-  });
+  }, [source]);
   useLayoutEffect(() => store.setLive(live), [store, live]);
   return store;
 }

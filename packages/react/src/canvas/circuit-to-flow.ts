@@ -140,6 +140,16 @@ class SessionKeys {
   }
 }
 
+/** The session key for `port` of a `circuit` at `path`: '' for the session's top level, whose ports are keyed by name. */
+export function portKey(
+  port: string,
+  circuit: string,
+  path: string,
+  definitions: CircuitDefinitions,
+): string | undefined {
+  return path ? walk(port, circuit, path, definitions, new Set()) : port;
+}
+
 /**
  * The session key for `port` of the node at `path`, looking through composite
  * boundaries.
