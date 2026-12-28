@@ -52,7 +52,7 @@ import { LevelIntro } from '../../components/LevelIntro';
 import { MobileNotice } from '../../components/MobileNotice';
 import { SpecPanel } from '../../components/SpecPanel';
 import ThemeToggle from '../../components/ThemeToggle';
-import { givenCircuits, isSkeleton } from '../../game/circuits';
+import { givenCircuits, isSkeleton, usableDraft } from '../../game/circuits';
 import { type EditVia, editVia } from '../../game/edit-via';
 import { plainError } from '../../game/explain';
 import { forbiddenPrimitives, grade, permittedFor } from '../../game/grade';
@@ -165,7 +165,7 @@ export const Route = createFileRoute('/computer/$levelId')({
  * Skips past given circuits (the full adder's half adder) but not past
  * instructions in comments.
  */
-export function givenPreambleEnd(lines: string[]): number | null {
+export function givenPreambleEnd(lines: string[], graded?: string): number | null {
   const target = lines.findIndex((l) => l.startsWith('export default circuit('));
   if (target <= 0) return null;
   if (!lines.slice(0, target).some((l) => l.includes('circuit('))) return null;
@@ -173,7 +173,9 @@ export function givenPreambleEnd(lines: string[]): number | null {
   for (let start = 0; start < target; start++) {
     if (!/^const \w+ = circuit\(/.test(lines[start])) continue;
     const end = lines.findIndex((l, i) => i > start && l.startsWith('});'));
-    if (!isSkeleton(lines.slice(start, end + 1).join('\n'))) continue;
+    // The circuit the level grades is the player's, finished or not.
+    const own = graded !== undefined && lines[start].startsWith(`const ${graded} = `);
+    if (!own && !isSkeleton(lines.slice(start, end + 1).join('\n'))) continue;
     // Only instructions above it: nothing to scroll past.
     const above = lines.slice(0, start);
     return above.every((l) => l.trim() === '' || l.trimStart().startsWith('//')) ? null : start + 1;
@@ -241,7 +243,9 @@ function PlayLevel({ level }: { level: Level }) {
   const sandbox = useSandboxClient();
 
   // Safe to read storage during render: Monaco never server-renders `source`.
-  const [source, setSource] = useState(() => readDrafts()[level.id] ?? level.stub);
+  const [source, setSource] = useState(
+    () => usableDraft(level, readDrafts()[level.id]) ?? level.stub,
+  );
   const [placements, setPlacements] = useState(() => readLayout(level.id));
   const place = useCallback(
     (next: Layout) => {
@@ -299,7 +303,7 @@ function PlayLevel({ level }: { level: Level }) {
     };
     track('level_opened', {
       level: level.id,
-      saved: readDrafts()[level.id] !== undefined,
+      saved: usableDraft(level, readDrafts()[level.id]) !== undefined,
       solved: Object.keys(readProgress()).length,
     });
   }, [level.id]);
@@ -824,7 +828,10 @@ function PlayLevel({ level }: { level: Level }) {
                       stopWatchingColour.current = onFirstColour(ed.getDomNode(), () =>
                         setEditorReady(true),
                       );
-                      const at = givenPreambleEnd(ed.getModel()?.getLinesContent() ?? []);
+                      const at = givenPreambleEnd(
+                        ed.getModel()?.getLinesContent() ?? [],
+                        level.target,
+                      );
                       const reveal = () => {
                         if (at !== null) ed.revealLineNearTop(at, 0);
                       };

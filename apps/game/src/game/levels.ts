@@ -788,36 +788,38 @@ export default circuit('Xor1', {
     title: 'Making a Component',
     tagline: 'Give a circuit ports, so other circuits can use it.',
     brief:
-      'Rebuild your `XOR` as `Xor2`, with `inputs` and `outputs` instead of switches and leds, so other circuits can use it',
-    target: 'Xor2',
-    show: 'TryXor2',
+      'Connect the ports of `Xnor2`, the XNOR from the last level, so `TryXnor2` can use it as one node',
+    target: 'Xnor2',
+    show: 'TryXnor2',
     inputs: ['a', 'b'],
     outputs: ['result'],
-    allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'],
-    stub: `// Xor2 is the same XOR, but with ports instead of switches and leds:
+    allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor'],
+    stub: `// Xnor2 is the XNOR from the last level, but with ports instead of
+// switches and leds:
 // - inputs: a and b, coming in from outside
 // - outputs: result, going back out
 //
-// A port wires like anything else: \`a.to(xor.a)\` runs a wire from the
-// circuit's 'a' input into xor, and \`xor.out.to(result)\` runs one back out.
-const Xor2 = circuit('Xor2', {
+// The gates are wired to each other. Connect the ports to them.
+const Xnor2 = circuit('Xnor2', {
   inputs: { a: bit, b: bit },
   outputs: { result: bit },
   nodes: {
-    xor: Xor,
+    xor1: Xor,
+    not1: Not,
   },
-  connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor } }) => [
+  connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor1, not1 } }) => [
+    xor1.out.to(not1.in),
     //
   ],
 });
 
-// TryXor2 uses your Xor2 as one node, already wired to switches and a led.
-// Open the x box to build what's inside it.
-export default circuit('TryXor2', {
+// TryXnor2 uses your Xnor2 as one node, already wired to switches and a led.
+// Open the x box to see what's inside it.
+export default circuit('TryXnor2', {
   nodes: {
     a: Switch,
     b: Switch,
-    x: Xor2,
+    x: Xnor2,
     result: Led,
   },
   connect: ({ nodes: { a, b, x, result } }) => [
@@ -828,12 +830,12 @@ export default circuit('TryXor2', {
 });
 `,
     vectors: [
-      { inputs: { a: 0, b: 0 }, expect: { result: 0 } },
-      { inputs: { a: 0, b: 1 }, expect: { result: 1 } },
-      { inputs: { a: 1, b: 0 }, expect: { result: 1 } },
-      { inputs: { a: 1, b: 1 }, expect: { result: 0 } },
+      { inputs: { a: 0, b: 0 }, expect: { result: 1 } },
+      { inputs: { a: 0, b: 1 }, expect: { result: 0 } },
+      { inputs: { a: 1, b: 0 }, expect: { result: 0 } },
+      { inputs: { a: 1, b: 1 }, expect: { result: 1 } },
     ],
-    par: 1,
+    par: 2,
     outro: {
       headline: "It's a component now",
       body: 'Ports instead of switches, so a bigger circuit can use this one as a single node. That is how circuits build on each other, which is where this goes next.',

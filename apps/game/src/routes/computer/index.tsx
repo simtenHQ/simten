@@ -21,6 +21,7 @@ import { HeaderBar } from '../../components/HeaderBar';
 import { LevelDrilldown } from '../../components/LevelDrilldown';
 import { LevelMap } from '../../components/LevelMap';
 import ThemeToggle from '../../components/ThemeToggle';
+import { usableDraft } from '../../game/circuits';
 import { firstUnsolved, LEVELS, LEVELS_BY_ID } from '../../game/levels';
 import { isAutomated } from '../../game/newcomer';
 import { type Drafts, isOnboarded, readDrafts, readProgress } from '../../game/storage';
@@ -119,7 +120,7 @@ function MapPage() {
         <LevelDrilldown
           key={level.id}
           level={level}
-          draft={drafts[level.id]}
+          draft={usableDraft(level, drafts[level.id])}
           expanded={expanded === level.id}
           onCloseExpanded={onCloseExpanded}
         />

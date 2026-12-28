@@ -1,15 +1,16 @@
 /** Reference solution for `making-a-component`. Proven by `__tests__/levels.test.ts`. */
 
 import { bit, circuit } from '@simten/core';
-import { Xor } from '@simten/core/std';
+import { Not, Xor } from '@simten/core/std';
 
-export const Xor2 = circuit('Xor2', {
+export const Xnor2 = circuit('Xnor2', {
   inputs: { a: bit, b: bit },
   outputs: { result: bit },
-  nodes: { xor1: Xor },
-  connect: ({ inputs, outputs, nodes: { xor1 } }) => [
-    inputs.a.to(xor1.a),
-    inputs.b.to(xor1.b),
-    xor1.out.to(outputs.result),
+  nodes: { xor1: Xor, not1: Not },
+  connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor1, not1 } }) => [
+    xor1.out.to(not1.in),
+    a.to(xor1.a),
+    b.to(xor1.b),
+    not1.out.to(result),
   ],
 });
