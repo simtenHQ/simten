@@ -49,7 +49,7 @@ export const COMPONENT_STEPS: readonly GuideStep[] = [
   },
   {
     title: 'Inside LightsReminder',
-    text: 'Here we see the internals hidden away from the calling circuit. Click TestBench, top right, to go back out.',
+    text: 'Here we see the internals hidden away from the calling circuit. Set lights and door to on and watch the chime light up. Click TestBench, top right, to go back out.',
     target: 'canvas',
   },
   {
