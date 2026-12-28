@@ -230,11 +230,11 @@ function InspectorBreadcrumb({ stack, onNavigate, theme = 'dark' }: BreadcrumbPr
                 dark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-800'
               } hover:underline font-medium shrink-0`}
             >
-              {frame.nodeLabel} ({frame.componentName})
+              {frame.componentName}
             </button>
           ) : (
             <span className={`font-semibold shrink-0 ${dark ? 'text-gray-100' : 'text-gray-900'}`}>
-              {frame.nodeLabel} ({frame.componentName})
+              {frame.componentName}
             </span>
           )}
         </React.Fragment>

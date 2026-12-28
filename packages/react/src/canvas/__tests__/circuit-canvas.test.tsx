@@ -361,7 +361,7 @@ describe('CircuitCanvas with the open node in a URL', () => {
     // A link to the Mux opens it.
     inSandbox(<Demo start="m" />);
     const trail = () => document.querySelector('[data-trail]')?.textContent ?? '';
-    await waitFor(() => expect(trail()).toContain('m (Mux)'));
+    await waitFor(() => expect(trail()).toContain('Mux'));
     expect(changes).toEqual([]);
 
     // Going back out reports the shorter path.
@@ -504,7 +504,7 @@ describe('CircuitCanvas editing inside an opened circuit', () => {
     const withAdder = BENCH.replace('result: Led }', 'result: Led, sum: Adder({ width: 2 }) }');
     const { rerender } = inSandbox(<Demo source={withAdder} />);
     fireEvent.doubleClick(await nodeWithId('sum'));
-    await waitFor(() => expect(opened().trail).toContain('sum (Adder)'));
+    await waitFor(() => expect(opened().trail).toContain('Adder'));
     const fullAdder = await waitFor(() => {
       const node = [...document.querySelectorAll('[data-embed-theme] .react-flow__node')].find(
         (n) => n.closest('[inert]') === null && n.textContent?.includes('FullAdder'),
@@ -513,20 +513,20 @@ describe('CircuitCanvas editing inside an opened circuit', () => {
       return node;
     });
     fireEvent.doubleClick(fullAdder);
-    await waitFor(() => expect(opened().trail).toContain('(FullAdder)'));
+    await waitFor(() => expect(opened().trail).toContain('FullAdder'));
     rerender(
       <SandboxProvider client={clients[0]}>
         <Demo source={withAdder.replace('nodes: { xor: Xor }', 'nodes: { xor: Xor, n: Not }')} />
       </SandboxProvider>,
     );
     await new Promise((r) => setTimeout(r, 600));
-    expect(opened().trail).toContain('(FullAdder)');
+    expect(opened().trail).toContain('FullAdder');
   });
 
   it('stays open on the same circuit when its code changes', async () => {
     const { rerender } = inSandbox(<Demo />);
     fireEvent.doubleClick(await nodeWithId('x'));
-    await waitFor(() => expect(opened().trail).toContain('x (Xor2)'));
+    await waitFor(() => expect(opened().trail).toContain('Xor2'));
     rerender(
       <SandboxProvider client={clients[0]}>
         <Demo source={BENCH.replace('nodes: { xor: Xor }', 'nodes: { xor: Xor, n: Not }')} />
@@ -535,6 +535,6 @@ describe('CircuitCanvas editing inside an opened circuit', () => {
     await waitFor(() =>
       expect(document.querySelector('.react-flow__node[data-id="n"]')).not.toBeNull(),
     );
-    expect(opened().trail).toContain('x (Xor2)');
+    expect(opened().trail).toContain('Xor2');
   });
 });

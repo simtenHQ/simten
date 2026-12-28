@@ -236,6 +236,7 @@ export function CircuitCanvas({
     () => (definitions ? withPortCircuits(definitions) : null),
     [definitions],
   );
+  const topName = state.circuitName ?? circuit?.name;
   const { topAt, topEditable, edits, placeTop, levelFor, badgeOf } = useEditing({
     circuits: state.circuits,
     circuit,
@@ -452,12 +453,11 @@ export function CircuitCanvas({
           canDeleteNode={edits.canDeleteNode}
         />
       </div>
-      {/* Which circuit this is, where the drill-down's trail goes, on a canvas people edit. */}
-      {toolbar && stack.length === 0 && (circuit?.name ?? state.circuitName) && (
+      {/* Which circuit this is, where the drill-down's trail goes, on a canvas people
+          edit, once its code has more than one circuit to tell apart. */}
+      {toolbar && stack.length === 0 && state.circuits.length > 1 && topName && (
         <Trail>
-          <span className="font-semibold text-[var(--embed-text-primary)]">
-            {state.circuitName ?? circuit?.name}
-          </span>
+          <span className="font-semibold text-[var(--embed-text-primary)]">{topName}</span>
         </Trail>
       )}
       {(stack.length > 0 || shownPrepared) && drawnDefinitions && (
