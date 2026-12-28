@@ -133,8 +133,23 @@ function fillCard(steps: readonly GuideStep[], step: number) {
     if (el) el.textContent = text;
   };
   set('.driver-popover-title', s.title);
-  set('.driver-popover-description', s.text);
+  const description = card.querySelector<HTMLElement>('.driver-popover-description');
+  if (description) description.replaceChildren(...withBold(s.text));
   set('.driver-popover-progress-text', `${step + 1} of ${steps.length}`);
+}
+
+/**
+ * A step's text as nodes, with each `**part**` in bold. Built as elements,
+ * never as HTML, so nothing in the text is read as markup.
+ */
+function withBold(text: string): Node[] {
+  return text.split('**').map((part, i) => {
+    if (i % 2 === 0) return document.createTextNode(part);
+    const strong = document.createElement('strong');
+    strong.className = 'font-semibold text-popover-foreground';
+    strong.textContent = part;
+    return strong;
+  });
 }
 
 /**

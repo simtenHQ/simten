@@ -15,6 +15,7 @@ export type GuideTarget = 'canvas' | 'submit' | 'trail' | { node: string };
 
 export interface GuideStep {
   title: string;
+  /** What to do. A blank line starts a paragraph, and `**words**` are bold. */
   text: string;
   target: GuideTarget;
 }
@@ -43,7 +44,7 @@ export interface Guide {
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
     title: 'Abstraction',
-    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\nLightsReminder is a custom component that chimes if the door opens while the lights are on and the ignition is off. This gives the user a simple interface without having to worry about the internals. Double-click on it to see inside.",
+    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\n**LightsReminder** is a custom component that chimes if the door opens while the lights are on and the ignition is off. This gives the user a simple interface without having to worry about the internals. Double-click on it to see inside.",
     target: 'canvas',
   },
   {
