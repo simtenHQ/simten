@@ -55,10 +55,6 @@ export function ownEnd(drawn: DrawnCircuit, end: WireEnd): WireEnd {
   return port === undefined ? end : { node: '', port };
 }
 
-/** Whether the node with this id on `drawn` is the circuit's own, rather than a port's. */
-export const isOwnNode = (drawn: DrawnCircuit, id: string) =>
-  drawn.nodes.some((n) => n.id === id && n.port === undefined);
-
 /** A primitive: its controls, itself as one box, its indicators. */
 function primitiveView(circuit: CircuitIR): DrawnCircuit {
   const nodes: DrawnNode[] = [

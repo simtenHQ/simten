@@ -788,21 +788,19 @@ export default circuit('Xor1', {
     title: 'Making a Component',
     tagline: 'Give a circuit ports, so other circuits can use it.',
     brief:
-      'Rebuild your `XOR` with `inputs` and `outputs` instead of switches and leds, so other circuits can use it',
+      'Rebuild your `XOR` as `Xor2`, with `inputs` and `outputs` instead of switches and leds, so other circuits can use it',
     target: 'Xor2',
+    show: 'TryXor2',
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'],
-    stub: `// The same XOR, but with ports instead of switches and leds:
+    stub: `// Xor2 is the same XOR, but with ports instead of switches and leds:
 // - inputs: a and b, coming in from outside
 // - outputs: result, going back out
 //
 // A port wires like anything else: \`a.to(xor.a)\` runs a wire from the
 // circuit's 'a' input into xor, and \`xor.out.to(result)\` runs one back out.
-// On the canvas, a and b sit where the switches were, and result where
-// the led was.
-
-export default circuit('Xor2', {
+const Xor2 = circuit('Xor2', {
   inputs: { a: bit, b: bit },
   outputs: { result: bit },
   nodes: {
@@ -810,6 +808,22 @@ export default circuit('Xor2', {
   },
   connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor } }) => [
     //
+  ],
+});
+
+// TryXor2 uses your Xor2 as one node, already wired to switches and a led.
+// Open the x box to build what's inside it.
+export default circuit('TryXor2', {
+  nodes: {
+    a: Switch,
+    b: Switch,
+    x: Xor2,
+    result: Led,
+  },
+  connect: ({ nodes: { a, b, x, result } }) => [
+    a.out.to(x.a),
+    b.out.to(x.b),
+    x.result.to(result.in),
   ],
 });
 `,

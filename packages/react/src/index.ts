@@ -22,6 +22,7 @@
 
 export { CircuitCanvas, type CircuitCanvasProps, type OpenedNode } from './canvas/CircuitCanvas';
 export { ClockControls, type ClockControlsProps } from './canvas/ClockControls';
+export type { EditAt } from './canvas/edits';
 export {
   type CanvasPoint,
   DraggablePart,

@@ -51,6 +51,12 @@ export interface Level {
   /** The circuit name the player must define. Looked up by name, not position. */
   target: string;
   /**
+   * The circuit the canvas opens on, when it isn't `target`: a test bench the
+   * stub wires `target` into, so the player sees their circuit as other
+   * circuits will, one box, and goes inside it to build it.
+   */
+  show?: string;
+  /**
    * Signals the grader drives. Each must exist as a `Switch` node (or, in a
    * port-based level, a top-level input) of that name.
    */

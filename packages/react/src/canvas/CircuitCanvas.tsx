@@ -36,10 +36,11 @@ import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { CanvasError } from './CanvasError';
 import { CompositeInspectorDialog } from './CompositeInspectorDialog';
 import { resolveDrillTarget } from './drill-target';
+import { type CanvasEdits, type EditAt, editsFor } from './edits';
 import { CANVAS_WIDTH, FlowCanvas } from './FlowCanvas';
 import { useDetectTheme } from './hooks/useDetectTheme';
 import type { CanvasPoint } from './PartDrop';
-import { hasPorts, isOwnNode, ownEnd, portsView, withPortCircuits } from './ports-view';
+import { hasPorts, portsView, withPortCircuits } from './ports-view';
 import { rectOfNode } from './reveal';
 import { type SideNode, sideNodes } from './side-nodes';
 import type { DrawnCircuit, DrawnNode, InspectorFrame } from './types';
@@ -107,17 +108,19 @@ export interface CircuitCanvasProps {
   onOpenNodeChange?: (path: string) => void;
   /**
    * Controls for the canvas's top-left corner, inset like its zoom controls,
-   * such as `AddNodeButton` from `@simten/react/code-editor`. Hidden while a
-   * node is open in the drill-down, which covers the canvas.
+   * such as `AddNodeButton` from `@simten/react/code-editor`. A function is
+   * called with the circuit on show, the top level or one opened in the
+   * drill-down, so its controls can add to that one (`into`).
    */
-  toolbar?: ReactNode;
+  toolbar?: ReactNode | ((at: EditAt) => ReactNode);
   /**
    * Takes parts dragged onto the canvas, by mouse or touch, from the items
    * of an `AddNodeButton` in `toolbar` (or any `DraggablePart` in it): called
    * with the circuit and the point it was let go at, in the coordinates
-   * `placements` uses, so placing the new node there keeps it there.
+   * `placements` uses, so placing the new node there keeps it there, and the
+   * circuit it was dropped into.
    */
-  onDropPart?: (circuit: string, at: CanvasPoint) => void;
+  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => void;
   /**
    * Turns wiring on: a wire drawn from an output pin to an input pin, by
    * dragging or by tapping one then the other, is reported here, by node name
@@ -126,20 +129,21 @@ export interface CircuitCanvasProps {
    * through `onPlacementsChange`, so nothing moves under the pointer. A pin on
    * a port's switch or lamp is the circuit's own port, `node: ''`.
    *
-   * On the top-level circuit only: wiring inside the drill-down isn't offered.
+   * Offered on the top level and on any circuit of the page's own opened in
+   * the drill-down; `at` says which, for `insertWire`'s `into`. Not inside a
+   * library circuit or a reference build, which aren't in the page's code.
    */
-  onWire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
+  onWire?: (from: WireEnd, to: WireEnd, at: EditAt) => boolean | undefined;
   /** A wire deleted from the canvas. Pair it with `removeWire`. Same limits as `onWire`. */
-  onUnwire?: (from: WireEnd, to: WireEnd) => boolean | undefined;
+  onUnwire?: (from: WireEnd, to: WireEnd, at: EditAt) => boolean | undefined;
   /**
    * Turns deleting nodes on: a node tapped, then its Delete button, or
    * selected and Delete pressed, is reported here by name. Return false when
-   * it wasn't deleted. On the top-level circuit only, like wiring, and never
-   * a port's switch or lamp.
+   * it wasn't deleted. Where wiring is, and never a port's switch or lamp.
    */
-  onDeleteNode?: (node: string) => boolean | undefined;
+  onDeleteNode?: (node: string, at: EditAt) => boolean | undefined;
   /** Whether the node called `node` can be deleted, such as one a level needs. @default every node */
-  canDeleteNode?: (node: string) => boolean;
+  canDeleteNode?: (node: string, at: EditAt) => boolean;
 }
 
 /** A node whose insides were opened in the drill-down. */
@@ -181,27 +185,6 @@ function useSideNodes(
   return useByValue(sideNodes(peripherals, onCanvas, circuit, definitions));
 }
 
-type Edits = Pick<CircuitCanvasProps, 'onWire' | 'onUnwire' | 'onDeleteNode' | 'canDeleteNode'>;
-
-/**
- * Edits made on the canvas, as code names them. A pin on a port's switch or
- * lamp is the circuit's own port, and those switches and lamps aren't nodes
- * to delete. A primitive's box (`ports-view.ts`) has nothing inside to edit.
- */
-function useOwnEdits(drawn: DrawnCircuit | null, edits: Edits): Edits {
-  const { onWire, onUnwire, onDeleteNode, canDeleteNode } = edits;
-  return useMemo(() => {
-    if (!drawn || drawn.nodes.some((n) => n.path === '')) return {};
-    const own = (from: WireEnd, to: WireEnd) => [ownEnd(drawn, from), ownEnd(drawn, to)] as const;
-    return {
-      onWire: onWire && ((from, to) => onWire(...own(from, to))),
-      onUnwire: onUnwire && ((from, to) => onUnwire(...own(from, to))),
-      onDeleteNode,
-      canDeleteNode: (node) => isOwnNode(drawn, node) && (canDeleteNode?.(node) ?? true),
-    };
-  }, [drawn, onWire, onUnwire, onDeleteNode, canDeleteNode]);
-}
-
 /** How long the pointer rests on a node before its insides are got ready. */
 const REST_MS = 150;
 
@@ -241,7 +224,23 @@ export function CircuitCanvas({
     () => (definitions ? withPortCircuits(definitions) : null),
     [definitions],
   );
-  const edits = useOwnEdits(drawn, { onWire, onUnwire, onDeleteNode, canDeleteNode });
+  const topAt = useMemo(() => (circuit ? { circuit: circuit.name } : null), [circuit]);
+  const pageEdits = useMemo(
+    (): CanvasEdits => ({ onWire, onUnwire, onDeleteNode, canDeleteNode }),
+    [onWire, onUnwire, onDeleteNode, canDeleteNode],
+  );
+  const edits = useMemo(
+    () => (drawn && topAt ? editsFor(drawn, pageEdits, topAt) : {}),
+    [drawn, topAt, pageEdits],
+  );
+  /** The edits for a circuit opened in the drill-down: none for one not in the page's code. */
+  const editsInside = useCallback(
+    (frame: InspectorFrame, view: DrawnCircuit) =>
+      frame.reference || inLibrary(frame.componentName)
+        ? {}
+        : editsFor(view, pageEdits, { circuit: frame.componentName }),
+    [pageEdits],
+  );
   const values = useValueStore(state.portValues, state.peripheralState);
   const side = useSideNodes(state.peripheralState, drawn, circuit, definitions);
 
@@ -322,6 +321,23 @@ export function CircuitCanvas({
   const close = useCallback(() => setStack([]), []);
   const navigate = useCallback((index: number) => setStack((s) => s.slice(0, index + 1)), []);
 
+  // An edit inside an opened circuit recompiles it: open the same path again
+  // in the new code, so the view stays where it is and draws the change. A
+  // path that no longer matches (the circuit renamed or deleted) opens as far
+  // as it still goes. The frames keep where they grew from, so going back
+  // still shrinks into the node.
+  useEffect(() => {
+    if (!drawn || !drawnDefinitions) return;
+    setStack((now) => {
+      if (now.length === 0) return now;
+      const next = stackForPath(drawn, drawnDefinitions, pathOfStack(now));
+      const same =
+        next.length === now.length && next.every((f, i) => f.componentDef === now[i]?.componentDef);
+      if (same) return now;
+      return next.map((f, i) => ({ ...f, from: now[i]?.from, fromNode: now[i]?.fromNode }));
+    });
+  }, [drawn, drawnDefinitions]);
+
   // The open node, kept in step with `openNode`. A new `openNode` came from
   // outside (a link, the back button), so the canvas opens down to it; a new
   // open node came from here, so it's reported, and `synced` remembers it so
@@ -398,8 +414,8 @@ export function CircuitCanvas({
           focus={stableFocus}
           draggable={draggable}
           autoLayout={autoLayout}
-          toolbar={toolbar}
-          onDropPart={onDropPart}
+          toolbar={typeof toolbar === 'function' ? topAt && toolbar(topAt) : toolbar}
+          onDropPart={onDropPart && topAt ? (c, p) => onDropPart(c, p, topAt) : undefined}
           onWire={edits.onWire}
           onUnwire={edits.onUnwire}
           onDeleteNode={edits.onDeleteNode}
@@ -425,6 +441,9 @@ export function CircuitCanvas({
             onPushLevel={push}
             onNavigate={navigate}
             onNodeClick={nodeClicked}
+            editsFor={editsInside}
+            toolbar={typeof toolbar === 'function' ? toolbar : undefined}
+            onDropPart={onDropPart}
           />
         </div>
       )}

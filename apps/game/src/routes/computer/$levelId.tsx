@@ -2,11 +2,12 @@
  * A level: brief, code and circuit side by side, laid out like simten.dev/circuit.
  */
 
-import { type CircuitIR, elaborate } from '@simten/core/internal';
+import { type CircuitDefinitions, type CircuitIR, elaborate } from '@simten/core/internal';
 import {
   type CanvasPoint,
   CircuitCanvas,
   ClockControls,
+  type EditAt,
   portWidths,
   useSandboxClient,
   useSimulation,
@@ -168,7 +169,10 @@ export function givenPreambleEnd(lines: string[]): number | null {
   for (let start = 0; start < target; start++) {
     if (!/^const \w+ = circuit\(/.test(lines[start])) continue;
     const end = lines.findIndex((l, i) => i > start && l.startsWith('});'));
-    if (isSkeleton(lines.slice(start, end + 1).join('\n'))) return start + 1;
+    if (!isSkeleton(lines.slice(start, end + 1).join('\n'))) continue;
+    // Only instructions above it: nothing to scroll past.
+    const above = lines.slice(0, start);
+    return above.every((l) => l.trim() === '' || l.trimStart().startsWith('//')) ? null : start + 1;
   }
   return target + 1;
 }
@@ -319,37 +323,50 @@ function PlayLevel({ level }: { level: Level }) {
   // The circuit as last compiled, for port widths: a wire too wide for the
   // input it's dropped on is refused before it reaches the code.
   const compiled = useRef<CircuitIR | null>(null);
+  const definitionsRef = useRef<CircuitDefinitions | null>(null);
+  // Edits name the circuit they were made in: the one on show, or one opened inside it.
   const wire = useCallback(
-    (from: WireEnd, to: WireEnd) => {
-      const widthOf = compiled.current ? portWidths(compiled.current) : undefined;
-      const r = wiring.run((src) => insertWire(src, from, to, { widthOf }), { focus: false });
+    (from: WireEnd, to: WireEnd, at: EditAt) => {
+      if (at.circuit === level.show) return false;
+      const into = definitionsRef.current?.resolveCircuit(at.circuit) ?? compiled.current;
+      const widthOf = into ? portWidths(into) : undefined;
+      const r = wiring.run((src) => insertWire(src, from, to, { widthOf, into: at.circuit }), {
+        focus: false,
+      });
       const seconds = secondsSince(visit.current.opened);
       if (r?.ok) track('wire_added', { level: level.id, seconds });
       return r?.ok ?? false;
     },
-    [wiring, level.id],
+    [wiring, level.id, level.show],
   );
   const unwire = useCallback(
-    (from: WireEnd, to: WireEnd) => {
-      const r = wiring.run((src) => removeWire(src, from, to), { focus: false });
+    (from: WireEnd, to: WireEnd, at: EditAt) => {
+      if (at.circuit === level.show) return false;
+      const r = wiring.run((src) => removeWire(src, from, to, { into: at.circuit }), {
+        focus: false,
+      });
       const seconds = secondsSince(visit.current.opened);
       if (r?.ok) track('wire_removed', { level: level.id, seconds });
       return r?.ok ?? false;
     },
-    [wiring, level.id],
+    [wiring, level.id, level.show],
   );
   const deleteNode = useCallback(
-    (name: string) => {
-      const r = wiring.run((src) => removeNode(src, name), { focus: false });
+    (name: string, at: EditAt) => {
+      const r = wiring.run((src) => removeNode(src, name, { into: at.circuit }), {
+        focus: false,
+      });
       const seconds = secondsSince(visit.current.opened);
       if (r?.ok) track('node_deleted', { level: level.id, seconds });
       return r?.ok ?? false;
     },
     [wiring, level.id],
   );
-  // The level's own switches and outputs stay: it's graded on them.
+  // The level's own switches and outputs stay: it's graded on them. So does a
+  // test bench the target is shown in, which the stub wires up.
   const canDeleteNode = useCallback(
-    (name: string) => !level.inputs.includes(name) && !level.outputs.includes(name),
+    (name: string, at: EditAt) =>
+      at.circuit !== level.show && !level.inputs.includes(name) && !level.outputs.includes(name),
     [level],
   );
   const revealNode = useCallback((label: string) => {
@@ -412,17 +429,20 @@ function PlayLevel({ level }: { level: Level }) {
     [level.id],
   );
 
-  // Preview the level's target circuit, not a helper defined after it. Falls
-  // back to the last circuit so a misnamed target still draws.
+  // Preview the level's target circuit, not a helper defined after it, or the
+  // test bench it's shown in. Falls back to the last circuit so a misnamed
+  // target still draws.
+  const shownName = level.show ?? level.target;
   const select = useCallback(
     (circuits: CircuitIR[]) =>
-      circuits.find((c) => c.name === level.target) ?? circuits[circuits.length - 1],
-    [level.target],
+      circuits.find((c) => c.name === shownName) ?? circuits[circuits.length - 1],
+    [shownName],
   );
 
   // The canvas draws clickable switches and LEDs for the circuit's ports.
   const preview = useSimulation({ source, circuit: select });
   compiled.current = preview.state.circuit;
+  definitionsRef.current = preview.state.definitions;
   const { state, actions } = preview;
   // A compile error, or the session failing to open.
   const rawError = state.compileError?.message ?? state.error;
@@ -580,10 +600,11 @@ function PlayLevel({ level }: { level: Level }) {
   // A part dragged out of the Add node menu onto the canvas stays where it's let go.
   const { add: addNode, problem: dropProblem } = useAddNode(editor);
   const dropPart = useCallback(
-    (circuit: string, at: CanvasPoint) => {
-      const added = addNode(circuit);
+    (circuit: string, point: CanvasPoint, into: EditAt) => {
+      const added = addNode(circuit, { into: into.circuit });
       if (!added) return;
-      place({ ...placements, [added.name]: at });
+      // Placements are the shown circuit's; one dropped inside a box is laid out there.
+      if (into.circuit === shownName) place({ ...placements, [added.name]: point });
       track('node_added', {
         level: level.id,
         circuit,
@@ -591,7 +612,7 @@ function PlayLevel({ level }: { level: Level }) {
         via: 'dragged',
       });
     },
-    [addNode, place, placements, level.id],
+    [addNode, place, placements, level.id, shownName],
   );
   const intellisense = useMemo(
     () => ({
@@ -775,24 +796,27 @@ function PlayLevel({ level }: { level: Level }) {
                       onDeleteNode={deleteNode}
                       canDeleteNode={canDeleteNode}
                       onDropPart={dropPart}
-                      toolbar={
+                      toolbar={(at) => (
                         <div className="flex min-w-0 items-center gap-2">
-                          <AddNodeButton
-                            editor={editor}
-                            sections={menu}
-                            definitions={preview.state.definitions}
-                            onAdded={({ circuit }) =>
-                              track('node_added', {
-                                level: level.id,
-                                circuit,
-                                seconds: secondsSince(visit.current.opened),
-                                via: 'menu',
-                              })
-                            }
-                          />
+                          {at.circuit !== level.show && (
+                            <AddNodeButton
+                              editor={editor}
+                              into={at.circuit}
+                              sections={menu}
+                              definitions={preview.state.definitions}
+                              onAdded={({ circuit }) =>
+                                track('node_added', {
+                                  level: level.id,
+                                  circuit,
+                                  seconds: secondsSince(visit.current.opened),
+                                  via: 'menu',
+                                })
+                              }
+                            />
+                          )}
                           <EditProblem problem={wiring.problem ?? dropProblem} />
                         </div>
-                      }
+                      )}
                     />
                   ) : (
                     <div className="grid h-full place-items-center text-sm text-muted-foreground">

@@ -23,9 +23,11 @@ import type { NodeData } from '../nodes';
 import type { UseSimulationResult } from '../sandbox/useSimulation';
 import { createDrillDownViewCircuit } from './drill-down-view';
 import { resolveDrillTarget } from './drill-target';
+import type { DrawnEdits, EditAt } from './edits';
 import { FlowCanvas } from './FlowCanvas';
+import type { CanvasPoint } from './PartDrop';
 import { clearZooms, nodeElement, rectOfNode, zoomIn, zoomOut } from './reveal';
-import type { InspectorFrame } from './types';
+import type { DrawnCircuit, InspectorFrame } from './types';
 import { useReferenceSession } from './useReferenceSession';
 import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
 
@@ -42,6 +44,11 @@ interface InspectorCanvasProps {
   /** The pointer rests on a node here, or left it: its insides can be got ready. */
   onPrepare?: (nodeData: NodeData | null, definitions: CircuitDefinitions) => void;
   theme?: 'light' | 'dark';
+  /** How the circuit opened in `frame` can be edited, if it can (see `CircuitCanvas`). */
+  editsFor?: (frame: InspectorFrame, view: DrawnCircuit) => DrawnEdits;
+  /** Controls for the corner, given the circuit opened. */
+  toolbar?: (at: EditAt) => React.ReactNode;
+  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => void;
 }
 
 function InspectorCanvas({
@@ -53,6 +60,9 @@ function InspectorCanvas({
   onNodeClick,
   onPrepare,
   theme = 'dark',
+  editsFor,
+  toolbar,
+  onDropPart,
 }: InspectorCanvasProps) {
   // A reference build brings its own circuits; the page's definitions have
   // never heard of them. Projection and nested drilling must resolve against
@@ -62,6 +72,18 @@ function InspectorCanvas({
   const viewCircuit = useMemo(
     () => createDrillDownViewCircuit(frame.componentDef),
     [frame.componentDef],
+  );
+
+  const edits = useMemo(() => editsFor?.(frame, viewCircuit) ?? {}, [editsFor, frame, viewCircuit]);
+  // Controls only where it can be edited: a library circuit's insides take none.
+  const editable = !!(edits.onWire || edits.onDeleteNode);
+  const at = useMemo(
+    () => (editable ? { circuit: frame.componentName } : null),
+    [editable, frame.componentName],
+  );
+  const drop = useMemo(
+    () => (at && onDropPart ? (c: string, p: CanvasPoint) => onDropPart(c, p, at) : undefined),
+    [at, onDropPart],
   );
 
   const canvas = useRef<HTMLDivElement>(null);
@@ -97,6 +119,12 @@ function InspectorCanvas({
         theme={theme}
         height="100%"
         panOnMobile
+        toolbar={at && toolbar?.(at)}
+        onDropPart={drop}
+        onWire={edits.onWire}
+        onUnwire={edits.onUnwire}
+        onDeleteNode={edits.onDeleteNode}
+        canDeleteNode={edits.canDeleteNode}
       />
     </div>
   );
@@ -216,6 +244,10 @@ interface CompositeInspectorDialogProps {
   onNavigate: (index: number) => void;
   /** A node of the simulated circuit itself was clicked, not one inside a node of it. */
   onNodeClick?: (nodeData: NodeData) => void;
+  /** How a circuit opened can be edited, if it can. */
+  editsFor?: (frame: InspectorFrame, view: DrawnCircuit) => DrawnEdits;
+  toolbar?: (at: EditAt) => React.ReactNode;
+  onDropPart?: (circuit: string, point: CanvasPoint, into: EditAt) => void;
 }
 
 export function CompositeInspectorDialog({
@@ -234,6 +266,9 @@ export function CompositeInspectorDialog({
   onPushLevel,
   onNavigate,
   onNodeClick,
+  editsFor,
+  toolbar,
+  onDropPart,
 }: CompositeInspectorDialogProps) {
   const isOpen = stack.length > 0;
 
@@ -411,6 +446,9 @@ export function CompositeInspectorDialog({
           onPrepare && !inReference ? (node, defs) => onPrepare(node, i + 1, defs) : undefined
         }
         theme={theme}
+        editsFor={inReference ? undefined : editsFor}
+        toolbar={toolbar}
+        onDropPart={onDropPart}
       />
     );
   });
