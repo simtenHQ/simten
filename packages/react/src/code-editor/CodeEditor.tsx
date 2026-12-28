@@ -9,6 +9,7 @@
 import Editor, { type EditorProps, loader, type Monaco, type OnMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
 import { type Ref, useCallback, useEffect, useImperativeHandle, useState } from 'react';
+import { useCircuitMarker } from './circuit-marker';
 import { type IntellisenseOptions, setupSimtenIntellisense } from './setup';
 import { type TypeAcquisitionOptions, useTypeAcquisition } from './useTypeAcquisition';
 
@@ -75,6 +76,12 @@ export interface CodeEditorProps
   beforeMount?: (monaco: Monaco) => void;
   /** Diagnostics to render as squiggles. Pass `[]` (or omit) to clear. */
   diagnostics?: CodeEditorDiagnostic[];
+  /**
+   * The circuit a canvas beside the editor is showing, by the name in
+   * `circuit('Name', …)`: its lines get a bar in the margin for a moment
+   * whenever it changes.
+   */
+  highlightCircuit?: string;
   /** React 19 imperative handle. */
   ref?: Ref<CodeEditorHandle>;
 }
@@ -107,6 +114,7 @@ export function CodeEditor({
   beforeMount,
   onMount,
   diagnostics,
+  highlightCircuit,
   ref,
   path = DEFAULT_PATH,
   theme = 'vs-dark',
@@ -132,6 +140,7 @@ export function CodeEditor({
   }, [ed]);
 
   useTypeAcquisition(source, monaco, typeAcquisition);
+  useCircuitMarker(ed, highlightCircuit);
 
   // Render diagnostics as markers. Waits for ed+monaco+model; `[]` clears them.
   useEffect(() => {

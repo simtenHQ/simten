@@ -36,3 +36,13 @@ export function givenCircuits(level: Level): string[] {
 export function isSkeleton(circuitSource: string): boolean {
   return /=> \[\s*\/\/\s*\],/.test(circuitSource);
 }
+
+/**
+ * A saved draft of `level`, or none when it's from before the level's stub
+ * gained the test bench it opens on: that code has no bench to show and may
+ * use parts the level no longer allows, so the stub is the better start.
+ */
+export function usableDraft(level: Level, draft: string | undefined): string | undefined {
+  if (draft === undefined || level.show === undefined) return draft;
+  return draft.includes(`circuit('${level.show}'`) ? draft : undefined;
+}

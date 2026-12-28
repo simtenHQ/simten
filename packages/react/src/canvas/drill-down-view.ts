@@ -1,8 +1,9 @@
 /**
- * The drill-down's view of a composite: its internal nodes, with a node for
- * each of its ports where the wires cross its boundary. The canvas draws it
- * at the composite's path in the session, so its nodes read their values by
- * their own ids under that path (`circuit-to-flow.ts`).
+ * A composite's inside: its internal nodes, with a node for each of its ports
+ * where the wires cross its boundary. The drill-down draws it at the
+ * composite's path in the session, so its nodes read their values by their
+ * own ids under that path (`circuit-to-flow.ts`). The canvas draws a top-level
+ * circuit with ports the same way, at the top (`ports-view.ts`).
  */
 
 import type { CircuitIR, Connection } from '@simten/core/internal';
@@ -20,7 +21,10 @@ const BOUNDARY_OUT_PREFIX = '__boundary_out_';
  * ports use `nodeId: ""`. We replace those with synthetic Switch/Input (for inputs)
  * and Led (for outputs) boundary nodes, so the canvas renders them naturally.
  */
-export function createDrillDownViewCircuit(composite: CircuitIR): DrawnCircuit {
+export function createDrillDownViewCircuit(
+  composite: CircuitIR,
+  { atTop = false }: { atTop?: boolean } = {},
+): DrawnCircuit {
   const boundaryNodes: DrawnNode[] = [];
   const rewrittenConnections: Connection[] = [];
 
@@ -32,6 +36,8 @@ export function createDrillDownViewCircuit(composite: CircuitIR): DrawnCircuit {
     boundaryNodes.push({
       id: boundaryId,
       port: port.name,
+      // At the top, the port is the session's own input: its switch sets it by name.
+      ...(atTop && { path: port.name }),
       label: port.name,
       componentRef: isBus ? 'Input' : 'Switch',
       arguments: isBus
@@ -58,6 +64,7 @@ export function createDrillDownViewCircuit(composite: CircuitIR): DrawnCircuit {
     boundaryNodes.push({
       id: boundaryId,
       port: port.name,
+      ...(atTop && { path: port.name }),
       label: port.name,
       componentRef: isBus ? 'HexDisplay' : 'Led',
       arguments: {},

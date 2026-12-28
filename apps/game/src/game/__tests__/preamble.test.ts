@@ -12,9 +12,9 @@ import { LEVELS } from '../levels';
 
 describe('given-preamble detection', () => {
   it('skips only the levels that hand over a component', () => {
-    const skipped = LEVELS.filter((l) => givenPreambleEnd(l.stub.split('\n')) !== null).map(
-      (l) => l.id,
-    );
+    const skipped = LEVELS.filter(
+      (l) => givenPreambleEnd(l.stub.split('\n'), l.target) !== null,
+    ).map((l) => l.id);
     expect(skipped).toEqual([
       'four-way-multiplexer',
       'full-adder',

@@ -1,18 +1,18 @@
 /**
- * The guide a newcomer gets, drawn with driver.js: the welcome in
- * the middle of the dimmed page, then on level 1 one step at a time (wire b,
- * wire the light, flip the switches, press Submit), the highlight gliding from
- * the canvas up to Submit, with the truth table lit up below it.
+ * The guide a newcomer gets, drawn with driver.js: the welcome in the middle
+ * of the dimmed page, then a level's guide one step at a time (`guides.ts`),
+ * the highlight gliding between the parts of the page each step is about. On
+ * level 1 that's wire b, wire the light, flip the switches, press Submit.
  *
- * The three canvas steps are one driver.js step whose text is swapped in place:
- * driver.js fades the card out and in on every step change, which flickers when
- * the highlight isn't moving.
+ * Steps in a row about the same part of the page are one driver.js step whose
+ * text is swapped in place: driver.js fades the card out and in on every step
+ * change, which flickers when the highlight isn't moving.
  *
- * It follows the player rather than a Next button: the step comes from their
- * code (`levelOneStep`), so a wire typed counts the same as one dragged, and
- * taking one away steps back. It ends once the level passes or they close it.
- * The highlighted part of the page stays usable, so the canvas can be wired
- * while the rest is dimmed.
+ * It follows the player rather than a Next button: the step comes from what
+ * they've done (`Guide.stepOf`), so a wire typed counts the same as one
+ * dragged, and taking one away steps back. It ends once the level passes or
+ * they close it. The highlighted part of the page stays usable, so the canvas
+ * can be wired while the rest is dimmed.
  */
 
 import { track } from '@simten/shared/analytics';
@@ -20,14 +20,8 @@ import type { Driver, DriveStep } from 'driver.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import {
-  isFirstLevel,
-  LEVEL_ONE_STEPS,
-  levelOneStep,
-  type OnboardingChoice,
-  type Welcome,
-  type WelcomeOption,
-} from '../game/onboarding';
+import type { Guide, GuideState, GuideStep, GuideTarget } from '../game/guides';
+import type { OnboardingChoice, Welcome, WelcomeOption } from '../game/onboarding';
 import { readProgress } from '../game/storage';
 import { Logo } from './Logo';
 
@@ -36,15 +30,15 @@ const loadDriver = () =>
   Promise.all([import('driver.js'), import('driver.js/dist/driver.css')]).then(([m]) => m.driver);
 
 /**
- * Level 1's step for the level page, and a callback for when a switch is
+ * The step of `guide` the player is on, and a callback for when a switch is
  * flipped. Testing counts as done once every switch has been flipped at least
  * once, so the guide doesn't send them to Submit after trying only one.
  */
-export function useLevelOneStep(
+export function useGuideStep(
+  guide: Guide | null,
   levelId: string,
   switches: readonly string[],
-  source: string,
-  solved: boolean,
+  state: Omit<GuideState, 'flipped'>,
 ) {
   // Someone who solved it on an earlier visit needs no guide.
   const [solvedBefore] = useState(() => levelId in readProgress());
@@ -54,8 +48,7 @@ export function useLevelOneStep(
     [],
   );
   const flipped = switches.every((s) => tried.has(s));
-  const step =
-    isFirstLevel(levelId) && !solvedBefore ? levelOneStep(source, { flipped, solved }) : null;
+  const step = guide && !solvedBefore ? guide.stepOf({ ...state, flipped }) : null;
   return { step, onFlip };
 }
 
@@ -101,12 +94,38 @@ function WelcomeCard({
   );
 }
 
-/** Which of level 1's steps are one driver.js step, by where they point. */
-const DRIVER_STEP = { canvas: 1, submit: 2 } as const;
+const sameTarget = (a: GuideTarget, b: GuideTarget) =>
+  typeof a === 'string' || typeof b === 'string' ? a === b : a.node === b.node;
 
-/** Writes level 1's `step` into the card on screen, if one is showing. */
-function fillCard(step: number) {
-  const s = LEVEL_ONE_STEPS[step];
+/**
+ * Each step's driver.js step, after the welcome at 0: a new one wherever the
+ * target changes, so steps in a row about one part of the page share it.
+ */
+function stationsOf(steps: readonly GuideStep[]): { targets: GuideTarget[]; at: number[] } {
+  const targets: GuideTarget[] = [];
+  const at = steps.map((s) => {
+    const last = targets.at(-1);
+    if (!last || !sameTarget(last, s.target)) targets.push(s.target);
+    return targets.length;
+  });
+  return { targets, at };
+}
+
+/** Where each target is on the page, and which side of it the card goes. */
+function placeOf(target: GuideTarget): { element: string; side: 'left' | 'bottom' } {
+  if (typeof target !== 'string') {
+    return {
+      element: `[data-tour="canvas"] .react-flow__node[data-id="${target.node}"]`,
+      side: 'bottom',
+    };
+  }
+  if (target === 'trail') return { element: '[data-trail]', side: 'bottom' };
+  return { element: `[data-tour="${target}"]`, side: target === 'submit' ? 'bottom' : 'left' };
+}
+
+/** Writes `steps[step]` into the card on screen, if one is showing. */
+function fillCard(steps: readonly GuideStep[], step: number) {
+  const s = steps[step];
   const card = document.querySelector('.driver-popover');
   if (!card || !s) return;
   const set = (selector: string, text: string) => {
@@ -114,13 +133,30 @@ function fillCard(step: number) {
     if (el) el.textContent = text;
   };
   set('.driver-popover-title', s.title);
-  set('.driver-popover-description', s.text);
-  set('.driver-popover-progress-text', `${step + 1} of ${LEVEL_ONE_STEPS.length}`);
+  const description = card.querySelector<HTMLElement>('.driver-popover-description');
+  if (description) description.replaceChildren(...withBold(s.text));
+  set('.driver-popover-progress-text', `${step + 1} of ${steps.length}`);
 }
 
 /**
- * Shows the guide while `ready` (the page has faded in and no dialog is up). `welcome` is the welcome to show first, or null once answered;
- * `step` is level 1's step, or null on other levels and once it has passed.
+ * A step's text as nodes, with each `**part**` in bold. Built as elements,
+ * never as HTML, so nothing in the text is read as markup.
+ */
+function withBold(text: string): Node[] {
+  return text.split('**').map((part, i) => {
+    if (i % 2 === 0) return document.createTextNode(part);
+    const strong = document.createElement('strong');
+    strong.className = 'font-semibold text-popover-foreground';
+    strong.textContent = part;
+    return strong;
+  });
+}
+
+/**
+ * Shows the guide while `ready` (the page has faded in and no dialog is up).
+ * `welcome` is the welcome to show first, or null once answered; `step` is
+ * the step of `steps` the player is on, or null with no guide or once it has
+ * passed.
  */
 export function useLevelGuide({
   ready,
@@ -128,6 +164,7 @@ export function useLevelGuide({
   welcome,
   onChoose,
   onClose,
+  steps,
   step,
 }: {
   ready: boolean;
@@ -137,22 +174,18 @@ export function useLevelGuide({
   onChoose: (choice: OnboardingChoice) => void;
   /** The guide's ×, on a step after the welcome. */
   onClose: () => void;
+  steps: readonly GuideStep[];
   step: number | null;
 }) {
   const guide = useRef<Driver | null>(null);
   const root = useRef<Root | null>(null);
   // The welcome card renders from these, so a choice always reads the latest.
-  const latest = useRef({ welcome, onChoose, onClose, step, level });
-  latest.current = { welcome, onChoose, onClose, step, level };
+  const latest = useRef({ welcome, onChoose, onClose, step, level, steps });
+  latest.current = { welcome, onChoose, onClose, step, level, steps };
 
-  // driver.js step 0 is the welcome, then the canvas, then Submit.
-  const want = !ready
-    ? null
-    : welcome
-      ? 0
-      : step !== null
-        ? DRIVER_STEP[LEVEL_ONE_STEPS[step].target]
-        : null;
+  // driver.js step 0 is the welcome, then one for each part of the page in turn.
+  const stations = stationsOf(steps);
+  const want = !ready ? null : welcome ? 0 : step !== null ? (stations.at[step] ?? null) : null;
 
   // Each step shown counts once, so the funnel shows where players stop.
   const counted = useRef<number | null>(null);
@@ -166,7 +199,7 @@ export function useLevelGuide({
   useEffect(() => {
     if (step === null || !guide.current?.isActive() || guide.current.getActiveIndex() !== want)
       return;
-    fillCard(step);
+    fillCard(latest.current.steps, step);
     // New words can change the card's height; keep it in place beside the canvas.
     guide.current.refresh();
   }, [step, want]);
@@ -216,26 +249,28 @@ export function useLevelGuide({
         onDeselected: unmount,
       };
       // Filled from the current step as it renders, so it's never a step behind.
-      const SIDE = { canvas: 'left', submit: 'bottom' } as const;
-      const levelStep = (target: 'canvas' | 'submit'): DriveStep => ({
-        element: `[data-tour="${target}"]`,
+      const levelStep = (target: GuideTarget): DriveStep => ({
+        element: placeOf(target).element,
         popover: {
           title: ' ',
           description: ' ',
-          side: SIDE[target],
+          side: placeOf(target).side,
           align: 'start',
           // No Next: it moves on by itself as they wire, test and submit.
           showButtons: ['close'],
           showProgress: true,
           onPopoverRender: () => {
             const current = latest.current.step;
-            if (current !== null) fillCard(current);
+            if (current !== null) fillCard(latest.current.steps, current);
           },
         },
       });
-      const steps: DriveStep[] = [welcomeStep, levelStep('canvas'), levelStep('submit')];
+      const drive: DriveStep[] = [
+        welcomeStep,
+        ...stationsOf(latest.current.steps).targets.map(levelStep),
+      ];
       const g = driver({
-        steps,
+        steps: drive,
         popoverClass: 'simten-tour',
         overlayOpacity: 0.55,
         stagePadding: 6,

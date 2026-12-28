@@ -16,6 +16,7 @@ import {
   findCircuit,
   findProp,
   finish,
+  freeName,
   keyName,
   type N,
   parseSource,
@@ -53,13 +54,6 @@ const fail = (reason: InsertNodeFailure): InsertNodeResult => ({
   reason,
   message: MESSAGES[reason],
 });
-
-function freeName(circuit: string, taken: Set<string>): string {
-  // `Mux2` numbers as `mux2_1`, since `mux21` reads as twenty-one.
-  const lowered = circuit.charAt(0).toLowerCase() + circuit.slice(1);
-  const stem = /\d$/.test(lowered) ? `${lowered}_` : lowered;
-  for (let i = 1; ; i++) if (!taken.has(`${stem}${i}`)) return `${stem}${i}`;
-}
 
 /**
  * Add a node of `circuit` (such as `'Nand'`) to a circuit in `source`, and

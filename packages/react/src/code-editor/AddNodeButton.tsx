@@ -78,9 +78,11 @@ export function useAddNode(
   { into, onAdded }: { into?: string; onAdded?: (added: NodeAdded) => void } = {},
 ) {
   const { problem, run } = useSourceEdits(editor);
+  // `into` here wins over the hook's, for a page that adds where a part was dropped.
   const add = useCallback(
-    (circuit: string): NodeAdded | null => {
-      const r = run((source) => insertNode(source, circuit, { into }), {
+    (circuit: string, at: { into?: string } = {}): NodeAdded | null => {
+      const target = at.into ?? into;
+      const r = run((source) => insertNode(source, circuit, { into: target }), {
         // The cursor goes at the end of the entry, where a person would keep typing.
         cursorAfter: (added) => added.entry.length,
       });

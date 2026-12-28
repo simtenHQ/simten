@@ -46,7 +46,13 @@ export function resolveDrillTarget(
   const nodeLabel = nodeData.label ?? componentRef;
 
   const componentDef = definitions.resolveCircuit(componentRef);
-  if (componentDef?.implementation.kind === 'composite' && componentDef.nodes.length > 0) {
+  // An empty one with ports opens too: it's a circuit left to fill in, and inside is where.
+  const hasInside =
+    componentDef !== undefined &&
+    (componentDef.nodes.length > 0 ||
+      componentDef.inputs.length > 0 ||
+      componentDef.outputs.length > 0);
+  if (componentDef?.implementation.kind === 'composite' && hasInside) {
     // Carry the definitions forward so a frame opened from inside a reference build
     // keeps seeing the gates that build introduced.
     return { componentName: componentRef, componentDef, nodeLabel, definitions, path };

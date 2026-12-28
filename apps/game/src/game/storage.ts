@@ -171,10 +171,34 @@ export function writeLayout(levelId: string, layout: Layout): void {
   writeStored(LAYOUTS_KEY, { ...readLayouts(), [levelId]: layout });
 }
 
-/** Forget one level's placements, so its nodes are laid out afresh. */
+/**
+ * The key for placements inside a circuit opened on a level: kept beside the
+ * level's own, by circuit, so copies of one circuit share them.
+ */
+const insideKey = (levelId: string, circuit: string) => `${levelId}/${circuit}`;
+
+/** A level's placements inside each circuit opened on it, by circuit name. */
+export function readInsideLayouts(levelId: string): Record<string, Layout> {
+  const prefix = insideKey(levelId, '');
+  const inside: Record<string, Layout> = {};
+  for (const [key, layout] of Object.entries(readLayouts())) {
+    if (key.startsWith(prefix)) inside[key.slice(prefix.length)] = layout;
+  }
+  return inside;
+}
+
+/** Store the placements inside one circuit opened on a level. */
+export function writeInsideLayout(levelId: string, circuit: string, layout: Layout): void {
+  writeLayout(insideKey(levelId, circuit), layout);
+}
+
+/** Forget one level's placements, inside its circuits too, so its nodes are laid out afresh. */
 export function clearLayout(levelId: string): void {
   const layouts = readLayouts();
-  delete layouts[levelId];
+  const prefix = insideKey(levelId, '');
+  for (const key of Object.keys(layouts)) {
+    if (key === levelId || key.startsWith(prefix)) delete layouts[key];
+  }
   writeStored(LAYOUTS_KEY, layouts);
 }
 

@@ -159,9 +159,11 @@ interface FlowCanvasProps {
   toolbar?: React.ReactNode;
   /**
    * Takes parts dragged onto the canvas from a `DraggablePart`, such as the
-   * items in `AddNodeButton`'s menu, with the point each was let go at.
+   * items in `AddNodeButton`'s menu, with the point each was let go at. Return
+   * the new node's name to have it placed there, with every other node pinned
+   * where it is, through `onPlacementsChange`, as a new wire pins them.
    */
-  onDropPart?: (circuit: string, at: CanvasPoint) => void;
+  onDropPart?: (circuit: string, at: CanvasPoint) => string | undefined;
   /** Consoles, UARTs and displays nested out of sight, drawn at the side. */
   sideNodes?: readonly SideNode[];
   draggable?: boolean;
@@ -460,13 +462,14 @@ export const FlowCanvas = memo(function FlowCanvas({
   }
 
   const place = useCallback(
-    (moved: Node[]) => {
+    (moved: Node[], also: Placements = {}) => {
       const { keys } = shown.drawing;
       const at = moved.flatMap((n) => {
         const key = keys.get(n.id);
         return key ? [[key, n.position] as const] : [];
       });
-      const next = updatePlacements(placements, new Set(keys.values()), Object.fromEntries(at));
+      const placed = updatePlacements(placements, new Set(keys.values()), Object.fromEntries(at));
+      const next = { ...placed, ...also };
       reported.current = next;
       onPlacementsChange?.(next);
     },
@@ -527,8 +530,8 @@ interface FlowCanvasInnerProps
   empty: boolean;
   /** Lay the nodes out with ELK once they're measured. Off for a caller's fixed `layout`. */
   laysOut: boolean;
-  /** Called with the nodes moved when a drag ends. */
-  onPlace?: (moved: Node[]) => void;
+  /** Called with the nodes moved when a drag ends, and any placed by name besides. */
+  onPlace?: (moved: Node[], also?: Placements) => void;
   /** Shown as a button while any node is placed. */
   onResetLayout?: () => void;
   /** The circuit's definitions, to draw a part being dragged on. */
@@ -684,6 +687,17 @@ function FlowCanvasInner({
   // don't set the layout moving under the pointer. In the same update as the
   // change, so the pins are in place before the new drawing arrives.
   const pinAll = useCallback(() => onPlace?.(getNodes()), [onPlace, getNodes]);
+  // A part dropped: it goes where it was let go, and nothing else moves for it.
+  const dropPart = useMemo(
+    () =>
+      onDropPart &&
+      ((circuit: string, at: CanvasPoint) => {
+        const name = onDropPart(circuit, at);
+        if (name) onPlace?.(getNodes(), { [name]: at });
+        return name;
+      }),
+    [onDropPart, onPlace, getNodes],
+  );
   const connect = useCallback(
     (c: Connection) => {
       const wire = wireOf(c);
@@ -830,8 +844,8 @@ function FlowCanvasInner({
           )}
           {toolbar && (
             <Panel position="top-left">
-              {onDropPart ? (
-                <PartDrop canvas={box} definitions={partDefinitions} onDrop={onDropPart}>
+              {dropPart ? (
+                <PartDrop canvas={box} definitions={partDefinitions} onDrop={dropPart}>
                   {toolbar}
                 </PartDrop>
               ) : (

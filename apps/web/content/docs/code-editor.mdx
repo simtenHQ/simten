@@ -138,38 +138,54 @@ Outside React, `SandboxClient` from `@simten/sandbox` does the same.
 
 ## Editing from the canvas
 
-The canvas can add nodes and wires by writing code. `AddNodeButton` is "+ Add node": a menu of circuits that adds a node of the chosen one to the circuit in a `CodeEditor` and destructures it in `connect`, ready to wire. Pass `onWire` and `onUnwire` to `CircuitCanvas` and a wire drawn between two pins, by dragging or by tapping one then the other, or deleted, is reported by node and port. Write it into the source with `insertWire` and `removeWire`:
+The canvas can add nodes and wires by writing code. `AddNodeButton` is "+ Add node": a menu of circuits that adds a node of the chosen one to the circuit in a `CodeEditor` and destructures it in `connect`, ready to wire. Pass `onWire` and `onUnwire` to `CircuitCanvas` and a wire drawn between two pins, by dragging or by tapping one then the other, or deleted, is reported by node and port, with the circuit it was drawn in. Write it into the source with `insertWire` and `removeWire`:
 
 ```tsx
-import { CircuitCanvas, portWidths, type WireEnd } from '@simten/react';
+import { CircuitCanvas, type EditAt, type WireEnd } from '@simten/react';
 import {
   AddNodeButton,
   type CodeEditorHandle,
   EditProblem,
   insertWire,
+  placeableCircuits,
   removeWire,
   useSourceEdits,
 } from '@simten/react/code-editor';
 
 const editor = useRef<CodeEditorHandle>(null);
 const { problem, run } = useSourceEdits(editor);
+const { circuits, definitions } = sim.state;
 
 <CircuitCanvas
   simulation={sim}
-  onWire={(from: WireEnd, to: WireEnd) => run((src) => insertWire(src, from, to))?.ok ?? false}
-  onUnwire={(from, to) => run((src) => removeWire(src, from, to))?.ok ?? false}
-  toolbar={
+  onWire={(from: WireEnd, to: WireEnd, at: EditAt) =>
+    run((src) => insertWire(src, from, to, { into: at.circuit }))?.ok ?? false
+  }
+  onUnwire={(from, to, at) =>
+    run((src) => removeWire(src, from, to, { into: at.circuit }))?.ok ?? false
+  }
+  toolbar={(at) => (
     <>
-      <AddNodeButton editor={editor} sections={[['And', 'Or', 'Not'], ['DFlipFlop']]} />
+      <AddNodeButton
+        editor={editor}
+        into={at.circuit}
+        sections={[placeableCircuits(source, circuits, definitions, at.circuit), ['And', 'Or', 'Not']]}
+      />
       <EditProblem problem={problem} />
     </>
-  }
+  )}
 />;
 ```
 
 `insertNode(source, circuit)`, `insertWire(source, from, to)` and `removeWire(source, from, to)` are plain functions over the source text. Each returns `{ ok: true, source, edits, offset }`, or `{ ok: false, reason, message }` when it can't tell where the change goes (the code doesn't parse, there are several circuits and none is the default export, the input is already driven). They edit the text in place, so formatting and comments survive. Pass `{ into: 'Name' }` to pick the circuit, and give `insertWire` a `widthOf` (`portWidths(circuit)` makes one) to refuse a wire too wide for its input.
 
-`useSourceEdits(editor)` applies a change to the editor as one undo step, highlights the changed line, and keeps the last failure's `message` in `problem` until the code changes. `applySourceChange(monacoEditor, change)` does the same for a Monaco editor you hold yourself. Canvas wiring is only offered on a circuit drawn whole, one without ports of its own.
+`useSourceEdits(editor)` applies a change to the editor as one undo step, highlights the changed line, and keeps the last failure's `message` in `problem` until the code changes. `applySourceChange(monacoEditor, change)` does the same for a Monaco editor you hold yourself.
+
+A circuit with ports is drawn from the inside, with a switch on each input and a lamp on each output. A wire to one of those is a wire on the circuit's own port, `node: ''`, which `insertWire` writes as `inputs.a` or, when `connect` destructures them, as `a`. Opening a node of a circuit your code defines works the same way: it can be edited where it opens, and each edit says which circuit it's in (`at.circuit`), so pass that as `into`. A library circuit opens read-only. So does one of yours that `canEdit(name)` returns false for, such as a circuit a lesson hands over finished.
+
+`placeableCircuits(source, circuits, definitions, into)` lists your circuits that can go inside `into`: those with ports, written as `const Name = circuit('Name', …)`, and not `into` or a circuit that holds it. A `toolbar` function gets the circuit on show, so its menu adds there.
+
+Keep node positions with `placements` and `onPlacementsChange(next, at)`. Positions inside opened circuits go in `placementsInside`, by circuit name, and copies of a circuit share them. `onDropPart` returns the new node's name, and the canvas places it where it was let go. `onCircuitShown(at)` reports the circuit on show whenever it changes, so a page can scroll its code there.
 
 Call `preloadMonaco()` as soon as you know an editor is coming. Monaco is most of a megabyte from the CDN, and the editor only asks for it once it renders.
 

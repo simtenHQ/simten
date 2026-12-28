@@ -37,7 +37,7 @@ export {
   type CodeEditorProps,
   preloadMonaco,
 } from './CodeEditor';
-export type { SourceChange, TextEdit } from './circuit-source';
+export { circuitSpan, type SourceChange, type TextEdit } from './circuit-source';
 export { buildGlobalsFor } from './globals-subset';
 export {
   type InsertNodeFailure,
@@ -56,6 +56,7 @@ export {
   type WireOptions,
   type WireResult,
 } from './insert-wire';
+export { placeableCircuits } from './placeable';
 export { type IntellisenseOptions, setupSimtenIntellisense } from './setup';
 export {
   type RegisterThemesOptions,

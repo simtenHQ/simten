@@ -131,7 +131,7 @@ export function PartDrop({
 }: {
   canvas: RefObject<HTMLElement | null>;
   definitions?: CircuitDefinitions | null;
-  onDrop: (circuit: string, at: CanvasPoint) => void;
+  onDrop: (circuit: string, at: CanvasPoint) => unknown;
   children: ReactNode;
 }) {
   const { screenToFlowPosition } = useReactFlow();

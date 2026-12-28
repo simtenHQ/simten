@@ -23,7 +23,8 @@ describe('adding a node to a level stub', () => {
   it.each(LEVELS.map((l) => [l.id, l] as const))('%s', (_id, level) => {
     let source = level.stub;
     for (const circuit of [...givenCircuits(level), ...level.allowed]) {
-      const r = insertNode(source, circuit);
+      // Into the circuit the player builds, as the menu does from inside it.
+      const r = insertNode(source, circuit, { into: level.target });
       if (!r.ok) throw new Error(`${circuit}: ${r.reason}`);
       source = r.source;
       expect(nodesOf(source, level.target)).toContain(`${r.name}:${circuit}`);
@@ -31,7 +32,7 @@ describe('adding a node to a level stub', () => {
     // A second of the first circuit gets the next number.
     const first = level.allowed[0];
     if (first) {
-      const again = insertNode(source, first);
+      const again = insertNode(source, first, { into: level.target });
       if (!again.ok) throw new Error(again.reason);
       expect(again.name).toMatch(/2$/);
       expect(nodesOf(again.source, level.target)).toContain(`${again.name}:${first}`);

@@ -6,11 +6,10 @@
  * draws exactly what they wrote and the switches are theirs to click. There is
  * no interface concept to explain before the first gate.
  *
- * Level 8 introduces ports, and the black box that comes with them is the
- * lesson rather than a wart: your circuit collapses into a single component
- * precisely because its insides have stopped being anyone else's problem. It
- * is also the gate to composition: a self-contained circuit cannot be reused,
- * so nothing later can build on your XOR until you have wrapped it.
+ * Level 8 introduces ports, on a part of the player's own design: a car's
+ * lights-on reminder, opened from a test bench that uses it as one node. It
+ * is the gate to composition: a self-contained circuit cannot be reused, so
+ * nothing past the fork can build on a circuit until it has ports.
  *
  * The middle of the act follows NAND → NOT → AND → OR → NOR → XOR → XNOR. Each
  * gate is reachable from the one before it, so the act reads as a single line
@@ -789,42 +788,60 @@ export default circuit('Xor1', {
     title: 'Making a Component',
     tagline: 'Give a circuit ports, so other circuits can use it.',
     brief:
-      'Rebuild your `XOR` with `inputs` and `outputs` instead of switches and leds, so other circuits can use it',
-    target: 'Xor2',
-    inputs: ['a', 'b'],
-    outputs: ['result'],
+      '`LightsReminder` is already built: open it to see how it works, then test it from `TestBench`',
+    target: 'LightsReminder',
+    show: 'TestBench',
+    inputs: ['lights', 'door', 'ignition'],
+    outputs: ['chime'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor', 'Xnor'],
-    stub: `// The same XOR, but with ports instead of switches and leds:
-// - inputs: a and b, coming in from outside
-// - outputs: result, going back out
-//
-// A port wires like anything else: \`a.to(xor.a)\` runs a wire from the
-// circuit's 'a' input into xor, and \`xor.out.to(result)\` runs one back out.
-//
-// The box on the right is your circuit seen from outside. Double-click it
-// to look in.
+    stub: `// LightsReminder is a circuit with ports instead of switches and an led:
+// lights, door and ignition come in, and chime goes out. It chimes if the
+// door opens while the lights are on and the ignition is off.
+const LightsReminder = circuit('LightsReminder', {
+  inputs: { lights: bit, door: bit, ignition: bit },
+  outputs: { chime: bit },
+  nodes: { not1: Not, and1: And, and2: And },
+  connect: ({ inputs: { lights, door, ignition }, outputs: { chime }, nodes: { not1, and1, and2 } }) => [
+    ignition.to(not1.in),
+    lights.to(and1.a),
+    door.to(and1.b),
+    and1.out.to(and2.a),
+    not1.out.to(and2.b),
+    and2.out.to(chime),
+  ],
+});
 
-export default circuit('Xor2', {
-  inputs: { a: bit, b: bit },
-  outputs: { result: bit },
+// TestBench uses LightsReminder as one node, wired to switches and an led.
+export default circuit('TestBench', {
   nodes: {
-    xor: Xor,
+    lights: Switch,
+    door: Switch,
+    ignition: Switch,
+    reminder: LightsReminder,
+    chime: Led,
   },
-  connect: ({ inputs: { a, b }, outputs: { result }, nodes: { xor } }) => [
-    //
+  connect: ({ nodes: { lights, door, ignition, reminder, chime } }) => [
+    lights.out.to(reminder.lights),
+    door.out.to(reminder.door),
+    ignition.out.to(reminder.ignition),
+    reminder.chime.to(chime.in),
   ],
 });
 `,
     vectors: [
-      { inputs: { a: 0, b: 0 }, expect: { result: 0 } },
-      { inputs: { a: 0, b: 1 }, expect: { result: 1 } },
-      { inputs: { a: 1, b: 0 }, expect: { result: 1 } },
-      { inputs: { a: 1, b: 1 }, expect: { result: 0 } },
+      { inputs: { lights: 0, door: 0, ignition: 0 }, expect: { chime: 0 } },
+      { inputs: { lights: 0, door: 0, ignition: 1 }, expect: { chime: 0 } },
+      { inputs: { lights: 0, door: 1, ignition: 0 }, expect: { chime: 0 } },
+      { inputs: { lights: 0, door: 1, ignition: 1 }, expect: { chime: 0 } },
+      { inputs: { lights: 1, door: 0, ignition: 0 }, expect: { chime: 0 } },
+      { inputs: { lights: 1, door: 0, ignition: 1 }, expect: { chime: 0 } },
+      { inputs: { lights: 1, door: 1, ignition: 0 }, expect: { chime: 1 } },
+      { inputs: { lights: 1, door: 1, ignition: 1 }, expect: { chime: 0 } },
     ],
-    par: 1,
+    par: 3,
     outro: {
       headline: "It's a component now",
-      body: 'Ports instead of switches, and the diagram collapsed into one box. That is what lets circuits build on each other, which is where this goes next.',
+      body: 'In a real car, closing the door stops the chime while the lights stay on, which is how batteries went flat. Switching the lights off by themselves needs a circuit that remembers, and that comes later.',
     },
   },
 

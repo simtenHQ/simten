@@ -50,10 +50,11 @@ export function LevelDrilldown({ level, draft, expanded, onCloseExpanded }: Leve
 
   // `select` is a picker over the compiled circuits, not a name; the default
   // takes the last circuit defined. Same shape the level page uses.
+  const shown = level.show ?? level.target;
   const select = useCallback(
     (circuits: CircuitIR[]) =>
-      circuits.find((c) => c.name === level.target) ?? circuits[circuits.length - 1],
-    [level.target],
+      circuits.find((c) => c.name === shown) ?? circuits[circuits.length - 1],
+    [shown],
   );
 
   const preview = useSimulation({ source, circuit: select });

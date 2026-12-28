@@ -20,6 +20,8 @@ import {
   findCircuit,
   findProp,
   finish,
+  freeName,
+  isBindable,
   keyName,
   lineStart,
   type N,
@@ -93,8 +95,17 @@ interface Names {
   locals: Map<string, string>;
   /** The local name of `nodes` when it's taken whole, as in `({ nodes }) =>`. */
   nodesWhole: string | null;
+  /** The local names of `inputs` and `outputs` when they're taken whole, as in `({ inputs }) =>`. */
   inputs: string | null;
   outputs: string | null;
+  /** The `{ a, b }` in `inputs: { a, b }` and `outputs: { … }`, if they're destructured. */
+  inputsPattern: N | null;
+  outputsPattern: N | null;
+  /** Port name → the local name it's destructured as, for each side. */
+  inputLocals: Map<string, string>;
+  outputLocals: Map<string, string>;
+  /** A destructured port's local name → the port, as a wire end. */
+  ports: Map<string, WireEnd>;
 }
 
 /** A wire as written: `source.to(…targets)`, one element of `connect`'s array. */
@@ -131,6 +142,11 @@ function readNames(param: N | undefined): Names {
     nodesWhole: null,
     inputs: null,
     outputs: null,
+    inputsPattern: null,
+    outputsPattern: null,
+    inputLocals: new Map(),
+    outputLocals: new Map(),
+    ports: new Map(),
   };
   if (param?.type !== 'ObjectPattern') return names;
   for (const prop of param.properties as N[]) {
@@ -139,6 +155,16 @@ function readNames(param: N | undefined): Names {
     if (key === 'nodes' && value?.type === 'ObjectPattern') {
       names.nodesPattern = value;
       names.locals = readLocals(value);
+    } else if ((key === 'inputs' || key === 'outputs') && value?.type === 'ObjectPattern') {
+      const locals = readLocals(value);
+      if (key === 'inputs') {
+        names.inputsPattern = value;
+        names.inputLocals = locals;
+      } else {
+        names.outputsPattern = value;
+        names.outputLocals = locals;
+      }
+      for (const [port, local] of locals) names.ports.set(local, { node: '', port });
     } else if (value?.type === 'Identifier') {
       const local = value.name as string;
       if (key === 'nodes') names.nodesWhole = local;
@@ -149,8 +175,12 @@ function readNames(param: N | undefined): Names {
   return names;
 }
 
-/** Which port an expression like `n1.out`, `nodes.n1.out` or `inputs.a` names. */
+/**
+ * Which port an expression like `n1.out`, `nodes.n1.out`, `inputs.a`, or `a`
+ * from `inputs: { a }`, names.
+ */
 function readEnd(expr: N, names: Names, byLocal: Map<string, string>): WireEnd | null {
+  if (expr.type === 'Identifier') return names.ports.get(expr.name as string) ?? null;
   if (expr.type !== 'MemberExpression' || expr.computed) return null;
   const port = expr.property as N;
   if (port.type !== 'Identifier') return null;
@@ -228,6 +258,62 @@ function prepare(
   return { parsed, connect, options: found.options };
 }
 
+type Side = 'inputs' | 'outputs';
+
+/** Names a wire adds to `connect`'s parameter: `inputs`/`outputs` whole, or ports to a pattern. */
+interface Added {
+  params: string[];
+  inputs: string[];
+  outputs: string[];
+}
+
+const addOnce = (list: string[], name: string) => {
+  if (!list.includes(name)) list.push(name);
+};
+
+/** Every name `connect`'s parameter binds, so a port added to it doesn't clash. */
+function boundNames(names: Names): Set<string> {
+  const bound = [
+    ...names.locals.values(),
+    ...names.inputLocals.values(),
+    ...names.outputLocals.values(),
+    names.nodesWhole,
+    names.inputs,
+    names.outputs,
+  ];
+  return new Set(bound.filter((n): n is string => n !== null));
+}
+
+/**
+ * How code names the circuit's own `port` on `side`: through `inputs` taken
+ * whole, by its local name in `inputs: { a }`, or added to that pattern, or
+ * else through `inputs` added to the parameter. Null with no parameter to add to.
+ * A port added to a pattern under a name it can't bind (`in`, or one a node
+ * already has) gets a local of its own, `in: in1`.
+ */
+function writePort(
+  names: Names,
+  hasParam: boolean,
+  port: string,
+  side: Side,
+  added: Added,
+  bound: Set<string>,
+): string | null {
+  const whole = names[side];
+  if (whole) return `${whole}.${port}`;
+  const local = (side === 'inputs' ? names.inputLocals : names.outputLocals).get(port);
+  if (local) return local;
+  if (names[`${side}Pattern`]) {
+    const name = isBindable(port) && !bound.has(port) ? port : freeName(port, bound);
+    bound.add(name);
+    addOnce(added[side], name === port ? port : `${port}: ${name}`);
+    return name;
+  }
+  if (!hasParam) return null;
+  addOnce(added.params, side);
+  return `${side}.${port}`;
+}
+
 /**
  * Add a wire from `from` to `to` in a circuit's `connect`. It joins the
  * source's existing `.to(…)` if there is one, and otherwise adds a line.
@@ -253,20 +339,15 @@ export function insertWire(
 
   // Names to add to `connect`'s parameter, gathered so each list gets one edit.
   const newLocals: string[] = [];
-  const newParams: string[] = [];
-  const write = (end: WireEnd, side: 'inputs' | 'outputs'): string | null => {
-    if (end.node === '') {
-      const local = names[side];
-      if (local) return `${local}.${end.port}`;
-      if (!connect.param) return null;
-      if (!newParams.includes(side)) newParams.push(side);
-      return `${side}.${end.port}`;
-    }
+  const added: Added = { params: [], inputs: [], outputs: [] };
+  const bound = boundNames(names);
+  const write = (end: WireEnd, side: Side): string | null => {
+    if (end.node === '') return writePort(names, !!connect.param, end.port, side, added, bound);
     const local = names.locals.get(end.node);
     if (local) return `${local}.${end.port}`;
     if (names.nodesWhole) return `${names.nodesWhole}.${end.node}.${end.port}`;
     if (!names.nodesPattern) return null;
-    if (!newLocals.includes(end.node)) newLocals.push(end.node);
+    addOnce(newLocals, end.node);
     return `${end.node}.${end.port}`;
   };
   const src = write(from, 'inputs');
@@ -312,8 +393,14 @@ export function insertWire(
   if (newLocals.length > 0 && names.nodesPattern) {
     edits.push(...appendTo(parsed, names.nodesPattern, newLocals.join(', ')).edits);
   }
-  if (newParams.length > 0 && connect.param) {
-    edits.push(...appendTo(parsed, connect.param, newParams.join(', ')).edits);
+  if (added.params.length > 0 && connect.param) {
+    edits.push(...appendTo(parsed, connect.param, added.params.join(', ')).edits);
+  }
+  for (const side of ['inputs', 'outputs'] as const) {
+    const pattern = names[`${side}Pattern`];
+    if (added[side].length > 0 && pattern) {
+      edits.push(...appendTo(parsed, pattern, added[side].join(', ')).edits);
+    }
   }
   return { ok: true, ...finish(source, edits, placement) };
 }
