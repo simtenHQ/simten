@@ -172,9 +172,13 @@ function sourceCompile(result: ExecuteResult): HostCompile {
     circuits: result.circuits.map((c) => serializable(internalsOf(c).ir)),
     exported: result.exported.map((c) => serializable(internalsOf(c).ir)),
     libraryCircuits,
+    // A circuit the code only uses, such as one from std opened in the
+    // drill-down, runs with everything the code built.
     find(name) {
       const c = byName.get(name);
-      return c && { ir: internalsOf(c).ir, library: libraryOf(c) };
+      if (c) return { ir: internalsOf(c).ir, library: libraryOf(c) };
+      const ir = result.library.definitions.resolveCircuit(name);
+      return ir && { ir, library: result.library };
     },
     names: () => [...byName.keys()],
   };

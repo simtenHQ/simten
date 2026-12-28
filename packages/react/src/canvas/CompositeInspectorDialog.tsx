@@ -6,13 +6,13 @@
  * comes from the component's definition; values come from the main session's
  * port map by dotted path (the simulation is flattened, so an instance `ha1`
  * already has `ha1.*` ports in it). So the inspector shows the same cycle as
- * the canvas behind it and keeps moving while auto-run is on. Its switches
- * are indicators, not controls; the one thing it writes is a program loaded
- * onto a memory inside, which goes to the page as on the canvas.
+ * the canvas behind it and keeps moving while auto-run is on. A program
+ * loaded onto a memory inside goes to the page as on the canvas.
  *
- * The one thing not in the main session is a primitive's gate-level reference
- * build (`MADE_OF`). That runs as a second session in the same sandbox while
- * its frame is on the stack; see `useReferenceSession`.
+ * Its inputs are switches showing what comes in from outside. Flipping one
+ * runs the circuit opened as a session of its own until it's left; a
+ * primitive's gate-level reference build (`MADE_OF`) always runs as one. See
+ * `useRuns`.
  */
 
 'use client';
@@ -29,8 +29,8 @@ import type { CanvasPoint } from './PartDrop';
 import type { Placements } from './placements';
 import { clearZooms, nodeElement, rectOfNode, zoomIn, zoomOut } from './reveal';
 import type { DrawnCircuit, InspectorFrame } from './types';
-import { useReferenceSession } from './useReferenceSession';
-import { type CanvasActions, useHeldValues, useValueStore, type ValueStore } from './values';
+import { useRuns } from './useRuns';
+import { type CanvasActions, useHeldValues, type ValueStore } from './values';
 
 // ── Inner canvas for a single inspector level ──
 
@@ -56,6 +56,8 @@ interface InspectorCanvasProps {
   definitions: CircuitDefinitions;
   /** The values of the session this frame reads. */
   values: ValueStore;
+  /** The frame's path in that session. */
+  path: string;
   actions: CanvasActions;
   onPushLevel: (frame: InspectorFrame) => void;
   /** The pointer rests on a node here, or left it: its insides can be got ready. */
@@ -74,6 +76,7 @@ function InspectorCanvas({
   frame,
   definitions: pageDefinitions,
   values,
+  path,
   actions,
   onPushLevel,
   onPrepare,
@@ -130,7 +133,7 @@ function InspectorCanvas({
       <FlowCanvas
         circuit={viewCircuit}
         definitions={definitions}
-        path={frame.path}
+        path={path}
         values={values}
         actions={actions}
         onNodeDoubleClick={handleNodeDoubleClick}
@@ -404,12 +407,13 @@ export function CompositeInspectorDialog({
   // and FullAdders, never of another primitive with a build (made-of.test.ts).
   // Every frame from it up reads its session; the frames below read the main one.
   const referenceIndex = stack.findIndex((frame) => frame.reference);
-  const referenceFrame = stack[referenceIndex] ?? null;
-  const reference = useReferenceSession(referenceFrame, simulation.state.portValues);
-  const referenceValues = useValueStore(reference.ports);
-  // A memory inside a reference build isn't in the page's session, so nothing loads there.
-  const mainActions = useMemo(() => ({ loadMemory }), [loadMemory]);
-  const noActions = useMemo(() => ({}), []);
+  const runs = useRuns(
+    stack,
+    definitions,
+    { ports: simulation.state.portValues, store: values },
+    simulation.state.compiled,
+    loadMemory,
+  );
 
   if (!topFrame && !prepared) return null;
 
@@ -473,6 +477,7 @@ export function CompositeInspectorDialog({
   const levels = [...stack, ...(prepared ? [prepared] : [])].map((frame, i) => {
     // The reference build's frame and any opened inside it read its session.
     const inReference = referenceIndex >= 0 && i >= referenceIndex;
+    const level = runs.levelAt(i, frame);
     const isPrepared = i === stack.length;
     return (
       <InspectorLevel
@@ -484,8 +489,9 @@ export function CompositeInspectorDialog({
         visible={!isPrepared && (i === stack.length - 1 || i === beneath)}
         frame={frame}
         definitions={definitions}
-        values={inReference ? referenceValues : values}
-        actions={inReference ? noActions : mainActions}
+        values={level.values}
+        path={level.path}
+        actions={runs.actionsAt(i)}
         onPushLevel={onPushLevel}
         onPrepare={
           onPrepare && !inReference ? (node, defs) => onPrepare(node, i + 1, defs) : undefined
@@ -501,9 +507,9 @@ export function CompositeInspectorDialog({
   // Nothing open yet, only a level got ready: everything stays out of sight.
   const unseen = isOpen ? '' : UNSEEN;
 
-  const referenceError = reference.error && (
+  const runError = runs.error && (
     <div className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded bg-red-950/80 px-3 py-1.5 text-xs text-red-200">
-      The reference build didn't run: {reference.error}
+      It didn't run on its own: {runs.error}
     </div>
   );
 
@@ -520,7 +526,7 @@ export function CompositeInspectorDialog({
       <div className="relative flex-1 overflow-hidden">
         {levels}
         {header}
-        {referenceError}
+        {runError}
       </div>
     </div>
   );

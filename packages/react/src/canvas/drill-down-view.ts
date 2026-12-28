@@ -21,10 +21,7 @@ const BOUNDARY_OUT_PREFIX = '__boundary_out_';
  * ports use `nodeId: ""`. We replace those with synthetic Switch/Input (for inputs)
  * and Led (for outputs) boundary nodes, so the canvas renders them naturally.
  */
-export function createDrillDownViewCircuit(
-  composite: CircuitIR,
-  { atTop = false }: { atTop?: boolean } = {},
-): DrawnCircuit {
+export function createDrillDownViewCircuit(composite: CircuitIR): DrawnCircuit {
   const boundaryNodes: DrawnNode[] = [];
   const rewrittenConnections: Connection[] = [];
 
@@ -36,8 +33,9 @@ export function createDrillDownViewCircuit(
     boundaryNodes.push({
       id: boundaryId,
       port: port.name,
-      // At the top, the port is the session's own input: its switch sets it by name.
-      ...(atTop && { path: port.name }),
+      // Its switch sets the port by name: the session's own input at the top
+      // level, or the circuit's own while it runs on its own.
+      path: port.name,
       label: port.name,
       componentRef: isBus ? 'Input' : 'Switch',
       arguments: isBus
@@ -64,7 +62,7 @@ export function createDrillDownViewCircuit(
     boundaryNodes.push({
       id: boundaryId,
       port: port.name,
-      ...(atTop && { path: port.name }),
+      path: port.name,
       label: port.name,
       componentRef: isBus ? 'HexDisplay' : 'Led',
       arguments: {},

@@ -2,9 +2,10 @@
 
 /**
  * The drill-down inspector as a view of the main simulation: values come from
- * the main session by dotted path, boundary ports are indicators, and a
- * reference build runs as a second session that opens with its frame, follows
- * the parent's inputs and closes with it.
+ * the main session by dotted path, boundary inputs are switches that follow
+ * it until one is flipped, which runs the circuit opened as a second session,
+ * and a reference build runs as a second session that opens with
+ * its frame, follows the parent's inputs and closes with it.
  *
  * Sessions run against an in-process session host (no iframe, no worker).
  */
@@ -23,7 +24,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { NodeData } from '../../nodes';
 import { NumericInputNode } from '../../nodes/NumericInputNode';
@@ -35,7 +36,7 @@ import { projectCircuit } from '../circuit-to-flow';
 import { createDrillDownViewCircuit } from '../drill-down-view';
 import { resolveDrillTarget } from '../drill-target';
 import type { InspectorFrame } from '../types';
-import { useReferenceSession } from '../useReferenceSession';
+import { useRuns } from '../useRuns';
 import { CanvasContext, useValueStore } from '../values';
 
 const HalfAdder = circuit('HalfAdder', {
@@ -82,6 +83,15 @@ function nodeData(
     outputNames: [],
     arguments: args,
   };
+}
+
+/** The switch for input `name`, on its own. */
+function switchOf(name: string): HTMLElement {
+  const found = screen
+    .queryAllByRole('switch', { hidden: true })
+    .find((e) => e.getAttribute('aria-label') === name);
+  if (!found) throw new Error(`no switch for ${name}`);
+  return found;
 }
 
 const clients: SandboxClient[] = [];
@@ -211,24 +221,26 @@ describe('CompositeInspectorDialog', () => {
     );
   }
 
-  it('shows boundary ports as indicators that follow the main session', async () => {
+  /** Whether the switch for input `name` is on. */
+  const on = (name: string) => switchOf(name).getAttribute('aria-checked') === 'true';
+
+  it('shows boundary inputs as switches that follow the main session', async () => {
     const { client, sets } = sandbox();
-    let simulation: UseSimulationResult | null = null;
+    const page: { simulation?: UseSimulationResult } = {};
     render(
       <SandboxProvider client={client}>
-        <Inspector onSimulation={(s) => (simulation = s)} />
+        <Inspector onSimulation={(s) => (page.simulation = s)} />
       </SandboxProvider>,
     );
-    await waitFor(() => expect(screen.getByLabelText('a: off')).toBeTruthy());
-    // Indicators, not controls.
-    expect(screen.queryAllByRole('switch', { hidden: true })).toHaveLength(0);
-    expect(screen.getByLabelText('b: off')).toBeTruthy();
+    await waitFor(() => expect(switchOf('a')).toBeTruthy());
+    expect(on('a')).toBe(false);
+    expect(on('b')).toBe(false);
 
     // Flip the switch on the canvas behind the dialog: the inspector follows.
     await act(async () => {
-      await simulation?.actions.set({ a: 1 });
+      await page.simulation?.actions.set({ a: 1 });
     });
-    await waitFor(() => expect(screen.getByLabelText('a: on')).toBeTruthy());
+    await waitFor(() => expect(on('a')).toBe(true));
 
     // Nothing the dialog did wrote to the circuit: the one input write is ours.
     expect(sets).toHaveLength(1);
@@ -236,13 +248,13 @@ describe('CompositeInspectorDialog', () => {
 
   it('goes see-through on closing, kept for a level got ready, and comes back on opening', async () => {
     const { client } = sandbox();
-    const panel = () => screen.getByLabelText('a: off').closest<HTMLElement>('.z-30');
+    const panel = () => switchOf('a').closest<HTMLElement>('.z-30');
     const view = render(
       <SandboxProvider client={client}>
         <Inspector onSimulation={() => {}} />
       </SandboxProvider>,
     );
-    await waitFor(() => expect(screen.getByLabelText('a: off')).toBeTruthy());
+    await waitFor(() => expect(switchOf('a')).toBeTruthy());
     expect(panel()?.style.opacity).toBe('');
 
     // Closed with `ha` kept: hidden, and see-through, so cancelling the
@@ -263,6 +275,64 @@ describe('CompositeInspectorDialog', () => {
     );
     expect(panel()?.hasAttribute('inert')).toBe(false);
     expect(panel()?.style.opacity).toBe('');
+  });
+
+  it('runs on its own from the first flip, from the live inputs', async () => {
+    const { client, opens, sets } = sandbox();
+    const page: { simulation?: UseSimulationResult } = {};
+    render(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={(s) => (page.simulation = s)} />
+      </SandboxProvider>,
+    );
+    await waitFor(() => expect(switchOf('a')).toBeTruthy());
+    await act(async () => {
+      await page.simulation?.actions.set({ a: 1 });
+    });
+    await waitFor(() => expect(on('a')).toBe(true));
+
+    // Flipping b runs the HalfAdder alone, with a as it was: 1 + 1 carries.
+    fireEvent.click(switchOf('b'));
+    // Until its session opens, it still shows what it had: a doesn't blink off.
+    expect(on('a')).toBe(true);
+    await waitFor(() => expect(screen.getByLabelText('carry: on')).toBeTruthy());
+    expect(opens.at(-1)).toMatchObject({ circuit: 'HalfAdder', history: 0 });
+    expect(on('a')).toBe(true);
+    expect(screen.getByLabelText('sum: off')).toBeTruthy();
+    // The page's run never saw it.
+    expect(page.simulation?.state.portValues?.get('b.out')).toBe(0);
+
+    // Later flips go to the same run.
+    const opened = opens.length;
+    fireEvent.click(switchOf('a'));
+    await waitFor(() => expect(screen.getByLabelText('sum: on')).toBeTruthy());
+    expect(opens).toHaveLength(opened);
+    expect(sets.at(-1)).toEqual({ a: 0 });
+  });
+
+  it('goes back to live when the level is left', async () => {
+    const { client, calls } = sandbox();
+    const view = render(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={() => {}} />
+      </SandboxProvider>,
+    );
+    await waitFor(() => expect(switchOf('a')).toBeTruthy());
+    fireEvent.click(switchOf('a'));
+    await waitFor(() => expect(on('a')).toBe(true));
+
+    view.rerender(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={() => {}} open={false} />
+      </SandboxProvider>,
+    );
+    await waitFor(() => expect(calls).toContain('close'));
+    view.rerender(
+      <SandboxProvider client={client}>
+        <Inspector onSimulation={() => {}} />
+      </SandboxProvider>,
+    );
+    await waitFor(() => expect(on('a')).toBe(false));
   });
 });
 
@@ -301,7 +371,7 @@ describe('a bus boundary port', () => {
   });
 });
 
-describe('useReferenceSession', () => {
+describe('a reference build', () => {
   const adder = resolveDrillTarget(
     nodeData('add', 'Adder', { width: 4 }, 'dut.add'),
     definitionsOf(),
@@ -313,8 +383,17 @@ describe('useReferenceSession', () => {
       <SandboxProvider client={client}>{children}</SandboxProvider>
     );
     return renderHook(
-      (props: { frame: InspectorFrame | null; ports: ReadonlyMap<string, number> }) =>
-        useReferenceSession(props.frame, props.ports),
+      (props: { frame: InspectorFrame | null; ports: ReadonlyMap<string, number> }) => {
+        const store = useValueStore(props.ports);
+        const runs = useRuns(
+          props.frame ? [props.frame] : [],
+          definitionsOf(),
+          { ports: props.ports, store },
+          undefined,
+        );
+        const values = props.frame ? runs.levelAt(0, props.frame).values : store;
+        return useSyncExternalStore(values.subscribe, values.get);
+      },
       {
         wrapper,
         initialProps: {
@@ -367,7 +446,8 @@ describe('useReferenceSession', () => {
     hook.rerender({ frame: null, ports: new Map() });
     await waitFor(() => expect(calls).toContain('release'));
     expect(calls).toContain('close');
-    expect(hook.result.current.ports).toBeNull();
+    // Without the frame there's no run: the level reads the page's session.
+    expect(hook.result.current.ports?.get('sum')).toBeUndefined();
   });
 
   it('closes when the dialog unmounts', async () => {
