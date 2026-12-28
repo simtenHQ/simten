@@ -56,6 +56,7 @@ export {
   type WireOptions,
   type WireResult,
 } from './insert-wire';
+export { placeableCircuits } from './placeable';
 export { type IntellisenseOptions, setupSimtenIntellisense } from './setup';
 export {
   type RegisterThemesOptions,

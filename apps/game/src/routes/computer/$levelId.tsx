@@ -21,6 +21,7 @@ import {
   EditProblem,
   insertWire,
   isApplyingSourceChange,
+  placeableCircuits,
   preloadMonaco,
   registerSimtenThemes,
   removeNode,
@@ -633,9 +634,17 @@ function PlayLevel({ level }: { level: Level }) {
 
   // Autocomplete only what this level allows. `permittedFor` adds the circuits
   // that are always free, like `Switch`.
-  // "+ Add node" offers the circuits the level hands over, then the gates it
+  // "+ Add node" offers the player's own circuits that fit inside the one on
+  // show (those the level hands over among them), then the gates the level
   // allows, as two groups, so nothing it adds is refused.
-  const menu = useMemo(() => [givenCircuits(level), level.allowed], [level]);
+  const { circuits: compiledCircuits, definitions: compiledDefinitions } = preview.state;
+  const menuFor = useCallback(
+    (into: string) => [
+      placeableCircuits(source, compiledCircuits, compiledDefinitions, into),
+      level.allowed,
+    ],
+    [source, compiledCircuits, compiledDefinitions, level.allowed],
+  );
   // A part dragged out of the Add node menu onto the canvas stays where it's let go.
   const { add: addNode, problem: dropProblem } = useAddNode(editor);
   const dropPart = useCallback(
@@ -845,7 +854,7 @@ function PlayLevel({ level }: { level: Level }) {
                           <AddNodeButton
                             editor={editor}
                             into={at.circuit}
-                            sections={menu}
+                            sections={menuFor(at.circuit)}
                             definitions={preview.state.definitions}
                             onAdded={({ circuit }) =>
                               track('node_added', {
