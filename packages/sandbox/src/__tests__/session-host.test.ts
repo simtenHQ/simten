@@ -2,7 +2,7 @@ import { EXAMPLES, exampleSource } from '@simten/core/examples';
 import { executeCircuitCode } from '@simten/core/internal';
 import { exportVerilog } from '@simten/core/verilog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HostClock } from '../session-host.js';
+import { type HostClock, SAMPLE_STATE_MS } from '../session-host.js';
 import { ADDER, COUNTER, D_LATCH, expectType, startHost } from './helpers.js';
 
 async function openCounter(history = 10) {
@@ -657,8 +657,51 @@ describe('scan and sample', () => {
       'sampled',
     );
     expect(res.samples).toEqual([1, 2, 3, 4, 5]);
-    expect(res.state.cycle).toBe(5);
-    expect(res.state.history).toEqual({ length: 2, index: 1 });
+    expect(res.state?.cycle).toBe(5);
+    expect(res.state?.history).toEqual({ length: 2, index: 1 });
+  });
+
+  it('with sparseState, sends the state on the first reply and then every SAMPLE_STATE_MS', async () => {
+    let time = 0;
+    const clock: HostClock = {
+      now: () => time,
+      setTimeout: (callback, ms) => setTimeout(callback, ms),
+      clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    };
+    const { call } = startHost({ clock });
+    await call({ type: 'compile', compile: 'c1', source: COUNTER });
+    await call({ type: 'open', session: 's1', compile: 'c1', circuit: 'Counter', history: 0 });
+    const sample = async () =>
+      expectType(
+        await call({
+          type: 'sample',
+          session: 's1',
+          port: 'count',
+          count: 1,
+          inputs: { en: 1 },
+          sparseState: true,
+        }),
+        'sampled',
+      );
+
+    expect((await sample()).state?.cycle).toBe(1);
+    time += SAMPLE_STATE_MS - 1;
+    const quiet = await sample();
+    expect(quiet.samples).toEqual([2]);
+    expect(quiet.state).toBeUndefined();
+    time += 1;
+    expect((await sample()).state?.cycle).toBe(3);
+  });
+
+  it('without sparseState, sends the state on every reply', async () => {
+    const { call } = await openCounter(0);
+    for (let i = 0; i < 3; i++) {
+      const res = expectType(
+        await call({ type: 'sample', session: 's1', port: 'count', count: 1 }),
+        'sampled',
+      );
+      expect(res.state).toBeDefined();
+    }
   });
 
   it('sample does not take the internal key of an own port', async () => {
