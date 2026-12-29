@@ -31,8 +31,10 @@ interface SpecPanelProps {
   provenRows: number;
   /** A submit is being graded, or a pass is still sweeping the table. */
   checking: boolean;
-  /** The level's stuck hint, once the player has failed enough (`stuckHint`). */
+  /** The level's stuck hint, once the player asked or has failed enough (`stuckHint`). */
   hint?: string | null;
+  /** Asks for the hint. Without it, or once the hint shows, there's no button. */
+  onAskHint?: () => void;
 }
 
 function Heading({ children }: { children: React.ReactNode }) {
@@ -72,15 +74,15 @@ function Prose({ text, className }: { text: string; className: string }) {
 }
 
 /**
- * The stuck hint, under the feedback, with a way to ask for more help. Counted
- * once per level visit when it first shows.
+ * The stuck hint, with a way to ask for more help. Counted once per level
+ * visit when it first shows.
  */
 function StuckHint({ level, text }: { level: string; text: string }) {
   useEffect(() => {
     track('stuck_hint_shown', { level });
   }, [level]);
   return (
-    <div className="mt-3 max-w-md border-t border-border pt-3">
+    <div className="max-w-md">
       <Prose text={text} className="text-[13px] leading-relaxed text-foreground" />
       <a
         href={DISCORD_URL}
@@ -96,38 +98,69 @@ function StuckHint({ level, text }: { level: string; text: string }) {
 }
 
 /**
- * What the last submit said. Always there, so a verdict never moves the rest
- * of the sheet or turns up somewhere new; a wrong output also reddens its
- * column in the table.
+ * Help: the hint first, as a button until it's asked for (or shown after
+ * failed submits), then what the last submit got wrong. A wrong output also
+ * reddens its column in the table.
+ *
+ * It used to open on "Press Submit to check your circuit", the line players
+ * saw longest and learned least from, and kept the hint underneath until a
+ * second failed submit, so a player who never submitted never saw it.
  */
-function Feedback({
+function Help({
   level,
   result,
   checking,
   hint,
-}: Pick<SpecPanelProps, 'level' | 'result' | 'checking' | 'hint'>) {
+  onAskHint,
+}: Pick<SpecPanelProps, 'level' | 'result' | 'checking' | 'hint' | 'onAskHint'>) {
   const reason = explain(result, level);
+  const passed = result?.status === 'pass';
+  const ask = () => {
+    track('hint_requested', { level: level.id });
+    onAskHint?.();
+  };
   return (
     <div>
-      <Heading>Feedback</Heading>
-      {checking ? (
-        <p className="text-[13px] leading-relaxed text-muted-foreground">Checking…</p>
-      ) : reason ? (
-        <Prose
-          text={reason}
-          className="max-w-md text-[13px] leading-relaxed text-amber-600 dark:text-amber-400"
-        />
-      ) : result?.status === 'pass' ? (
-        <p className="text-[13px] leading-relaxed text-emerald-600 dark:text-emerald-400">
-          Passed, using {result.gates} {result.gates === 1 ? 'gate' : 'gates'}.
-        </p>
-      ) : (
-        <p className="text-[13px] leading-relaxed text-muted-foreground">
-          Press Submit to check your circuit.
-        </p>
-      )}
-      {/* Mounted while checking too, so a resubmit does not count it again. */}
-      {hint && result?.status !== 'pass' && <StuckHint level={level.id} text={hint} />}
+      <Heading>Help</Heading>
+      <div className="space-y-3">
+        {/* Mounted while checking too, so a resubmit does not count it again. */}
+        {!passed &&
+          (hint ? (
+            <StuckHint level={level.id} text={hint} />
+          ) : (
+            onAskHint && (
+              <button
+                type="button"
+                onClick={ask}
+                className="rounded-md border border-input bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                Show a hint
+              </button>
+            )
+          ))}
+        {checking ? (
+          <p className="text-[13px] leading-relaxed text-muted-foreground">Checking…</p>
+        ) : (
+          reason && (
+            <Prose
+              text={reason}
+              className="max-w-md text-[13px] leading-relaxed text-amber-600 dark:text-amber-400"
+            />
+          )
+        )}
+        {/* A level without a hint still says where to ask. */}
+        {!passed && !hint && !onAskHint && !reason && !checking && (
+          <a
+            href={DISCORD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={ctaClick('discord', 'help_panel')}
+            className="inline-block text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          >
+            Stuck? Ask in #help
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -139,6 +172,7 @@ export function SpecPanel({
   provenRows,
   checking,
   hint,
+  onAskHint,
 }: SpecPanelProps) {
   // The column the grader stopped on: it reports the step's position, because
   // on a sequential level the same inputs can appear at several steps.
@@ -245,7 +279,7 @@ export function SpecPanel({
           )}
         </div>
 
-        <Feedback level={level} result={result} checking={checking} hint={hint} />
+        <Help level={level} result={result} checking={checking} hint={hint} onAskHint={onAskHint} />
       </div>
     </div>
   );

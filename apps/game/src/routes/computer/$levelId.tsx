@@ -271,6 +271,8 @@ function PlayLevel({ level }: { level: Level }) {
   // Failed submits this visit, for the stuck hint. The page is keyed by level,
   // so a new level starts from zero.
   const [failed, setFailed] = useState(0);
+  // Whether they asked for the hint, this visit.
+  const [askedHint, setAskedHint] = useState(false);
   const [specOpen, setSpecOpen] = useState(true);
   const specPanel = usePanelRef();
   useEffect(() => {
@@ -969,7 +971,8 @@ function PlayLevel({ level }: { level: Level }) {
                 activeRow={victory.active}
                 provenRows={victory.proven}
                 checking={submitting || (result?.status === 'pass' && !victory.complete)}
-                hint={stuckHint(level, failed)}
+                hint={stuckHint(level, failed, askedHint)}
+                onAskHint={level.stuckHint ? () => setAskedHint(true) : undefined}
               />
             </section>
           </ResizablePanel>
