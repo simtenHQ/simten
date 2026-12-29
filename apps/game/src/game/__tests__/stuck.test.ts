@@ -22,7 +22,7 @@ describe('stuckHint', () => {
 
   it('covers the levels where players stopped', () => {
     const hinted = LEVELS.filter((l) => l.stuckHint).map((l) => l.id);
-    expect(hinted).toEqual(['or', 'parity']);
+    expect(hinted).toEqual(['or', 'nor', 'parity']);
   });
 
   // A hint that names a gate the level forbids sends the player into a
