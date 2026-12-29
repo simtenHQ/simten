@@ -537,13 +537,16 @@ export const LEVELS: Level[] = [
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand'],
-    stub: `// This is your circuit as code.
-// nodes: the parts on the canvas
-// connect: the wires between them
+    stub: `// Wire up a NAND gate:
+// 1. Drag from b's out to the NAND's b.
+// 2. Drag from the NAND's out to
+//    result's in.
+// 3. Flip both switches. result goes
+//    off only when both are on.
+// 4. Hit Submit.
 //
-// Each wire you draw on the canvas
-// shows up below as a line, like
-// a.out.to(n1.a): a's out into n1's a.
+// Each wire you draw shows up below,
+// like a.out.to(n1.a).
 
 export default circuit('Nand1', {
   nodes: {

@@ -14,8 +14,10 @@ import {
   welcomeFor,
 } from '../onboarding';
 import {
+  DRAFTS_KEY,
   LEGACY_INTRO_SEEN_KEY,
   ONBOARDED_KEY,
+  PROGRESS_KEY,
   readOnboarding,
   writeOnboarding,
   writeStored,
@@ -56,6 +58,15 @@ describe('readOnboarding', () => {
   it('reads the old `true` flag as Start building', () => {
     installStorage();
     writeStored(ONBOARDED_KEY, true);
+    expect(readOnboarding()).toBe('start');
+  });
+
+  it('counts someone with progress or a draft as answered, so a returning player skips it', () => {
+    installStorage();
+    writeStored(PROGRESS_KEY, { nand: { gates: 1 } });
+    expect(readOnboarding()).toBe('start');
+    installStorage();
+    writeStored(DRAFTS_KEY, { not: '// mine' });
     expect(readOnboarding()).toBe('start');
   });
 
