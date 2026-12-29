@@ -81,6 +81,9 @@ export function readOnboarding(): OnboardingAnswer | undefined {
   // `true`, and the dialog from before the tour, predate keeping the answer.
   // Those players were shown the guide, so they still are.
   if (stored === true || readStored(LEGACY_INTRO_SEEN_KEY, false)) return 'start';
+  // Someone who has played before the welcome existed isn't new, so they
+  // aren't greeted as if they were.
+  if (Object.keys(readProgress()).length || Object.keys(readDrafts()).length) return 'start';
   return undefined;
 }
 
