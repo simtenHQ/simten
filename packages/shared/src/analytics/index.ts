@@ -13,6 +13,9 @@
  * Global Privacy Control) sends nothing, and neither does one driven by
  * automation (`navigator.webdriver`).
  *
+ * Every event on a page opened with `?ref=` carries it as `came_from`, and
+ * the parameter is taken out of the address bar (`./ref`).
+ *
  * `?analytics=` switches, for whoever runs Simten:
  * - `log`: print each event to the console instead of sending it.
  * - `internal`: mark this browser as ours, remembered, so every event carries
@@ -23,6 +26,7 @@
 import type { CaptureResult, PostHog } from 'posthog-js';
 import { PROXY_PATH } from './proxy';
 import { redactProperties } from './redact';
+import { takeRef } from './ref';
 
 /** The Simten project on PostHog EU Cloud. A write-only key, public by design. */
 const PROJECT_TOKEN = 'phc_rZ9QcABQGMFK8a5LW4oHY2VJMLvt8kCXzxGMgJBDmSuj';
@@ -174,7 +178,7 @@ function redact(event: CaptureResult): CaptureResult {
   };
 }
 
-async function load(app: App, internal: boolean): Promise<PostHog | null> {
+async function load(app: App, internal: boolean, cameFrom: string | null): Promise<PostHog | null> {
   const [{ default: posthog }, country] = await Promise.all([
     import('posthog-js'),
     fetch(`${PROXY_PATH}/country`)
@@ -200,7 +204,13 @@ async function load(app: App, internal: boolean): Promise<PostHog | null> {
     before_send: redact,
   });
   // `internal` only when it's true: a visitor's events don't carry it at all.
-  posthog.register({ app, country, display: displayMode(), ...(internal && { internal: true }) });
+  posthog.register({
+    app,
+    country,
+    display: displayMode(),
+    ...(cameFrom && { came_from: cameFrom }),
+    ...(internal && { internal: true }),
+  });
   return posthog;
 }
 
@@ -214,6 +224,15 @@ function displayMode(): 'app' | 'browser' {
   return ios || window.matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser';
 }
 
+/** Reads `?ref=` and takes it out of the address bar, keeping the router's state. */
+function cameFromRef(): string | null {
+  if (!new URLSearchParams(window.location.search).has('ref')) return null;
+  const taken = takeRef(window.location.href);
+  if (!taken) return null;
+  window.history.replaceState(window.history.state, '', taken.url);
+  return taken.cameFrom;
+}
+
 /**
  * Starts analytics for `app`, once, in the browser. PostHog's library loads
  * after this, off the page's critical path; events tracked before it arrives
@@ -224,8 +243,9 @@ export function startAnalytics(app: App, { production }: { production: boolean }
   started = true;
   const choice = new URLSearchParams(window.location.search).get('analytics');
   const internal = internalBrowser(choice);
+  const cameFrom = cameFromRef();
   mode = chooseMode(choice, production);
-  if (mode === 'send') client = load(app, internal).catch(() => null);
+  if (mode === 'send') client = load(app, internal, cameFrom).catch(() => null);
   for (const send of early.splice(0)) send();
 }
 

@@ -11,6 +11,10 @@
  * the theme script in `__root.tsx` does. Everything it knows is spliced in from
  * the real constants, so the keys, the breakpoint and the level order cannot
  * drift from what the app reads. The map's effect still runs as a fallback.
+ *
+ * Replacing the location makes the map the level's referrer, so the site the
+ * visitor came from goes along as `?ref=` (its host only), unless the link
+ * already has one. Analytics reads it and takes it out of the address bar.
  */
 
 import { DESKTOP_QUERY } from '../components/DesktopOnly';
@@ -56,5 +60,7 @@ for(var i=0;i<c.onboarded.length;i++)if(read(c.onboarded[i]))return;
 var done=read(c.progress);if(!done||typeof done!=='object')done={};
 var to=c.levels[0];
 for(var j=0;j<c.levels.length;j++)if(!(c.levels[j] in done)){to=c.levels[j];break}
-location.replace(c.map+'/'+to+location.search+location.hash);
+var s=location.search,h='';try{h=new URL(document.referrer).hostname}catch(e){}
+if(h&&h!==location.hostname&&!/[?&]ref=/.test(s))s+=(s?'&':'?')+'ref='+encodeURIComponent(h);
+location.replace(c.map+'/'+to+s+location.hash);
 }catch(e){}})(${JSON.stringify(config)});`;
