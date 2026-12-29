@@ -22,6 +22,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Guide, GuideState, GuideStep, GuideTarget } from '../game/guides';
 import type { OnboardingChoice, Welcome, WelcomeOption } from '../game/onboarding';
+import { blocksOf, type Span } from '../game/rich-text';
 import { readProgress } from '../game/storage';
 import { Logo } from './Logo';
 
@@ -134,22 +135,40 @@ function fillCard(steps: readonly GuideStep[], step: number) {
   };
   set('.driver-popover-title', s.title);
   const description = card.querySelector<HTMLElement>('.driver-popover-description');
-  if (description) description.replaceChildren(...withBold(s.text));
+  if (description) description.replaceChildren(...nodesOf(s.text));
   set('.driver-popover-progress-text', `${step + 1} of ${steps.length}`);
 }
 
 /**
- * A step's text as nodes, with each `**part**` in bold. Built as elements,
- * never as HTML, so nothing in the text is read as markup.
+ * A step's text as nodes: bold where it says, and numbered lines as a list.
+ * Built as elements, never as HTML, so nothing in the text is read as markup.
  */
-function withBold(text: string): Node[] {
-  return text.split('**').map((part, i) => {
-    if (i % 2 === 0) return document.createTextNode(part);
+function nodesOf(text: string): Node[] {
+  return blocksOf(text).map((block) => {
+    if (block.kind === 'text') return spanNodes(block.spans);
+    const list = document.createElement('ol');
+    for (const item of block.items) {
+      const li = document.createElement('li');
+      li.append(spanNodes(item));
+      list.append(li);
+    }
+    return list;
+  });
+}
+
+function spanNodes(spans: readonly Span[]): DocumentFragment {
+  const out = document.createDocumentFragment();
+  for (const span of spans) {
+    if (!span.bold) {
+      out.append(span.text);
+      continue;
+    }
     const strong = document.createElement('strong');
     strong.className = 'font-semibold text-popover-foreground';
-    strong.textContent = part;
-    return strong;
-  });
+    strong.textContent = span.text;
+    out.append(strong);
+  }
+  return out;
 }
 
 /**

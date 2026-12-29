@@ -680,7 +680,12 @@ export default circuit('Or1', {
     par: 3,
     outro: {
       headline: "You just used De Morgan's law",
-      body: 'NOT a and NOT b are both on only when both switches are off. Your NAND flips that, so the light is on whenever either switch is on. That is OR: invert the inputs and flip the gate.',
+      body: "Your circuit is an OR, and De Morgan's law says why:",
+      proof: [
+        { expr: 'NOT (NOT a AND NOT b)', why: 'your circuit' },
+        { expr: '(NOT NOT a) OR (NOT NOT b)', why: 'move the NOT in, AND becomes OR' },
+        { expr: 'a OR b', why: 'two NOTs cancel' },
+      ],
     },
   },
 

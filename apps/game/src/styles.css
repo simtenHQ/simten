@@ -105,6 +105,11 @@
 .simten-tour .driver-popover-description ul {
   @apply my-1.5 list-disc space-y-1 pl-4;
 }
+/* A step's numbered lines: what to do, in order. Its own lines, so the list
+   collapses the blank lines that pre-line would keep around it. */
+.simten-tour .driver-popover-description ol {
+  @apply my-1.5 list-decimal space-y-0.5 pl-5 whitespace-normal;
+}
 .simten-tour .driver-popover-description code {
   @apply rounded bg-muted px-1 py-px font-mono text-[12px] text-popover-foreground;
 }
