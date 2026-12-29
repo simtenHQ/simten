@@ -14,10 +14,16 @@ describe('stuckHint', () => {
     expect(stuckHint(or, STUCK_AFTER + 3)).toBe(or.stuckHint);
   });
 
+  it('shows as soon as the player asks, with no failed submit', () => {
+    if (!or) throw new Error('no OR level');
+    expect(stuckHint(or, 0, true)).toBe(or.stuckHint);
+  });
+
   it('is null on a level without one, however many fails', () => {
     if (!nand) throw new Error('no NAND level');
     expect(nand.stuckHint).toBeUndefined();
     expect(stuckHint(nand, 10)).toBeNull();
+    expect(stuckHint(nand, 0, true)).toBeNull();
   });
 
   it('covers the levels where players stopped', () => {
