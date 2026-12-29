@@ -43,6 +43,12 @@ export interface Laid {
 
 /** Room between columns. */
 const LAYER_GAP = 70;
+/**
+ * Room between the inputs and the outputs while nothing joins them, for the
+ * parts that will. At `LAYER_GAP`, framed to fill the canvas, a circuit about
+ * to be built had its light pressed up against its switches.
+ */
+export const UNWIRED_GAP = 6 * LAYER_GAP;
 
 const OPTIONS = {
   'elk.algorithm': 'layered',
@@ -156,7 +162,7 @@ function besideTheRest(nodes: readonly MeasuredNode[], positions: Positions) {
   const dy = before.middle - span(outputs).middle;
   for (const node of outputs) {
     const at = positions[node.id];
-    if (at) positions[node.id] = { x: before.right + LAYER_GAP, y: at.y + dy };
+    if (at) positions[node.id] = { x: before.right + UNWIRED_GAP, y: at.y + dy };
   }
 }
 
