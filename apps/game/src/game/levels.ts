@@ -693,7 +693,10 @@ export default circuit('Or1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or'],
-    stub: `export default circuit('Nor1', {
+    stuckHint: 'How would you flip the output of an `Or`?',
+    stub: `// NOR = NOT OR
+
+export default circuit('Nor1', {
   nodes: {
     a: Switch,
     b: Switch,
