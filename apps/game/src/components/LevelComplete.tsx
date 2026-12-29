@@ -23,6 +23,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { ALL_GATES, gatesGainedAfter } from '../game/levels';
 import type { Level } from '../game/types';
+import { BoldText } from './BoldText';
 
 interface LevelCompleteProps {
   open: boolean;
@@ -62,9 +63,19 @@ export function LevelComplete({ open, onOpenChange, level, next }: LevelComplete
         {/* The body doubles as the dialog's accessible description. Radix warns
             when a DialogContent has none, and this is the text that describes
             it, since a separate sr-only line would say the same thing twice. */}
-        <DialogDescription className="mt-4 text-sm leading-relaxed text-muted-foreground">
-          {level.outro.body}
+        <DialogDescription className="mt-4 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+          <BoldText text={level.outro.body} />
         </DialogDescription>
+        {level.outro.proof && (
+          <dl className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 text-sm">
+            {level.outro.proof.map((step) => (
+              <div key={step.expr} className="contents">
+                <dt className="font-mono text-[13px] text-foreground">{step.expr}</dt>
+                <dd className="text-muted-foreground">{step.why}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         {/* What you leave with, as things rather than a sentence about things.
             The row grows by one on each of the first seven levels, so the

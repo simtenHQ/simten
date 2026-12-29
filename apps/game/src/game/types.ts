@@ -159,6 +159,11 @@ export interface Level {
     headline: string;
     /** A sentence or two: what you made, and the hook into the next level. */
     body: string;
+    /**
+     * Why it works, as a derivation under the body: each step's expression,
+     * and the reason it follows from the one before.
+     */
+    proof?: readonly { expr: string; why: string }[];
   };
 }
 

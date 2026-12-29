@@ -15,7 +15,10 @@ export type GuideTarget = 'canvas' | 'submit' | 'trail' | { node: string };
 
 export interface GuideStep {
   title: string;
-  /** What to do. A blank line starts a paragraph, and `**words**` are bold. */
+  /**
+   * What to do. A blank line starts a paragraph, `**words**` are bold, and
+   * lines starting `1. `, `2. ` and so on are a numbered list.
+   */
   text: string;
   target: GuideTarget;
 }
@@ -44,12 +47,18 @@ export interface Guide {
 export const COMPONENT_STEPS: readonly GuideStep[] = [
   {
     title: 'Abstraction',
-    text: "Now that we've built the basic logic gates, we can start abstracting the complexity into custom components.\n\n**LightsReminder** is a circuit we've built for you. Its chime turns on when lights and door are on and ignition is off. Custom components give the caller (the circuit called **TestBench**) a simple interface without having to worry about the internals. **Double-click on LightsReminder** to see inside.",
+    text:
+      'The canvas shows a test circuit, **TestBench**: three switches and a light, with **LightsReminder** as one node between them.\n\n' +
+      "LightsReminder is a circuit inside a circuit. It works out when a car should sound its warning chime: when you open the door with the headlights on and the engine off. TestBench only sees its ports, not what's inside.\n\n" +
+      '**Double-click LightsReminder** to look inside.',
     target: 'canvas',
   },
   {
     title: 'Inside LightsReminder',
-    text: "Here we see the internals hidden away from the calling circuit. Set lights and door to on and watch the chime light up. Switches you flip in here don't change the circuit outside.\n\nClick **TestBench** or × in the top right to go back to the calling circuit, then hit **Submit** to go to the next level.",
+    text:
+      '1. Turn **lights** on\n2. Turn **door** on\n3. Watch **chime** light up\n\n' +
+      "Switches in here are just for trying it. They don't change the circuit outside.\n\n" +
+      'Click **TestBench** to go back, then hit **Submit**.',
     target: 'canvas',
   },
 ];
