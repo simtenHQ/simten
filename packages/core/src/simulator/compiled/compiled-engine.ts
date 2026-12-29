@@ -26,6 +26,7 @@ import {
   nodeMemories,
 } from '../compile-circuit.js';
 import { unknownNodeMessage } from '../engine.js';
+import { isControlType } from '../input-keys.js';
 import type { NumericCircuit, NumericSequentialState } from '../numeric-types.js';
 import type { NumericPortValues } from '../numeric-values.js';
 import { PortReader } from '../port-reader.js';
@@ -75,8 +76,23 @@ interface Compiled {
   fn: number;
   t: Translated;
   spec: TranslateSpec;
-  /** The copy inlined into the settle function, made on first use. */
-  inline?: { base: number; t: Translated };
+}
+
+/**
+ * Settle is emitted as a run of functions this size or a little over, called
+ * in order. V8 compiles several small functions far sooner than one big one
+ * (a 3,000-part synth: 700ms to 240ms), and they run as fast.
+ */
+const SETTLE_CHUNK_BYTES = 64 * 1024;
+
+/** One of settle's functions as it's emitted. */
+interface SettleChunk {
+  body: number[];
+  locals: T[];
+  /** Each part's copy inlined into this function, made on first use, by its locals. */
+  inlines: Map<Compiled, { base: number; t: Translated }>;
+  /** Ports already computed in this function, by the local holding them. */
+  held: Map<number, number>;
 }
 
 interface MemorySlot {
@@ -246,17 +262,33 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     const totalBytes = this.placeMemories(placed);
     this.addDirtyPages(funcs);
 
-    const { settle, locals } = this.emitSettle();
-    const maxScalars = Math.max(1, ...this.plans.map((p) => p.scalars.size));
-    funcs.push(
-      { type: { params: [], results: [] }, locals, body: settle, exportName: 'settle' },
-      {
+    // One piece is `settle` itself: a call on every tick costs a small circuit
+    // more than the pieces save it.
+    const chunks = this.emitSettle();
+    let settle: FuncDef;
+    if (chunks.length === 1) {
+      const [only] = chunks;
+      settle = {
         type: { params: [], results: [] },
-        locals: Array(maxScalars).fill(T.f64),
-        body: this.emitTick(),
-        exportName: 'tick',
-      },
-    );
+        locals: only.locals,
+        body: only.body,
+        exportName: 'settle',
+      };
+    } else {
+      const calls: number[] = [];
+      for (const chunk of chunks) {
+        calls.push(Op.call, ...uleb(IMPORTS + funcs.length));
+        funcs.push({ type: { params: [], results: [] }, locals: chunk.locals, body: chunk.body });
+      }
+      settle = { type: { params: [], results: [] }, locals: [], body: calls, exportName: 'settle' };
+    }
+    const maxScalars = Math.max(1, ...this.plans.map((p) => p.scalars.size));
+    funcs.push(settle, {
+      type: { params: [], results: [] },
+      locals: Array(maxScalars).fill(T.f64),
+      body: this.emitTick(),
+      exportName: 'tick',
+    });
     const pages = Math.ceil(totalBytes / 65536) + 1;
     if (pages > MAX_PAGES) {
       const mb = Math.round(totalBytes / 2 ** 20);
@@ -367,9 +399,10 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     ];
     const inputNames = ports.map((p) => p.name);
     const scalarState = [...plan.scalars.keys()];
-    const runtimeArgs = plan.argAddr !== undefined ? [VALUE_ARG] : [];
+    const runtime = plan.argAddr !== undefined && !this.baked(plan);
+    const runtimeArgs = runtime ? [VALUE_ARG] : [];
     const args: Record<string, unknown> = { ...node.arguments };
-    if (plan.argAddr !== undefined) delete args[VALUE_ARG];
+    if (runtime) delete args[VALUE_ARG];
     const common = {
       inputNames,
       inputWidths: Object.fromEntries(ports.map((p) => [p.name, portBits(p.portType)])),
@@ -482,20 +515,31 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   }
 
   /** Every evaluated part once, in dependency order; a loop repeats until nothing changes. */
-  private emitSettle(): { settle: number[]; locals: T[] } {
+  private emitSettle(): SettleChunk[] {
     this.loops = [];
     const nc = this.nc;
     const maxOut = Math.max(1, ...Array.from(nc.nodeOutputCount));
-    const locals: T[] = [...Array(maxOut).fill(T.i32), T.i32, T.i32];
+    const fresh = (): SettleChunk => ({
+      body: [],
+      locals: [...Array(maxOut).fill(T.i32), T.i32, T.i32],
+      inlines: new Map(),
+      held: new Map(),
+    });
     const changed = maxOut;
     const iter = maxOut + 1;
     const cap = maxPropagationIterations(nc.nodeCount);
-    const settle: number[] = [];
+    const chunks: SettleChunk[] = [];
+    let chunk = fresh();
     this.evaluatedNodes = 0;
     for (const comp of this.components()) {
+      if (chunk.body.length >= SETTLE_CHUNK_BYTES) {
+        chunks.push(chunk);
+        chunk = fresh();
+      }
+      const settle = chunk.body;
       this.evaluatedNodes += comp.nodes.length;
       if (!comp.cyclic) {
-        append(settle, this.emitEval(comp.nodes[0], false, changed, locals));
+        append(settle, this.emitEval(comp.nodes[0], false, changed, chunk, true));
         continue;
       }
       const limit = Math.ceil(cap / comp.nodes.length);
@@ -507,7 +551,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
         ...i32Const(0), Op.local_set, ...uleb(changed),
       ]);
       // A loop of parts can be most of a gate-level design: appended, not spread.
-      for (const n of comp.nodes) append(settle, this.emitEval(n, true, changed, locals));
+      for (const n of comp.nodes) append(settle, this.emitEval(n, true, changed, chunk, false));
       // biome-ignore format: one WebAssembly instruction per row
       append(settle, [
         Op.local_get, ...uleb(iter), ...i32Const(1), Op.i32_add, Op.local_tee, ...uleb(iter),
@@ -517,7 +561,8 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
         Op.end,
       ]);
     }
-    return { settle, locals };
+    chunks.push(chunk);
+    return chunks;
   }
 
   /** Every onTick: compiled ones store their next scalar state; the rest call back. */
@@ -590,7 +635,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       .filter((c) => c.nodes.length > 0);
   }
 
-  private pushParams(plan: NodePlan, t: Translated): number[] {
+  private pushParams(plan: NodePlan, t: Translated, held?: Map<number, number>): number[] {
     const nc = this.nc;
     const node = this.flat.nodes[plan.index];
     const start = nc.nodePortStart[plan.index];
@@ -599,9 +644,12 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
       if (p.from === 'input') {
         const j = node.inputs.findIndex((x) => x.name === p.name);
         const src = j >= 0 ? nc.inputSourcePort[start + j] : -1;
-        code.push(
-          ...(src >= 0 ? [...i32Const(src * 4), Op.i32_load, ...memArg(2, 0)] : i32Const(0)),
-        );
+        const local = src >= 0 ? held?.get(src) : undefined;
+        if (local !== undefined) code.push(Op.local_get, ...uleb(local));
+        else
+          code.push(
+            ...(src >= 0 ? [...i32Const(src * 4), Op.i32_load, ...memArg(2, 0)] : i32Const(0)),
+          );
       } else if (p.from === 'state') {
         code.push(...i32Const(plan.scalars.get(p.name) ?? 0), Op.f64_load, ...memArg(3, 0));
       } else if (p.from === 'arg') {
@@ -613,25 +661,35 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     return code;
   }
 
-  private emitEval(i: number, detect: boolean, changedLocal: number, locals: T[]): number[] {
+  private emitEval(
+    i: number,
+    detect: boolean,
+    changedLocal: number,
+    chunk: SettleChunk,
+    hold: boolean,
+  ): number[] {
+    const { locals } = chunk;
+    const held = hold ? chunk.held : undefined;
     const plan = this.plans[i];
     const nc = this.nc;
     const c = plan.evalFn;
     if (!c) return [];
-    if (!c.inline) {
+    let inline = chunk.inlines.get(c);
+    if (!inline) {
       const base = locals.length;
       const t = translate({ ...c.spec, inlineBase: base });
       if (!t.inline) throw new Error('internal: no inline translation');
       locals.push(...t.inline.locals);
-      c.inline = { base, t };
+      inline = { base, t };
+      chunk.inlines.set(c, inline);
     }
-    const inl = c.inline.t.inline;
+    const inl = inline.t.inline;
     if (!inl) throw new Error('internal: no inline translation');
     const outStart = nc.nodePortStart[i] + nc.nodeInputCount[i];
     const count = nc.nodeOutputCount[i];
-    const code = this.pushParams(plan, c.t);
+    const code = this.pushParams(plan, c.t, held);
     for (let k = c.t.params.length - 1; k >= 0; k--)
-      code.push(Op.local_set, ...uleb(c.inline.base + k));
+      code.push(Op.local_set, ...uleb(inline.base + k));
     code.push(Op.block, BLOCK_VOID);
     append(code, inl.body);
     code.push(Op.end);
@@ -661,6 +719,11 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
         );
       }
       code.push(...i32Const(addr), Op.local_get, ...uleb(k), Op.i32_store, ...memArg(2, 0));
+      if (held) {
+        const keep = locals.push(T.i32) - 1;
+        code.push(Op.local_get, ...uleb(k), Op.local_set, ...uleb(keep));
+        held.set(outStart + k, keep);
+      }
     }
     return code;
   }
@@ -849,8 +912,32 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
   private writeNodeValue(node: FlatNode, plan: NodePlan, value: number | string): void {
     if (!this.originalNodeValues.has(node.id))
       this.originalNodeValues.set(node.id, node.arguments.value);
+    const before = node.arguments.value;
     node.arguments = { ...node.arguments, value };
     this.writeArg(plan, value);
+    if (this.baked(plan) && before !== value) this.rebuild();
+  }
+
+  /**
+   * Whether a part's `value` is compiled in as a constant rather than read at
+   * run time. Controls (Switch, Input) are set while running, so theirs is
+   * read; any other part's, a Constant's say, almost never changes, and
+   * compiled in it folds into the parts that read it: a shift by a constant
+   * becomes one instruction. A large circuit ran about twice as fast.
+   */
+  private baked(plan: NodePlan): boolean {
+    return !isControlType(plan.type, this.options.library.definitions);
+  }
+
+  /** A compiled-in value changed: compile again, keeping the state as it was. */
+  private rebuild(): void {
+    const saved = (this.snapshot() as CompiledSnapshot).compiled;
+    const cycleCount = this.cycleCount;
+    const { bytes } = this.compile();
+    this.instantiate(bytes);
+    this.loadCompiled(saved, cycleCount);
+    this.needsSettle = true;
+    this.invalidate();
   }
 
   private componentHasMemory(type: string): boolean {
@@ -1044,18 +1131,7 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     if (snapshot.nodeValues) this.restoreNodeValues(snapshot.nodeValues);
     const saved = (snapshot as Partial<CompiledSnapshot>).compiled;
     if (saved) {
-      this.values.values.set(saved.values);
-      this.values.initialized.set(saved.initialized);
-      this.scalars.set(saved.scalars);
-      this.args.set(saved.args);
-      const all = new Uint8Array(this.memory.buffer);
-      for (const [p, page] of saved.pages.entries()) all.set(page, this.memoriesBase + p * PAGE);
-      this.seq.currentState = saved.jsState.slice();
-      this.seq.nextState = saved.jsState.slice();
-      this.dirty.fill(0);
-      this.lastPages = saved.pages;
-      this.cycleCount = snapshot.cycleCount;
-      this.needsSettle = saved.needsSettle;
+      this.loadCompiled(saved, snapshot.cycleCount);
     } else {
       // A snapshot in the interpreter's form: load its state and settle.
       this.seq = createNumericSequentialState(this.nc, snapshot.sequentialState);
@@ -1075,17 +1151,36 @@ export class CompiledSimulatorEngine implements SimulatorEngine {
     this.invalidate();
   }
 
+  private loadCompiled(saved: CompiledSnapshot['compiled'], cycleCount: number): void {
+    this.values.values.set(saved.values);
+    this.values.initialized.set(saved.initialized);
+    this.scalars.set(saved.scalars);
+    this.args.set(saved.args);
+    const all = new Uint8Array(this.memory.buffer);
+    for (const [p, page] of saved.pages.entries()) all.set(page, this.memoriesBase + p * PAGE);
+    this.seq.currentState = saved.jsState.slice();
+    this.seq.nextState = saved.jsState.slice();
+    this.dirty.fill(0);
+    this.lastPages = saved.pages;
+    this.cycleCount = cycleCount;
+    this.needsSettle = saved.needsSettle;
+  }
+
   /** A node written after the snapshot goes back to its value from before any write. */
   private restoreNodeValues(saved: ReadonlyMap<string, ArgumentValue | undefined>): void {
+    let rebuild = false;
     for (const [id, original] of this.originalNodeValues) {
       const node = this.nodesById.get(id);
       if (!node) continue;
       const value = saved.has(id) ? saved.get(id) : original;
-      const { value: _old, ...rest } = node.arguments;
+      const { value: old, ...rest } = node.arguments;
       node.arguments = value === undefined ? rest : { ...rest, value };
       const idx = this.nc.nodeIdToIndex.get(id);
-      if (idx !== undefined) this.writeArg(this.plans[idx], value);
+      if (idx === undefined) continue;
+      this.writeArg(this.plans[idx], value);
+      if (old !== value && this.baked(this.plans[idx])) rebuild = true;
     }
+    if (rebuild) this.rebuild();
   }
 
   reset(): void {
