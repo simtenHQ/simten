@@ -655,7 +655,7 @@ export default circuit('And2', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And'],
-    stuckHint: 'Try flipping the inputs of one of your gates.',
+    stuckHint: "Try flipping a gate's inputs.",
     stub: `// From here on, you add the gates yourself. Press + Add node on the
 // canvas, or type each gate into nodes and add its name to connect.
 
