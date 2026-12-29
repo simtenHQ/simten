@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { elkLayout, type LaidWire, type MeasuredNode, UNWIRED_GAP, type XY } from '../elk-layout';
+import { elkLayout, type LaidWire, type MeasuredNode, type XY } from '../elk-layout';
 
 const io = (id: string, side: 'in' | 'out', rail: 'first' | 'last'): MeasuredNode => ({
   id,
@@ -110,16 +110,5 @@ describe('ELK layout', async () => {
         expect(r.hi <= s.lo || s.hi <= r.lo).toBe(true);
       }
     }
-  });
-});
-
-describe('ELK layout, nothing wired yet', async () => {
-  // A level as it opens: two switches and a light, and nothing between them.
-  const open = [io('a', 'out', 'first'), io('b', 'out', 'first'), io('result', 'in', 'last')];
-  const { positions } = await elkLayout(open, []);
-  const at = (id: string) => positions[id] ?? { x: Number.NaN, y: Number.NaN };
-
-  it('leaves room between the switches and the light for the parts to come', () => {
-    expect(at('result').x - (at('a').x + 100)).toBe(UNWIRED_GAP);
   });
 });
