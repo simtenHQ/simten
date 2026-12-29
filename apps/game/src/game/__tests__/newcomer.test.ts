@@ -22,6 +22,7 @@ interface Visit {
   stored?: Record<string, unknown>;
   raw?: Record<string, string>;
   blocked?: boolean;
+  referrer?: string;
 }
 
 function envelope(data: unknown) {
@@ -36,6 +37,7 @@ function run(visit: Visit = {}): string | null {
 
   const location = {
     pathname: visit.path ?? MAP_PATH,
+    hostname: 'app.simten.dev',
     search: visit.search ?? '',
     hash: '',
     replace: (to: string) => {
@@ -54,12 +56,15 @@ function run(visit: Visit = {}): string | null {
     },
   };
 
-  new Function('location', 'navigator', 'matchMedia', 'localStorage', NEWCOMER_REDIRECT_SCRIPT)(
-    location,
-    navigator,
-    matchMedia,
-    localStorage,
-  );
+  const document = { referrer: visit.referrer ?? '' };
+  new Function(
+    'location',
+    'navigator',
+    'matchMedia',
+    'localStorage',
+    'document',
+    NEWCOMER_REDIRECT_SCRIPT,
+  )(location, navigator, matchMedia, localStorage, document);
   return target;
 }
 
@@ -72,6 +77,23 @@ describe('newcomer redirect', () => {
 
   it('keeps the query string, so campaign links still attribute', () => {
     expect(run({ search: '?ref=reddit' })).toBe(`${MAP_PATH}/${first.id}?ref=reddit`);
+  });
+
+  it('carries the referring site as ?ref=, its host only', () => {
+    expect(run({ referrer: 'https://www.reddit.com/r/beneater/comments/abc/' })).toBe(
+      `${MAP_PATH}/${first.id}?ref=www.reddit.com`,
+    );
+    expect(run({ search: '?utm_source=x', referrer: 'https://news.ycombinator.com/' })).toBe(
+      `${MAP_PATH}/${first.id}?utm_source=x&ref=news.ycombinator.com`,
+    );
+  });
+
+  it("doesn't carry its own site, a missing referrer, or replace a link's ref", () => {
+    expect(run({ referrer: 'https://app.simten.dev/computer' })).toBe(`${MAP_PATH}/${first.id}`);
+    expect(run({ referrer: '' })).toBe(`${MAP_PATH}/${first.id}`);
+    expect(run({ search: '?ref=reddit', referrer: 'https://t.co/' })).toBe(
+      `${MAP_PATH}/${first.id}?ref=reddit`,
+    );
   });
 
   it('skips levels already solved', () => {

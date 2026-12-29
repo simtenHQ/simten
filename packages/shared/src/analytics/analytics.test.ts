@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { posthogProxy, upstreamFor } from './proxy';
 import { redactProperties, redactUrl } from './redact';
+import { takeRef } from './ref';
 
 describe('redactUrl', () => {
   it("takes a share's hash out of Simten's URLs", () => {
@@ -82,5 +83,29 @@ describe('posthogProxy', () => {
     });
     const response = await posthogProxy(request);
     expect(await response?.json()).toEqual({ country: 'DE' });
+  });
+});
+
+describe('takeRef', () => {
+  it('reads the ref and gives the URL back without it', () => {
+    expect(takeRef('https://app.simten.dev/computer/nand?ref=www.reddit.com')).toEqual({
+      cameFrom: 'www.reddit.com',
+      url: 'https://app.simten.dev/computer/nand',
+    });
+    expect(takeRef('https://app.simten.dev/computer/nand?utm_source=x&ref=Reddit#a')).toEqual({
+      cameFrom: 'reddit',
+      url: 'https://app.simten.dev/computer/nand?utm_source=x#a',
+    });
+  });
+
+  it('leaves a URL without one alone', () => {
+    expect(takeRef('https://app.simten.dev/computer/nand?node=n1')).toBeNull();
+  });
+
+  it("takes out a ref that isn't a host or a tag, without reporting it", () => {
+    expect(takeRef('https://simten.dev/?ref=https%3A%2F%2Fevil.example%2Fpath')).toEqual({
+      cameFrom: null,
+      url: 'https://simten.dev/',
+    });
   });
 });
