@@ -211,9 +211,11 @@ export class SimulationClient {
 
   /** Tick `count` times and return `port` after each tick (audio). `port` is a port by name (`sum`) or a node's by path (`ha1.x.out`). */
   async sample(port: string, count: number, inputs?: Record<string, number>): Promise<number[]> {
-    const response = await this.send({ type: 'sample', port, count, inputs });
+    const response = await this.send({ type: 'sample', port, count, inputs, sparseState: true });
     if (response.type !== 'sampled') throw unexpected(response);
-    this.apply(response.state);
+    // The state comes at most every SAMPLE_STATE_MS: a sandbox that predates
+    // `sparseState` sends it every time, which is also fine.
+    if (response.state) this.apply(response.state);
     return response.samples;
   }
 

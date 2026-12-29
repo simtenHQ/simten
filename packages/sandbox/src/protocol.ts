@@ -125,6 +125,13 @@ export type SessionRequest =
       port: string;
       count: number;
       inputs?: Record<string, number>;
+      /**
+       * Leave the session's state off the reply unless `SAMPLE_STATE_MS` has
+       * passed since it was last sent. An audio loop asks for samples a few
+       * milliseconds at a time, and every port's value on every reply costs a
+       * large circuit's page more than the samples do.
+       */
+      sparseState?: boolean;
     }
   | {
       id: string;
@@ -171,7 +178,8 @@ export type SessionResponse =
       /** For `step-back`, `step-forward` and `seek`: whether the history cursor moved. */
       moved?: boolean;
     }
-  | { id: string; type: 'sampled'; samples: number[]; state: SessionUpdate }
+  /** `state` is missing when the request asked for `sparseState` and it wasn't due. */
+  | { id: string; type: 'sampled'; samples: number[]; state?: SessionUpdate }
   | { id: string; type: 'scanned'; values: number[] }
   | { id: string; type: 'closed' }
   | { id: string; type: 'failed'; code: FailureCode; error: string };

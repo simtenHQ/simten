@@ -65,6 +65,9 @@ export interface SessionHostOptions {
 
 /** Auto-run and sliced work aim to fill this share of a frame, leaving the rest for messages. */
 const FRAME_SHARE = 0.8;
+/** How often a `sparseState` sample reply carries the session's state. */
+export const SAMPLE_STATE_MS = 100;
+
 /** The frame rate large `tick` and `sample` requests are sliced for. */
 const SLICE_FRAME_RATE = 30;
 /** Cycles in the first slice of a session, to measure what a cycle costs. */
@@ -274,6 +277,8 @@ interface HostSession {
   library: Library;
   /** Running estimate of one cycle's cost, for slicing; null until the first measurement. */
   msPerCycle: number | null;
+  /** When a sample reply last carried the state, on the host clock. */
+  stateSentAt: number | null;
   run: AutoRun | null;
   closed: boolean;
 }
@@ -506,6 +511,7 @@ export class SessionHost {
       nodes: nodesOf(simulation),
       library,
       msPerCycle: null,
+      stateSentAt: null,
       run: null,
       closed: false,
     };
@@ -636,6 +642,10 @@ export class SessionHost {
     await this.advanceSliced(session, request.id, samples.length, (i) => {
       samples[i] = session.nodes.port(port) ?? 0;
     });
+    const now = this.clock.now();
+    const due = session.stateSentAt === null || now - session.stateSentAt >= SAMPLE_STATE_MS;
+    if (request.sparseState && !due) return { type: 'sampled', samples };
+    session.stateSentAt = now;
     return { type: 'sampled', samples, state: this.snapshotState(session) };
   }
 
