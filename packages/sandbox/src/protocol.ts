@@ -133,6 +133,20 @@ export type SessionRequest =
        */
       sparseState?: boolean;
     }
+  /**
+   * Tick on demand and send `port`'s value after each tick into `sink`, for a
+   * consumer that sets its own pace: an audio worklet, a video frame loop. The
+   * consumer posts `StreamWant` to its end and gets one `StreamChunk` back per
+   * want, in order, from the session's queue, so `set`s sent meanwhile land
+   * between chunks. Answered with `updated`; while it streams the session
+   * pushes `updated` frames at most every `SAMPLE_STATE_MS`.
+   *
+   * `sink` is transferred to the worker (see `transferablesOf`). The stream
+   * ends with `stream-stop`, `close`, `restart`, a new `stream`, or a watchdog
+   * restart, which closes `sink`: the page starts a new one with a new port.
+   */
+  | { id: string; type: 'stream'; session: SessionId; port: string; sink: MessagePort }
+  | { id: string; type: 'stream-stop'; session: SessionId }
   | {
       id: string;
       type: 'scan';
@@ -144,6 +158,34 @@ export type SessionRequest =
       count: number;
     }
   | { id: string; type: 'close'; session: SessionId };
+
+/**
+ * Consumer → worker, over a stream's `sink`: set `inputs`, as `set` takes
+ * them, then tick `want` more times. Inputs ride along so a consumer that
+ * changes them often (a keyboard) doesn't pay for a `set`'s reply each time.
+ */
+export interface StreamWant {
+  want: number;
+  inputs?: Record<string, number>;
+}
+
+/**
+ * Worker → consumer: the port's value after each of the ticks one
+ * `StreamWant` asked for. If its inputs didn't resolve, `error` says why,
+ * nothing was set or ticked, and `values` is empty.
+ */
+export interface StreamChunk {
+  values: Float64Array;
+  error?: string;
+}
+
+/** The most ticks one `StreamWant` gets; a consumer wanting more asks again. */
+export const STREAM_MAX_WANT = 16_384;
+
+/** What a request carries that has to be transferred rather than copied: a stream's port. */
+export function transferablesOf(request: SessionRequest): Transferable[] {
+  return request.type === 'stream' ? [request.sink] : [];
+}
 
 /** Why a request failed. `timed-out` and `restarted` come from the relay's watchdog. */
 export type FailureCode = 'failed' | 'timed-out' | 'restarted';

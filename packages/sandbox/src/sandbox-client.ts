@@ -25,13 +25,14 @@ import {
 } from '@simten/core/internal';
 import type { ExportResult, VerilogExportOptions } from '@simten/core/verilog';
 import { SandboxError } from './errors.js';
-import type {
-  BehaviorSource,
-  CompileId,
-  SandboxMessage,
-  SessionId,
-  SessionRequest,
-  SessionResponse,
+import {
+  type BehaviorSource,
+  type CompileId,
+  type SandboxMessage,
+  type SessionId,
+  type SessionRequest,
+  type SessionResponse,
+  transferablesOf,
 } from './protocol.js';
 import {
   type SessionEvent,
@@ -145,7 +146,10 @@ export function iframeTransport(origin: string): SandboxTransport {
       document.body.appendChild(iframe);
     },
     send(request) {
-      iframe?.contentWindow?.postMessage(request, origin);
+      iframe?.contentWindow?.postMessage(request, {
+        targetOrigin: origin,
+        transfer: transferablesOf(request),
+      });
     },
     close() {
       if (listener) window.removeEventListener('message', listener);
@@ -162,7 +166,7 @@ export function portTransport(port: MessagePort): SandboxTransport {
       port.onmessage = (event: MessageEvent) => receive(event.data as SandboxMessage);
     },
     send(request) {
-      port.postMessage(request);
+      port.postMessage(request, transferablesOf(request));
     },
     close() {
       port.onmessage = null;

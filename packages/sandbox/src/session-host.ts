@@ -34,14 +34,16 @@ import {
   type SimulationNodes,
   type StateView,
 } from '@simten/core/internal';
-import type {
-  BehaviorSource,
-  CompileId,
-  HostMessage,
-  SessionId,
-  SessionRequest,
-  SessionResponse,
-  SessionUpdate,
+import {
+  type BehaviorSource,
+  type CompileId,
+  type HostMessage,
+  type SessionId,
+  type SessionRequest,
+  type SessionResponse,
+  type SessionUpdate,
+  STREAM_MAX_WANT,
+  type StreamChunk,
 } from './protocol.js';
 
 /** Time and timers, so tests can run the auto-run loop on a fake clock. */
@@ -266,6 +268,28 @@ interface AutoRun {
   timer: unknown;
 }
 
+/** A `stream`: where its values go and which port they're read from. */
+interface HostStream {
+  port: string;
+  sink: MessagePort;
+}
+
+/** What a consumer's message asks for, its count capped, or null for anything else. */
+function wantOf(data: unknown): { count: number; inputs?: Record<string, number> } | null {
+  if (typeof data !== 'object' || data === null || !('want' in data)) return null;
+  const { want, inputs } = data as { want: unknown; inputs?: unknown };
+  if (typeof want !== 'number' || !Number.isInteger(want) || want < 1) return null;
+  const count = Math.min(want, STREAM_MAX_WANT);
+  if (inputs === undefined) return { count };
+  return isNumberRecord(inputs) ? { count, inputs } : null;
+}
+
+/** An object whose every value is a finite number, as `set` takes. */
+function isNumberRecord(value: unknown): value is Record<string, number> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  return Object.values(value).every((v) => typeof v === 'number' && Number.isFinite(v));
+}
+
 interface HostSession {
   id: SessionId;
   /** What the session was opened on and with, for `restart`. */
@@ -280,6 +304,7 @@ interface HostSession {
   /** When a sample reply last carried the state, on the host clock. */
   stateSentAt: number | null;
   run: AutoRun | null;
+  stream: HostStream | null;
   closed: boolean;
 }
 
@@ -481,14 +506,22 @@ export class SessionHost {
       // the state the session opened in.
       case 'restart':
         this.stopRun(session);
+        this.stopStream(session);
         this.powerOn(session);
         return this.updated(session);
       case 'sample':
         return this.sample(session, request);
       case 'scan':
         return this.scan(session, request);
+      case 'stream':
+        this.startStream(session, request);
+        return this.updated(session);
+      case 'stream-stop':
+        this.stopStream(session);
+        return this.updated(session);
       case 'close':
         this.stopRun(session);
+        this.stopStream(session);
         session.closed = true;
         this.sessions.delete(session.id);
         return { type: 'closed' };
@@ -513,6 +546,7 @@ export class SessionHost {
       msPerCycle: null,
       stateSentAt: null,
       run: null,
+      stream: null,
       closed: false,
     };
     this.sessions.set(session.id, session);
@@ -647,6 +681,68 @@ export class SessionHost {
     if (request.sparseState && !due) return { type: 'sampled', samples };
     session.stateSentAt = now;
     return { type: 'sampled', samples, state: this.snapshotState(session) };
+  }
+
+  // ── Streams ─────────────────────────────────────────────────────────────
+
+  /** Replace any stream the session has with one into `request.sink`. */
+  private startStream(session: HostSession, request: Request<'stream'>): void {
+    this.requirePort(session, request.port, 'stream');
+    this.stopStream(session);
+    const stream: HostStream = { port: request.port, sink: request.sink };
+    session.stream = stream;
+    stream.sink.onmessage = (event: MessageEvent) => {
+      const want = wantOf(event.data);
+      if (want === null) return;
+      this.enqueue(session.id, async () => this.produce(session, stream, want.count, want.inputs));
+    };
+  }
+
+  private stopStream(session: HostSession): void {
+    const { stream } = session;
+    if (!stream) return;
+    stream.sink.onmessage = null;
+    stream.sink.close();
+    session.stream = null;
+  }
+
+  /**
+   * One chunk: set `inputs`, tick `count` times, read the port after each,
+   * send the values, and push the state if `SAMPLE_STATE_MS` has passed.
+   * Recorded as one history step, as a `sample` is.
+   */
+  private produce(
+    session: HostSession,
+    stream: HostStream,
+    count: number,
+    inputs?: Record<string, number>,
+  ): void {
+    if (session.stream !== stream || session.closed) return;
+    if (inputs) {
+      try {
+        session.simulation.set(inputs);
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        const refused: StreamChunk = { values: new Float64Array(0), error };
+        stream.sink.postMessage(refused);
+        return;
+      }
+    }
+    const values = new Float64Array(count);
+    const start = this.clock.now();
+    for (let i = 0; i < count; i++) {
+      session.nodes.advance(1);
+      values[i] = session.nodes.port(stream.port) ?? 0;
+    }
+    const now = this.clock.now();
+    this.measured(session, now - start, count);
+    session.nodes.record();
+    const chunk: StreamChunk = { values };
+    stream.sink.postMessage(chunk, [values.buffer]);
+    if (session.stateSentAt === null || now - session.stateSentAt >= SAMPLE_STATE_MS) {
+      session.stateSentAt = now;
+      this.send(undefined, this.updated(session));
+    }
   }
 
   /**

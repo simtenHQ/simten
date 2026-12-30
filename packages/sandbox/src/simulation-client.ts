@@ -220,6 +220,26 @@ export class SimulationClient {
   }
 
   /**
+   * Stream `port` (a port by name, or a node's by path) into `sink`, ticking
+   * only as the consumer asks: it posts `{ want: n }` (a `StreamWant`) to the
+   * other end of the channel and gets `{ values }` (a `StreamChunk`), `port`'s
+   * value after each of the n ticks. `set`s sent meanwhile land between
+   * chunks, and the session's state still arrives every `SAMPLE_STATE_MS`.
+   *
+   * `sink` is transferred, so it's unusable here afterwards. The stream ends
+   * with `stopStream`, `close`, `restart`, another `stream`, or a watchdog
+   * restart, which closes `sink`'s channel: after `status: 'restarted'`, start
+   * a new stream with a new channel.
+   */
+  async stream(port: string, sink: MessagePort): Promise<void> {
+    await this.update({ type: 'stream', port, sink });
+  }
+
+  async stopStream(): Promise<void> {
+    await this.update({ type: 'stream-stop' });
+  }
+
+  /**
    * Drive one input (a port name or a Switch or Input path, as `set` takes)
    * through 0..count-1, settling each time, and read `port` (a port by name, or a node's by path)
    * after each. Doesn't tick.

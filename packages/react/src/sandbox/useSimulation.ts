@@ -155,6 +155,14 @@ export interface SimulationActions<Keys extends string = string> {
   scan(input: Keys, port: string, count: number): Promise<number[]>;
   /** Tick `count` times, after setting `inputs`, and read `port` (a port by name, or a node's by path) after each tick. */
   sample(port: string, count: number, inputs?: Partial<Record<Keys, number>>): Promise<number[]>;
+  /**
+   * Stream `port` into `sink` as fast as the consumer asks for it (see
+   * `SimulationClient.stream`). It ends with the session: after a recompile or
+   * a watchdog restart, start it again with a new channel. False if there
+   * was no session to stream from, or the sandbox refused.
+   */
+  stream(port: string, sink: MessagePort): Promise<boolean>;
+  stopStream(): Promise<void>;
   /** Verilog for the simulated circuit, from the same compile. */
   exportVerilog(options?: VerilogExportOptions): Promise<ExportResult>;
   /** Compile the source text now, without waiting for the debounce. */
@@ -622,6 +630,12 @@ export function useSimulation(
         withSession([], ({ session: s }) =>
           s.sample(port, count, inputs as Record<string, number> | undefined),
         ),
+      stream: (port, sink) =>
+        withSession(false, async ({ session: s }) => {
+          await s.stream(port, sink);
+          return true;
+        }),
+      stopStream: () => withSession(undefined, ({ session: s }) => s.stopStream()),
       exportVerilog: async (exportOptions) => {
         const sandbox = clientRef.current;
         const opened = liveRef.current;

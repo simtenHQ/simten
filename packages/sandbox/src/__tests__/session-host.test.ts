@@ -2,6 +2,7 @@ import { EXAMPLES, exampleSource } from '@simten/core/examples';
 import { executeCircuitCode } from '@simten/core/internal';
 import { exportVerilog } from '@simten/core/verilog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { STREAM_MAX_WANT, type StreamChunk } from '../protocol.js';
 import { type HostClock, SAMPLE_STATE_MS } from '../session-host.js';
 import { ADDER, COUNTER, D_LATCH, expectType, startHost } from './helpers.js';
 
@@ -720,6 +721,136 @@ describe('scan and sample', () => {
       'failed',
     );
     expect(res.error).toMatch(/^sample: no port 'nope'/);
+  });
+});
+
+describe('stream', () => {
+  /** A counting session streaming `count` into a channel this end reads. */
+  async function streamCounter(options: Parameters<typeof startHost>[0] = {}) {
+    const host = startHost(options);
+    await host.call({ type: 'compile', compile: 'c1', source: COUNTER });
+    await host.call({ type: 'open', session: 's1', compile: 'c1', circuit: 'Counter', history: 0 });
+    await host.call({ type: 'set', session: 's1', values: { en: 1 } });
+    const channel = new MessageChannel();
+    const chunks: number[][] = [];
+    const arrived: (() => void)[] = [];
+    channel.port2.onmessage = (event: MessageEvent<StreamChunk>) => {
+      chunks.push([...event.data.values]);
+      arrived.shift()?.();
+    };
+    const started = await host.call({
+      type: 'stream',
+      session: 's1',
+      port: 'count',
+      sink: channel.port1,
+    });
+    /** Ask for `want` ticks and wait for the chunk. */
+    const next = (want: number) =>
+      new Promise<number[]>((resolve) => {
+        arrived.push(() => resolve(chunks.at(-1) ?? []));
+        channel.port2.postMessage({ want });
+      });
+    /** Ask for `want` ticks after setting `inputs`, and wait for whatever comes back. */
+    const nextWith = (want: number, inputs: Record<string, number>) =>
+      new Promise<StreamChunk>((resolve) => {
+        const before = channel.port2.onmessage;
+        channel.port2.onmessage = (event: MessageEvent<StreamChunk>) => {
+          channel.port2.onmessage = before;
+          resolve(event.data);
+        };
+        channel.port2.postMessage({ want, inputs });
+      });
+    /** Post something and give the host time to answer, for things that get no chunk. */
+    const ignored = async (message: unknown) => {
+      const before = chunks.length;
+      channel.port2.postMessage(message);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return chunks.length === before;
+    };
+    // In Node, don't keep the test process alive for it.
+    (channel.port2 as { unref?: () => void }).unref?.();
+    return { ...host, started, next, nextWith, ignored, chunks };
+  }
+
+  it("sends the port's value after each tick, one chunk per want, in order", async () => {
+    const { started, next } = await streamCounter();
+    expectType(started, 'updated');
+    expect(await next(3)).toEqual([1, 2, 3]);
+    expect(await next(2)).toEqual([4, 5]);
+  });
+
+  it('applies a set sent between wants between their chunks', async () => {
+    const { call, next } = await streamCounter();
+    expect(await next(2)).toEqual([1, 2]);
+    await call({ type: 'set', session: 's1', values: { en: 0 } });
+    expect(await next(2)).toEqual([2, 2]);
+  });
+
+  it('sets the inputs a want carries before its ticks', async () => {
+    const { next, nextWith } = await streamCounter();
+    expect(await next(2)).toEqual([1, 2]);
+    expect([...(await nextWith(2, { en: 0 })).values]).toEqual([2, 2]);
+    expect([...(await nextWith(1, { en: 1 })).values]).toEqual([3]);
+  });
+
+  it('sets and ticks nothing for a want whose inputs do not resolve, and says why', async () => {
+    const { next, nextWith } = await streamCounter();
+    const refused = await nextWith(2, { nope: 1 });
+    expect(refused.values.length).toBe(0);
+    expect(refused.error).toMatch(/nope/);
+    expect(await next(1)).toEqual([1]);
+  });
+
+  it('ignores a want that is not a whole positive count, and caps a big one', async () => {
+    const { next, ignored } = await streamCounter();
+    const notCounts = [{ want: 'x' }, { want: 0 }, { want: 1.5 }, 'want', null];
+    const notInputs = [null, [1], { en: '1' }, { en: Number.NaN }].map((inputs) => ({
+      want: 1,
+      inputs,
+    }));
+    for (const message of [...notCounts, ...notInputs]) {
+      expect(await ignored(message)).toBe(true);
+    }
+    expect((await next(STREAM_MAX_WANT + 5)).length).toBe(STREAM_MAX_WANT);
+  });
+
+  it('pushes the state while it streams, at most every SAMPLE_STATE_MS', async () => {
+    let time = 0;
+    const clock: HostClock = {
+      now: () => time,
+      setTimeout: (callback, ms) => setTimeout(callback, ms),
+      clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    };
+    const { messages, next } = await streamCounter({ clock });
+    const frames = () => messages.filter((m) => m.type === 'updated' && m.id === undefined);
+    await next(1);
+    expect(frames()).toHaveLength(1);
+    time += SAMPLE_STATE_MS - 1;
+    await next(1);
+    expect(frames()).toHaveLength(1);
+    time += 1;
+    await next(1);
+    expect(frames()).toHaveLength(2);
+    const last = frames().at(-1);
+    expect(last?.type === 'updated' && last.state.cycle).toBe(3);
+  });
+
+  it('ends with stream-stop, restart or close', async () => {
+    for (const end of ['stream-stop', 'restart', 'close'] as const) {
+      const { call, next, ignored } = await streamCounter();
+      await next(1);
+      await call({ type: end, session: 's1' });
+      expect(await ignored({ want: 1 })).toBe(true);
+    }
+  });
+
+  it('rejects a port that is not there', async () => {
+    const { call } = await openCounter();
+    const res = expectType(
+      await call({ type: 'stream', session: 's1', port: 'nope', sink: new MessageChannel().port1 }),
+      'failed',
+    );
+    expect(res.error).toMatch(/^stream: no port 'nope'/);
   });
 });
 

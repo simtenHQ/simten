@@ -17,7 +17,14 @@
  */
 
 export { SandboxError, type SandboxErrorCode } from './errors.js';
-export type { CompileId, SessionId, SessionUpdate } from './protocol.js';
+export {
+  type CompileId,
+  type SessionId,
+  type SessionUpdate,
+  STREAM_MAX_WANT,
+  type StreamChunk,
+  type StreamWant,
+} from './protocol.js';
 export {
   type Compiled,
   iframeTransport,

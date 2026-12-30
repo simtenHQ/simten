@@ -17,7 +17,7 @@
  * ```
  */
 
-import type { SandboxMessage, SessionRequest } from './protocol.js';
+import { type SandboxMessage, type SessionRequest, transferablesOf } from './protocol.js';
 import { SandboxClient, type SandboxTransport } from './sandbox-client.js';
 import { SessionHost, type SessionHostOptions } from './session-host.js';
 
@@ -43,7 +43,7 @@ export function inProcessSandbox(options: InProcessSandboxOptions = {}): Sandbox
       setTimeout(() => receive({ type: 'ready' }), 0);
     },
     send(request: SessionRequest) {
-      const copy = structuredClone(request);
+      const copy = structuredClone(request, { transfer: transferablesOf(request) });
       setTimeout(() => host?.handle(copy), 0);
     },
     close() {
