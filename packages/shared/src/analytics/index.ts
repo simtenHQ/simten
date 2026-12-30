@@ -59,6 +59,11 @@ export interface Events {
     /** Which submission this is, this visit. */
     attempt: number;
     seconds: number;
+    /**
+     * Switches flipped on the level's canvas this visit, before this submit.
+     * Not counted inside an opened node.
+     */
+    flips: number;
   };
   level_passed: { level: string; attempts: number; seconds: number; gates: number };
   /** A level's stuck hint shown, asked for or after failed submits (apps/game/src/game/stuck.ts). */
