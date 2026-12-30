@@ -289,6 +289,8 @@ function PlayLevel({ level }: { level: Level }) {
   const visit = useRef({
     opened: 0,
     attempts: 0,
+    /** Switches flipped on the canvas this visit: did they try it before submitting? */
+    flips: 0,
     edited: false,
     /** The ways the code has been changed this visit, each counted once. */
     editedVia: new Set<EditVia>(),
@@ -301,6 +303,7 @@ function PlayLevel({ level }: { level: Level }) {
     visit.current = {
       opened: performance.now(),
       attempts: 0,
+      flips: 0,
       edited: false,
       editedVia: new Set(),
       passed: false,
@@ -601,11 +604,12 @@ function PlayLevel({ level }: { level: Level }) {
   const codeSize = levelOne ? '35%' : '45%';
   const canvasSize = levelOne ? '65%' : '55%';
   const { onFlip } = guideAt;
-  // Flipping a switch on the canvas moves the guide along.
+  // Flipping a switch on the canvas moves the guide along, and is counted.
   const canvasActions = useMemo(
     () => ({
       ...actions,
       toggle: (name: string) => {
+        visit.current.flips++;
         onFlip(name);
         return actions.toggle(name);
       },
@@ -643,6 +647,7 @@ function PlayLevel({ level }: { level: Level }) {
         failure: verdict.status === 'fail' ? verdict.failure.kind : undefined,
         attempt,
         seconds: secondsSince(visit.current.opened),
+        flips: visit.current.flips,
       });
       if (verdict.status === 'pass') {
         visit.current.passed = true;
