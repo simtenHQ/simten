@@ -15,6 +15,14 @@
 import type { GradeResult, Level } from './types';
 
 /**
+ * A value as the sentence shows it: a multi-bit signal gets its bits too,
+ * padded to its width, so 7 on a 4-bit bus reads `7 (0111)`.
+ */
+function shown(value: number, width = 1): string {
+  return width > 1 ? `${value} (${value.toString(2).padStart(width, '0')})` : `${value}`;
+}
+
+/**
  * A compile error as the player reads it: the compiler prefixes validation
  * errors with the circuit's name, and only what follows is any use.
  */
@@ -31,11 +39,14 @@ export function explain(result: GradeResult | null, level: Level): string | null
   switch (f.kind) {
     case 'vector': {
       const inputs = Object.entries(f.vector.inputs)
-        .map(([name, value]) => `${name} = ${value}`)
+        .map(([name, value]) => `${name} = ${shown(value, f.widths[name])}`)
         .join(', ');
       const wrong = Object.entries(f.vector.expect)
         .filter(([port, want]) => f.actual[port] !== want)
-        .map(([port, want]) => `${port} should be ${want} but your circuit gives ${f.actual[port]}`)
+        .map(
+          ([port, want]) =>
+            `${port} should be ${shown(want, f.widths[port])} but your circuit gives ${shown(f.actual[port], f.widths[port])}`,
+        )
         .join(', and ');
       // On a sequential level the step is what tells two identical rows apart.
       if (level.sequential) {

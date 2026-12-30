@@ -179,8 +179,16 @@ export type GradeFailure =
    * A vector came out wrong: the first one, not all of them. `index` is its
    * position in `level.vectors`. On a sequential level the same inputs can
    * appear at several steps, so the inputs alone do not say which step failed.
+   * `widths` is how many bits each of the level's signals carries, so a
+   * multi-bit value can be shown in binary too.
    */
-  | { kind: 'vector'; index: number; vector: Vector; actual: Record<string, number> };
+  | {
+      kind: 'vector';
+      index: number;
+      vector: Vector;
+      actual: Record<string, number>;
+      widths: Record<string, number>;
+    };
 
 export type GradeResult =
   | { status: 'pass'; gates: number }
