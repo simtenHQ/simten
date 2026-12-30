@@ -66,7 +66,7 @@ describe('a wrong output', () => {
     // The stub as given: nothing wired, so r0 is never loaded.
     const result = await grade(sandbox, cpu, cpu.stub);
     expect(explain(result, cpu)).toBe(
-      'At step 1 (LOAD r0, 5), r0 should be 5 but your circuit gives 0.',
+      'At step 1 (LOAD r0, 5), r0 should be 5 (0101) but your circuit gives 0 (0000).',
     );
   });
 
@@ -74,6 +74,33 @@ describe('a wrong output', () => {
     const not = level('not');
     const result = await grade(sandbox, not, UNFINISHED_NOT);
     expect(explain(result, not)).toBe('With a = 0, result should be 1 but your circuit gives 0.');
+  });
+
+  it('shows the bits of a bus, padded to its width', async () => {
+    const buses = level('buses');
+    // The stub as given: nothing in the middle, so out stays 0.
+    const result = await grade(sandbox, buses, buses.stub);
+    expect(explain(result, buses)).toBe(
+      'With a = 0 (0000), out should be 15 (1111) but your circuit gives 0 (0000).',
+    );
+  });
+
+  it('gives a bus port its width as a top-level port too', async () => {
+    const ported: Level = {
+      ...level('buses'),
+      target: 'Ported',
+      allowed: ['Not'],
+      vectors: [{ inputs: { a: 0 }, expect: { out: 7 } }],
+    };
+    const source = `export const Ported = circuit('Ported', {
+  inputs: { a: bus(4) },
+  outputs: { out: bus(4) },
+  connect: ({ inputs, outputs }) => [inputs.a.to(outputs.out)],
+});`;
+    const result = await grade(sandbox, ported, source);
+    expect(explain(result, ported)).toBe(
+      'With a = 0 (0000), out should be 7 (0111) but your circuit gives 0 (0000).',
+    );
   });
 });
 

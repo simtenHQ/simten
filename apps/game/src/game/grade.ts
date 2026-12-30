@@ -18,7 +18,7 @@
  * level solvable runs exactly the code that grades the player.
  */
 
-import type { CircuitIR, FlatCircuit } from '@simten/core/internal';
+import type { CircuitIR, FlatCircuit, PortType } from '@simten/core/internal';
 import { createDefinitions, elaborate } from '@simten/core/internal';
 import type { Compiled, SandboxClient, SimulationClient } from '@simten/sandbox';
 import type { GradeFailure, GradeResult, Level } from './types';
@@ -148,11 +148,53 @@ function countGates(flat: FlatCircuit, allowed: string[]): number {
 
 const fail = (failure: GradeFailure): GradeResult => ({ status: 'fail', failure });
 
+const bits = (port: { portType: PortType } | undefined): number | undefined =>
+  port && (port.portType.kind === 'bus' ? port.portType.width : 1);
+
+/**
+ * How many bits one of the level's signals carries. Like `exposes`, a signal is
+ * a top-level port or a node of that name: an input node's width is its `out`,
+ * a display node's is its `in`.
+ */
+function signalWidth(
+  flat: FlatCircuit,
+  name: string,
+  side: 'inputs' | 'outputs',
+): number | undefined {
+  const top = side === 'inputs' ? flat.topLevelInputs : flat.topLevelOutputs;
+  const port = top.find((p) => p.name === name);
+  if (port) return bits(port);
+  const node = flat.nodeMap.get(name);
+  return side === 'inputs'
+    ? bits(node?.outputs[0])
+    : bits(node?.inputs.find((p) => p.name === 'in'));
+}
+
+/** The width of every signal the level names, for the wrong-output message. */
+function signalWidths(flat: FlatCircuit, level: Level): Record<string, number> {
+  const widths: Record<string, number> = {};
+  const sides = [
+    [level.inputs, 'inputs'],
+    [level.outputs, 'outputs'],
+  ] as const;
+  for (const [names, side] of sides) {
+    for (const name of names) {
+      const width = signalWidth(flat, name, side);
+      if (width !== undefined) widths[name] = width;
+    }
+  }
+  return widths;
+}
+
 /**
  * Play the level's vectors on an open session: the verdict on the truth table,
  * or null when every row matches.
  */
-async function runVectors(session: SimulationClient, level: Level): Promise<GradeResult | null> {
+async function runVectors(
+  session: SimulationClient,
+  level: Level,
+  widths: Record<string, number>,
+): Promise<GradeResult | null> {
   for (const [index, vector] of level.vectors.entries()) {
     // One request for the whole vector, ports and switches alike: written one
     // at a time, a latch would see the switches change in order and could
@@ -182,7 +224,7 @@ async function runVectors(session: SimulationClient, level: Level): Promise<Grad
       actual[port] = got;
       if (got !== want) wrong = true;
     }
-    if (wrong) return fail({ kind: 'vector', index, vector, actual });
+    if (wrong) return fail({ kind: 'vector', index, vector, actual, widths });
   }
   return null;
 }
@@ -228,7 +270,7 @@ export async function grade(
     // ── 4. the truth table ──
     // By name, so a helper defined after the target is never what's graded.
     session = await sandbox.open({ compiled, circuit: target.name }, { history: 0 });
-    const failed = await runVectors(session, level);
+    const failed = await runVectors(session, level, signalWidths(flat, level));
     if (failed) return failed;
 
     return { status: 'pass', gates: countGates(flat, level.allowed) };

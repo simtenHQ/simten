@@ -906,6 +906,8 @@ export default circuit('Mux2', {
     inputs: ['a'],
     outputs: ['out'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      'The Splitter hands you the bits one by one. What could each go through before the Combiner?',
     stub: `// A bus is several bits on one wire. a carries a 4-bit
 // number, 0 to 15, and out shows one.
 //
@@ -949,7 +951,7 @@ export default circuit('Invert4', {
     par: 4,
     outro: {
       headline: 'Numbers on wires',
-      body: 'From here on, numbers travel on one wire, and you split them wherever you need the bits. When you need the same wire four times, a node can be a list, like Array.from({ length: 4 }, () => Not), and connect can loop over it.',
+      body: 'A bus carries a whole number on one wire. From here on, numbers travel as buses, and single wires carry on-off signals like carry and enable.',
     },
   },
 
@@ -1006,6 +1008,10 @@ export default circuit('Majority3', {
     stub: `// Every gate you have takes two inputs. A gate's output can
 // be another gate's input, though, so two-input gates can
 // add up to wider ones.
+//
+// Several copies of the same node? A node can be a list, like
+// \`Array.from({ length: 3 }, () => And)\`, and connect can loop
+// over it.
 
 export default circuit('Gates4', {
   nodes: {
