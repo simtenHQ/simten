@@ -20,7 +20,12 @@
  * those to itself.
  */
 
-import { createRelay, type WorkerRequest, type WorkerResponse } from '@simten/sandbox/host';
+import {
+  createRelay,
+  transferablesOf,
+  type WorkerRequest,
+  type WorkerResponse,
+} from '@simten/sandbox/host';
 import { createParentChannel, reportedParentOrigin } from './parent-channel';
 
 // Only the embedding page may send requests, and responses go only to its
@@ -42,7 +47,8 @@ const relay = createRelay({
     worker.onmessage = (e: MessageEvent) => receive(e.data as WorkerResponse);
     worker.onerror = (e) => console.error('[sandbox worker error]', e);
     return {
-      post: (request) => worker.postMessage(request),
+      // A stream's port goes on to the worker, which writes its values there.
+      post: (request) => worker.postMessage(request, transferablesOf(request)),
       terminate: () => worker.terminate(),
     };
   },

@@ -12,6 +12,12 @@
  * started; the oldest in-flight request fails `timed-out`, the rest
  * `restarted`.
  *
+ * A `stream` owes nothing once it has started: its chunks go straight to the
+ * page's port, not through here, and a consumer that stops asking (an audio
+ * context suspended in a hidden tab) is not a hang. A consumer that asks and
+ * hears nothing starts a new stream instead, and that request is timed like
+ * any other.
+ *
  * Replay. The relay remembers every live compile by id and every open
  * session's `open` request. After a restart it replays them into the new
  * worker, compiles first, sessions at cycle 0 with history cleared and

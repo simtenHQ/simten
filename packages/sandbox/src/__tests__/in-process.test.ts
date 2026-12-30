@@ -3,8 +3,9 @@
 import { executeCircuitCode } from '@simten/core/internal';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inProcessSandbox } from '../in-process.js';
+import type { StreamChunk } from '../protocol.js';
 import type { SandboxClient } from '../sandbox-client.js';
-import { D_LATCH } from './helpers.js';
+import { COUNTER, D_LATCH } from './helpers.js';
 
 const open: SandboxClient[] = [];
 afterEach(() => {
@@ -44,6 +45,22 @@ const Sum3 = circuit('Sum3', {
     );
     expect(sim.getState().ports.get('sum')).toBe(1);
     expect(sim.getState().ports.get('carry_out')).toBe(1);
+  });
+
+  it('streams a port through the client into a channel the page made', async () => {
+    const client = inProcessSandbox();
+    open.push(client);
+    const sim = await client.open({ compiled: await client.compile(COUNTER), circuit: 'Counter' });
+    await sim.set({ en: 1 });
+    const { port1, port2 } = new MessageChannel();
+    (port2 as { unref?: () => void }).unref?.();
+    await sim.stream('count', port1);
+    const chunk = new Promise<number[]>((resolve) => {
+      port2.onmessage = (event: MessageEvent<StreamChunk>) => resolve([...event.data.values]);
+    });
+    port2.postMessage({ want: 4 });
+    expect(await chunk).toEqual([1, 2, 3, 4]);
+    port2.close();
   });
 
   it('runs source through the given execute', async () => {

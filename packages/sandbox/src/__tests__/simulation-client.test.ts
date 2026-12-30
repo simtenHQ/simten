@@ -9,7 +9,12 @@ import { bit, bus, circuit } from '@simten/core';
 import { And, Switch } from '@simten/core/std';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SandboxError } from '../errors.js';
-import type { SessionRequest, WorkerRequest } from '../protocol.js';
+import {
+  type SessionRequest,
+  type StreamChunk,
+  transferablesOf,
+  type WorkerRequest,
+} from '../protocol.js';
 import { createRelay } from '../relay.js';
 import { portTransport, SandboxClient, type SandboxTransport } from '../sandbox-client.js';
 import { SessionHost } from '../session-host.js';
@@ -85,7 +90,9 @@ function startSandbox(options: SandboxOptions = {}) {
             return;
           }
           arrived.set(request.id, yields);
-          const copy = structuredClone(request) as SessionRequest;
+          const copy = structuredClone(request, {
+            transfer: transferablesOf(request),
+          }) as SessionRequest;
           setTimeout(() => alive() && host.handle(copy), 0);
         },
         terminate: () => {
@@ -475,6 +482,33 @@ describe('a watchdog restart', () => {
     await until(sim, (s) => s.status === 'restarted');
     expect(workers()).toBe(2);
     expect(sim.getState()).toMatchObject({ status: 'restarted', isRunning: false, cycle: 0 });
+  });
+
+  it("doesn't watch a stream, so a consumer that stalls starts a new one, which it does watch", async () => {
+    const { client, workers, stick } = startSandbox({ timeoutMs: 200 });
+    const sim = await openCounter(client);
+    const first = new MessageChannel();
+    (first.port2 as { unref?: () => void }).unref?.();
+    await sim.stream('count', first.port1);
+    const chunk = new Promise<StreamChunk>((resolve) => {
+      first.port2.onmessage = (event: MessageEvent<StreamChunk>) => resolve(event.data);
+    });
+    first.port2.postMessage({ want: 2 });
+    expect([...(await chunk).values]).toEqual([1, 2]);
+
+    // A stream nobody is asking from owes nothing: an AudioContext suspended
+    // in a hidden tab must not get its worker restarted.
+    await delay(400);
+    expect(sim.getState().status).toBe('open');
+
+    // A hung cycle: wants go unanswered, so the consumer asks for a new
+    // stream, and that request is what the watchdog times.
+    stick();
+    const second = new MessageChannel();
+    const restarted = sim.stream('count', second.port1).catch((e: unknown) => e);
+    expect(((await restarted) as SandboxError).code).toBe('timed-out');
+    await until(sim, (s) => s.status === 'restarted');
+    expect(workers()).toBe(2);
   });
 });
 
