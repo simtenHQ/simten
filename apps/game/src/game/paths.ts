@@ -15,20 +15,12 @@ export const OLD_HOST = 'play.simten.dev';
 
 /**
  * Level ids that have been renamed, old to new. A level's id is its URL, so
- * each rename left the old address in search results and shared links (Google
- * still sends visitors to `/first-wire`). Add a line here whenever an id
- * changes; a level dropped with no successor is left to the not-found page.
+ * a rename leaves the old address in search results and shared links (old
+ * posts still bring visitors to `/first-wire`). Older renames, like
+ * `or-from-nand` and `latch`, get no visits, so they are left to the
+ * not-found page. Add a line here when an old address shows up again.
  */
-export const RENAMED_LEVELS: ReadonlyMap<string, string> = new Map([
-  ['first-wire', 'nand'],
-  ['not-from-nand', 'not'],
-  ['and-from-nand', 'and'],
-  ['or-from-nand', 'or'],
-  ['nor-from-nand', 'nor'],
-  ['xor-from-nand', 'xor'],
-  ['xnor-from-nand', 'xnor'],
-  ['latch', 'sr-latch'],
-]);
+export const RENAMED_LEVELS: ReadonlyMap<string, string> = new Map([['first-wire', 'nand']]);
 
 /** The renamed level an old path (`/<old id>` or `${MAP_PATH}/<old id>`) is for. */
 function renamedLevel(pathname: string): string | undefined {
