@@ -227,6 +227,21 @@ describe('AddNodeButton', () => {
     expect(portsOf('Not')).toBe('in → out');
   });
 
+  it('adds to the fallback source when there is no editor', () => {
+    const setSource = vi.fn();
+    render(
+      <AddNodeButton
+        editor={createRef<CodeEditorHandle>()}
+        sections={[['Nand']]}
+        fallback={{ source: STUB, setSource }}
+      />,
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Nand/ }));
+    expect(setSource).toHaveBeenCalledTimes(1);
+    expect(setSource.mock.calls[0][0]).toContain('nand1: Nand');
+  });
+
   it('is disabled with no circuits to offer', () => {
     const { ref } = fakeEditor(STUB);
     render(<AddNodeButton editor={ref} sections={[[]]} />);

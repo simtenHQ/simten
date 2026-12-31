@@ -23,7 +23,7 @@ import {
 import { DraggablePart, NodePicture, usePartDrag } from '../canvas/PartDrop';
 import type { CodeEditorHandle } from './CodeEditor';
 import { insertNode } from './insert-node';
-import { EditProblem, useSourceEdits } from './useSourceEdits';
+import { EditProblem, type SourceState, useSourceEdits } from './useSourceEdits';
 
 /** How big the menu draws each circuit, against the canvas's own size. */
 const PICTURE_SCALE = 0.45;
@@ -52,6 +52,8 @@ export interface AddNodeButtonProps {
   into?: string;
   /** Called after a node is added. */
   onAdded?: (added: NodeAdded) => void;
+  /** What to change when there's no editor, as in `useSourceEdits`. */
+  fallback?: SourceState;
 }
 
 /**
@@ -75,9 +77,13 @@ function portsOf(definitions: CircuitDefinitions | null | undefined, circuit: st
  */
 export function useAddNode(
   editor: RefObject<CodeEditorHandle | null>,
-  { into, onAdded }: { into?: string; onAdded?: (added: NodeAdded) => void } = {},
+  {
+    into,
+    onAdded,
+    fallback,
+  }: { into?: string; onAdded?: (added: NodeAdded) => void; fallback?: SourceState } = {},
 ) {
-  const { problem, run } = useSourceEdits(editor);
+  const { problem, run } = useSourceEdits(editor, fallback);
   // `into` here wins over the hook's, for a page that adds where a part was dropped.
   const add = useCallback(
     (circuit: string, at: { into?: string } = {}): NodeAdded | null => {
@@ -102,10 +108,11 @@ export function AddNodeButton({
   definitions,
   into,
   onAdded,
+  fallback,
 }: AddNodeButtonProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const { problem, add: addNode } = useAddNode(editor, { into, onAdded });
+  const { problem, add: addNode } = useAddNode(editor, { into, onAdded, fallback });
   const list = useRef<HTMLDivElement>(null);
   // A part dragged out of the menu: it fades while the part is carried, and
   // closes once it's let go, wherever that was.

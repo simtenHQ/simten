@@ -368,7 +368,8 @@ function PlayLevel({ level }: { level: Level }) {
   const editor = useRef<CodeEditorHandle>(null);
   // Wires drawn or deleted on the canvas, written into the code as `.to(…)`.
   // Without an editor (Monaco failed to load), straight into `source`.
-  const wiring = useSourceEdits(editor, { source, setSource });
+  const noEditor = useMemo(() => ({ source, setSource }), [source]);
+  const wiring = useSourceEdits(editor, noEditor);
   const [editorFailed, setEditorFailed] = useState(false);
   useEffect(() => {
     monacoLoader.init().catch(() => setEditorFailed(true));
@@ -726,7 +727,7 @@ function PlayLevel({ level }: { level: Level }) {
     };
   }, [source, compiledCircuits, compiledDefinitions, level.allowed]);
   // A part dragged out of the Add node menu onto the canvas stays where it's let go.
-  const { add: addNode, problem: dropProblem } = useAddNode(editor);
+  const { add: addNode, problem: dropProblem } = useAddNode(editor, { fallback: noEditor });
   const dropPart = useCallback(
     (circuit: string, _point: CanvasPoint, into: EditAt) => {
       const added = addNode(circuit, { into: into.circuit });
@@ -943,6 +944,7 @@ function PlayLevel({ level }: { level: Level }) {
                         <div className="flex min-w-0 items-center gap-2">
                           <AddNodeButton
                             editor={editor}
+                            fallback={noEditor}
                             into={at.circuit}
                             sections={menuFor(at.circuit)}
                             definitions={preview.state.definitions}
