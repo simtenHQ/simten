@@ -1269,6 +1269,7 @@ export default circuit('Parity4', {
     inputs: ['a', 'b'],
     outputs: ['sum', 'carry'],
     allowed: ARITHMETIC_GATES,
+    stuckHint: 'Look at the sum row in the truth table. Have you built a gate that gives that?',
     stub: `// Adding two bits gives 0, 1 or 2, and 2 does not fit in
 // one bit, so the answer needs two leds.
 //
@@ -1295,8 +1296,8 @@ export default circuit('HalfAdder', {
     ],
     par: 2,
     outro: {
-      headline: 'That is addition',
-      body: 'Sum is XOR, carry is AND. Half an adder, because it cannot take a carry coming in.',
+      headline: "That's addition",
+      body: '1 + 1 is 10 in binary: carry 1, sum 0. Adding longer numbers, each column also takes the carry from the column before. Try it out in the next level.',
     },
   },
 
