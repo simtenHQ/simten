@@ -671,7 +671,9 @@ function PlayLevel({ level }: { level: Level }) {
           gates: verdict.gates,
         });
       }
-      if (verdict.status !== 'pass') setFailed((n) => n + 1);
+      // Fails after a pass are someone trying for fewer gates, not someone
+      // stuck, so they don't count towards the stuck hint.
+      if (verdict.status !== 'pass' && !visit.current.passed) setFailed((n) => n + 1);
       setResult(verdict);
       setCompleteDismissed(false);
       // The verdict shows in the spec panel.

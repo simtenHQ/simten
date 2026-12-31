@@ -1834,6 +1834,8 @@ export default circuit('Counter2', {
     inputs: ['load', 'd'],
     outputs: ['q'],
     allowed: MEMORY_GATES,
+    stuckHint:
+      'Each bit needs a flip-flop and a Mux2. Which Mux2 input should the flip-flop come back to?',
     sequential: true,
     stub: `// Your multiplexer, finished, below.
 
@@ -1845,8 +1847,9 @@ ${MUX2}
 // input every tick, so to keep a bit, feed it its own q. To load,
 // feed it the new bit instead. A Mux2 picks which, with load.
 //
-// Build one bit as its own circuit(), with load and d in and q
-// out. Then the register is four of them.
+// Place a flip-flop and a Mux2 for each bit on the canvas and
+// wire them up. If you'd rather type, build one bit as its own
+// circuit(), with load and d in and q out, and use it four times.
 
 export default circuit('Register4', {
   nodes: {
@@ -1894,6 +1897,7 @@ export default circuit('Register4', {
     inputs: ['write', 'wsel', 'asel', 'bsel', 'd'],
     outputs: ['a', 'b'],
     allowed: MEMORY_GATES,
+    stuckHint: 'When should register 1 load? Register 0 is the same, with `wsel` the other way.',
     sequential: true,
     stub: `// Your register, finished, below.
 
@@ -1910,9 +1914,13 @@ ${REGISTER4}
 //
 // There are two ways out, a and b, each picking a register with
 // its own select, so you can read both at once. Picking between
-// two 4-bit numbers is four of your Mux2s side by side: build that
-// as its own circuit(), then use it once for each way out. Its
-// ports can carry numbers, like inputs: { a: bus(4), b: bus(4) }.
+// two 4-bit numbers takes a Mux2 per bit: r0Bits and r1Bits split
+// the registers into bits, and aBits and bBits join the picked
+// bits back up for a and b.
+//
+// If you'd rather type, build four Mux2s side by side as their own
+// circuit() and use it once for each way out. Its ports can carry
+// numbers, like inputs: { a: bus(4), b: bus(4) }.
 
 export default circuit('RegFile2', {
   nodes: {
@@ -1923,8 +1931,12 @@ export default circuit('RegFile2', {
     d: Input({ width: 4 }),
     a: HexDisplay({ width: 4 }),
     b: HexDisplay({ width: 4 }),
+    r0Bits: Splitter({ width: 4 }),
+    r1Bits: Splitter({ width: 4 }),
+    aBits: Combiner({ width: 4 }),
+    bBits: Combiner({ width: 4 }),
   },
-  connect: ({ nodes: { write, wsel, asel, bsel, d, a, b } }) => [
+  connect: ({ nodes: { write, wsel, asel, bsel, d, a, b, r0Bits, r1Bits, aBits, bBits } }) => [
     //
   ],
 });
@@ -1962,6 +1974,8 @@ export default circuit('RegFile2', {
     inputs: ['jump', 'a'],
     outputs: ['pc'],
     allowed: MEMORY_GATES,
+    stuckHint:
+      'Each bit needs a flip-flop and a Mux2 to choose between counting and `a`. Where does each half adder get its carry from?',
     sequential: true,
     stub: `// Your multiplexer and half adder, finished, below.
 
@@ -1978,7 +1992,8 @@ ${HALF_ADDER}
 // Adding 1 flips bit 0 every tick (its flip-flop's q_bar is the
 // flipped bit). Each bit above adds the carry from the bit below,
 // which is what a half adder does. Bits 1 to 3 all work the same
-// way, so one of them makes a good circuit() of its own.
+// way: place them on the canvas, or if you'd rather type, make one
+// a circuit() of its own and use it three times.
 
 export default circuit('ProgramCounter4', {
   nodes: {
@@ -2053,12 +2068,16 @@ ${SUBTRACT4}
 // Work out all four answers at once, whatever op says, then let
 // op1 op0 pick one.
 //
-// Adder4 and Subtract4 take whole numbers. For AND, OR and the
-// picking, build your own circuits: a circuit() that ANDs two 4-bit
+// Adder4 and Subtract4 take whole numbers. AND, OR and the
+// picking work a bit at a time: aBits and bBits split a and b,
+// sumBits and diffBits split the adder's and subtractor's answers,
+// and rBits joins the result back up for r. Each bit then needs an
+// And, an Or and a Mux4.
+//
+// If you'd rather type, build a circuit() that ANDs two 4-bit
 // numbers bit by bit, one that ORs them, and one that picks one of
-// four numbers (a Mux4 for each bit). Their ports can carry
-// numbers, like inputs: { a: bus(4), b: bus(4) }. Then the ALU
-// is five nodes.
+// four numbers. Their ports can carry numbers, like
+// inputs: { a: bus(4), b: bus(4) }. Then the ALU is five nodes.
 
 export default circuit('Alu4', {
   nodes: {
@@ -2067,8 +2086,15 @@ export default circuit('Alu4', {
     a: Input({ width: 4 }),
     b: Input({ width: 4 }),
     r: HexDisplay({ width: 4 }),
+    aBits: Splitter({ width: 4 }),
+    bBits: Splitter({ width: 4 }),
+    sumBits: Splitter({ width: 4 }),
+    diffBits: Splitter({ width: 4 }),
+    rBits: Combiner({ width: 4 }),
   },
-  connect: ({ nodes: { op1, op0, a, b, r } }) => [
+  connect: ({ nodes: { op1, op0, a, b, r, aBits, bBits, sumBits, diffBits, rBits } }) => [
+    a.out.to(aBits.in),
+    b.out.to(bBits.in),
     //
   ],
 });
@@ -2302,8 +2328,8 @@ const Control = circuit('Control', {
   ],
 });
 
-// regs shows register asel on a and bsel on b. choose is your
-// BusMux2 from Register File: a when sel is 0, b when sel is 1.
+// regs shows register asel on a and bsel on b. choose is a
+// BusMux2: a when sel is 0, b when sel is 1.
 export default circuit('Cpu4', {
   nodes: {
     i: Input({ width: 8 }),
