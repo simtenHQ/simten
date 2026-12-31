@@ -655,7 +655,7 @@ export default circuit('And2', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And'],
-    stuckHint: "Try flipping a gate's inputs.",
+    stuckHint: "Try negating a gate's inputs.",
     stub: `// From here on, you add the gates yourself. Press + Add node on the
 // canvas, or type each gate into nodes and add its name to connect.
 
@@ -720,7 +720,7 @@ export default circuit('Nor1', {
     par: 2,
     outro: {
       headline: 'Four gates deep',
-      body: 'XOR is next. It takes more thought than the others.',
+      body: 'XOR is next.',
     },
   },
 
@@ -734,9 +734,7 @@ export default circuit('Nor1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor'],
-    stub: `// No new tricks, but this one takes some thought.
-
-export default circuit('Xor1', {
+    stub: `export default circuit('Xor1', {
   nodes: {
     a: Switch,
     b: Switch,
@@ -789,7 +787,7 @@ export default circuit('Xor1', {
     par: 2,
     outro: {
       headline: 'Every gate, from one gate',
-      body: 'Six gates built from the NAND you started with. Next you turn one into a circuit you can use inside others.',
+      body: 'Six gates built from the NAND you started with. Next, a circuit that works inside another one.',
     },
   },
 
@@ -859,7 +857,7 @@ export default circuit('TestBench', {
     id: 'multiplexer',
     title: 'Multiplexer',
     tagline: 'Choose which of two signals gets through.',
-    brief: 'Send `a` to the led while `sel` is off, and `b` while it is on',
+    brief: 'Send `a` to `out` while `sel` is off, and `b` while it is on',
     target: 'Mux2',
     inputs: ['a', 'b', 'sel'],
     outputs: ['out'],
@@ -892,7 +890,7 @@ export default circuit('Mux2', {
     par: 3,
     outro: {
       headline: 'A switch made of gates',
-      body: "You'll use this whenever a circuit has to choose between values. Par is three, so if you used four, try XOR.",
+      body: "You'll use this whenever a circuit has to choose between values. It can be done in three gates. If you used four, try XOR.",
     },
   },
 
@@ -1005,13 +1003,12 @@ export default circuit('Majority3', {
     inputs: ['a', 'b', 'c', 'd'],
     outputs: ['all', 'any'],
     allowed: ARITHMETIC_GATES,
+    stuckHint: 'Get `all` right for just `a`, `b` and `c` first. What does one more gate add?',
     stub: `// Every gate you have takes two inputs. A gate's output can
 // be another gate's input, though, so two-input gates can
 // add up to wider ones.
 //
-// Several copies of the same node? A node can be a list, like
-// \`Array.from({ length: 3 }, () => And)\`, and connect can loop
-// over it.
+// Flip the switches to check before you submit.
 
 export default circuit('Gates4', {
   nodes: {
@@ -1219,7 +1216,7 @@ export default circuit('Equal4', {
     outputs: ['odd'],
     allowed: ARITHMETIC_GATES,
     stuckHint:
-      '`Xor` is 1 when one of its two inputs is on. Chain three: `a` with `b`, that with `c`, then that with `d`.',
+      'Which of your gates is 1 when an odd number of its two inputs are on? What if one input was itself that gate?',
     stub: `// There's a three-gate answer.
 
 export default circuit('Parity4', {
@@ -1272,9 +1269,6 @@ export default circuit('Parity4', {
     stuckHint: 'Look at the sum row in the truth table. Have you built a gate that gives that?',
     stub: `// Adding two bits gives 0, 1 or 2, and 2 does not fit in
 // one bit, so the answer needs two leds.
-//
-// You proved you could build these gates, so you have them
-// now.
 
 export default circuit('HalfAdder', {
   nodes: {
@@ -1354,8 +1348,8 @@ export default circuit('FullAdder', {
     ],
     par: 5,
     outro: {
-      headline: 'Full adder',
-      body: 'Chain these end to end and you can add any width.',
+      headline: 'Carry in, carry out',
+      body: 'Now a column can take the carry from the one before. Line up four and you can add two 4-bit numbers.',
     },
   },
 
@@ -1434,15 +1428,15 @@ export default circuit('Adder4', {
     inputs: ['a'],
     outputs: ['n'],
     allowed: ARITHMETIC_GATES,
+    stuckHint: 'Bit 0 always comes out as it went in. When does bit 1 change?',
     stub: `// Four bits count up to 15 and then wrap round to 0. So the
 // negative of 3 is whatever you add to 3 to get 16: that's 13.
 // This way of writing negatives is called two's complement.
 //
 // The recipe: flip every bit, then add 1.
 //
-// You could build that from NOTs and adders. It comes out much
-// smaller if you work out what the recipe does to each bit,
-// starting from bit 0.
+// It comes out much smaller if you work out what the recipe
+// does to each bit, starting from bit 0.
 
 export default circuit('Negate4', {
   nodes: {
@@ -1611,11 +1605,12 @@ export default circuit('LessThan4', {
     title: 'SR Latch',
     tagline: 'Remember a bit after the input goes away.',
     brief:
-      'Make a latch: `s` low turns `q` on, `r` low turns it off, and both high holds whatever it was last told',
+      'Make a latch: turning `s` off turns `q` on, turning `r` off turns it off, and with both on it holds whatever it was last told',
     target: 'Latch1',
     inputs: ['s', 'r'],
     outputs: ['q'],
     allowed: ['Nand'],
+    stuckHint: "Where else could a gate's output go, besides the led?",
     sequential: true,
     stub: `// The led has to remember.
 //
@@ -1624,9 +1619,10 @@ export default circuit('LessThan4', {
 // so the answer has to come back round and feed the thing
 // that produced it.
 //
-// Two gates. Both switches high means hold.
+// Two NANDs, and only NANDs. This latch works backwards: s off
+// turns q on, r off turns it off, and both on holds.
 //
-// Note: both switches low at once is the state to avoid. It
+// Note: both switches off at once is the state to avoid. It
 // forces an answer the circuit cannot hold on to, which is
 // why nothing below asks for it.
 
@@ -1662,7 +1658,7 @@ export default circuit('Latch1', {
     id: 'd-latch',
     title: 'D Latch',
     tagline: 'Store one bit, only while you allow it.',
-    brief: 'Make a D latch: `q` follows `d` while `en` is high, and holds when `en` is low',
+    brief: 'Make a D latch: `q` follows `d` while `en` is on, and holds when `en` is off',
     target: 'DLatch1',
     inputs: ['d', 'en'],
     outputs: ['q'],
@@ -1670,9 +1666,9 @@ export default circuit('Latch1', {
     sequential: true,
     stub: `// Keep your latch. Put a gate in front of each input.
 //
-// The pair you built holds when both its inputs are high. So
-// the job of the two new gates is: when \`en\` is low, force
-// both high no matter what \`d\` is, and when \`en\` is high,
+// The pair you built holds when both its inputs are on. So
+// the job of the two new gates is: when \`en\` is off, force
+// both on no matter what \`d\` is, and when \`en\` is on,
 // send \`d\` to one side and its opposite to the other.
 //
 // A NAND already gives you the opposite of something for
@@ -1726,9 +1722,8 @@ export default circuit('DLatch1', {
     intro: {
       headline: 'Sequential circuits',
       body:
-        'Everything so far has been **combinational**: the output depends only on the inputs right now. Flip one, the output follows instantly.\n\n' +
-        "A flip-flop is **sequential**. It watches a clock, a signal ticking steadily on and off, and only looks at its input at the instant the clock goes from off to on. That instant is called a rising edge. In between, it ignores its input and holds the value it captured. That's memory: your circuit can now remember something.\n\n" +
-        "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit ticks on the same edge, at the same moment.\n\n" +
+        "Try making a latch flip itself and it never stops: the moment it changes, it sees the change and flips again. A flip-flop waits for a clock. It only reads its input as the clock goes from off to on, so it changes once per tick. That's how a computer takes one step at a time.\n\n" +
+        "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit changes on the same tick.\n\n" +
         'Use the clock controls at the bottom to step one cycle at a time and watch the output change only on the tick.',
       link: {
         label: 'Sequential logic',
@@ -1737,15 +1732,15 @@ export default circuit('DLatch1', {
     },
     stub: `// A flip-flop is memory with a clock.
 //
-// Your latch followed \`d\` the whole time \`en\` was high. A D
-// flip-flop only looks at \`d\` on a clock edge, and holds it
+// Your latch followed \`d\` the whole time \`en\` was on. A D
+// flip-flop only looks at \`d\` once per tick, and holds it
 // steady until the next one, so what it stores this tick is
 // what \`d\` was last tick.
 //
 // Your latch could not do this. Wire its output back to its
-// own input and, while \`en\` was high, the loop would run as
-// fast as the gates allow. Looking once, on the edge, is what
-// turns that race into a single flip.
+// own input and, while \`en\` was on, the loop would run as
+// fast as the gates allow. Looking once per tick is what turns
+// that race into a single flip.
 //
 // \`dff.q\` is what it currently holds. \`dff.d\` is what it
 // will hold next. Give it the opposite of what it has and it
@@ -1788,12 +1783,12 @@ export default circuit('Toggle1', {
     target: 'Counter2',
     inputs: [],
     outputs: ['bit0', 'bit1'],
-    allowed: ['Nand', 'DFlipFlop'],
+    allowed: MEMORY_GATES,
+    stuckHint: 'bit0 does what your toggle did. On which ticks does bit1 change?',
     sequential: true,
-    stub: `// One clock drives every flip-flop, so bit1 cannot be clocked off
-// bit0. Both tick together, and the logic decides which one changes.
-// Work out what each \`d\` should be from what the two of them hold now.
-const Counter2 = circuit('Counter2', {
+    stub: `// Work out what each \`d\` should be from what the two of them hold now.
+
+export default circuit('Counter2', {
   nodes: {
     dff0: DFlipFlop(),
     dff1: DFlipFlop(),
@@ -1813,7 +1808,7 @@ const Counter2 = circuit('Counter2', {
       { inputs: {}, expect: { bit0: 0, bit1: 0 } },
       { inputs: {}, expect: { bit0: 1, bit1: 0 } },
     ],
-    par: 6,
+    par: 3,
     outro: {
       headline: 'It counts',
       body: "Flip-flops hold the number and logic works out the next one. A CPU's program counter is the same thing, only wider.",
@@ -2208,7 +2203,7 @@ export default circuit('Cpu4', {
     title: 'Compute',
     tagline: 'Make your CPU add, subtract, AND and OR.',
     brief:
-      'Your CPU can load. Make it calculate: give Control a `useAlu` output, and wire the ALU in, so `ADD ra, rb` leaves ra + rb in ra, and the same for `SUB`, `AND` and `OR`. This is the program it runs:',
+      "Your CPU can load. Make it calculate: finish Control's `useAlu` output, and wire the ALU in, so `ADD ra, rb` leaves ra + rb in ra, and the same for `SUB`, `AND` and `OR`. This is the program it runs:",
     target: 'Cpu4',
     inputs: ['i'],
     outputs: ['r0', 'r1'],
@@ -2360,7 +2355,7 @@ export default circuit('Cpu4', {
     title: 'Jump',
     tagline: 'Make your CPU jump, and loop.',
     brief:
-      'Your CPU so far is wired up. Finish it so it can jump: give Control a `jump` output, then wire up the program counter and LessThan. Then it runs this program, a loop that adds up Fibonacci numbers:',
+      "Your CPU so far is wired up. Make it jump: finish Control's `jump` output, then wire up the program counter and LessThan. Then it runs this program, a loop that adds up Fibonacci numbers:",
     target: 'Cpu4',
     inputs: ['i'],
     outputs: ['pc', 'r0', 'r1'],

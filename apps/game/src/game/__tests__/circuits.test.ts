@@ -31,8 +31,6 @@ describe('givenCircuits', () => {
 
   it('lists nothing when the stub only holds the circuit to write', () => {
     expect(given('nand')).toEqual([]);
-    // The counter's stub defines its target with `const` rather than
-    // `export default`; that is the player's circuit, not a given one.
     expect(given('counter')).toEqual([]);
   });
 
