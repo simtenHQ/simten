@@ -1097,11 +1097,14 @@ export default circuit('Decoder2', {
     id: 'four-way-multiplexer',
     title: 'Four-Way Multiplexer',
     tagline: 'Choose one of four signals with a 2-bit select.',
-    brief: 'Send whichever of `d0` to `d3` is numbered by `s1 s0` through to `out`',
+    brief:
+      'Send one of `d0` to `d3` to `out`. `s1 s0` is the number of the one to send: `d0` for 00, `d3` for 11',
     target: 'Mux4',
     inputs: ['d0', 'd1', 'd2', 'd3', 's1', 's0'],
     outputs: ['out'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      'Which select bit tells `d0` from `d1`? Which tells `d0` and `d1` from `d2` and `d3`?',
     numbers: { s: 'unsigned' },
     stub: `// Your multiplexer from earlier, finished, with ports so it
 // works as a node in another circuit.

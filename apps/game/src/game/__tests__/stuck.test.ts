@@ -33,6 +33,7 @@ describe('stuckHint', () => {
       'nor',
       'buses',
       'wider-gates',
+      'four-way-multiplexer',
       'parity',
       'half-adder',
       'negative-numbers',
