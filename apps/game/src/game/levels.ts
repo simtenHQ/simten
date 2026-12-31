@@ -584,8 +584,7 @@ export default circuit('Nand1', {
     allowed: ['Nand'],
     stub: `// Let's use the NAND gate from the last level to make a NOT gate.
 //
-// Each wire you draw on the canvas shows up below as a .to()
-// line, like the one already there. Watch it flash.
+// Each wire you draw on the canvas shows up below as a .to() line.
 
 export default circuit('Not1', {
   nodes: {
@@ -1912,19 +1911,14 @@ ${REGISTER_BIT}
 ${REGISTER4}
 // #endregion
 
-// Two registers, numbered 0 and 1. Each needs its own load line,
-// on only when write is on and wsel names it.
+// Each register loads when write is on and wsel picks it.
 //
-// There are two ways out, a and b, each picking a register with
-// its own select, so you can read both at once. Picking between
-// two 4-bit numbers takes a Mux2 per bit: r0Bits and r1Bits split
-// the registers into bits, and aBits and bBits join the picked
-// bits back up for a and b.
+// To read a register out, use a Mux2 on each bit. r0Bits and
+// r1Bits split the registers into bits, and aBits and bBits put
+// them back together.
 //
-// That's a lot of wiring, and typing is quicker here: build four
-// Mux2s side by side as their own circuit() and use it once for
-// each way out. Its ports can carry
-// numbers, like inputs: { a: bus(4), b: bus(4) }.
+// Or type it: put four Mux2s in a circuit() of their own and use
+// one for a and one for b. Its ports can be buses, like bus(4).
 
 export default circuit('RegFile2', {
   nodes: {
