@@ -1379,6 +1379,10 @@ ${HALF_ADDER}
 ${FULL_ADDER}
 // #endregion
 
+// Everything on the canvas is also here in the code, and the
+// two stay in step. For repeated parts like these four adders,
+// typing is often quicker than placing and wiring each one.
+//
 // One adder per bit, the same way you add on paper: start at
 // bit 0 and carry into the next column. Nothing carries into
 // bit 0, so it does not need a full adder.
