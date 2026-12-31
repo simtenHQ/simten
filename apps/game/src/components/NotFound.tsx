@@ -5,7 +5,9 @@
  * as a broken site rather than a wrong address. That matters more than usual
  * here: a level's id is its URL, so renaming one (`first-wire` became `nand`)
  * leaves the old address live in search results and in anything anyone has
- * shared, and the first Simten page those visitors see is this one.
+ * shared. Known renames forward to the level (`RENAMED_LEVELS` in
+ * src/game/paths.ts); for anything else, the first Simten page those visitors
+ * see is this one.
  *
  * So it says where they are and offers the map, which is the one page that can
  * route them anywhere else.
