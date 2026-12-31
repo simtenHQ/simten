@@ -19,7 +19,13 @@ export interface RunOptions<R> {
   focus?: boolean;
 }
 
-export function useSourceEdits(editor: RefObject<CodeEditorHandle | null>) {
+/** The source and its setter, for changes made while there's no editor (Monaco failed to load). */
+export interface SourceState {
+  source: string;
+  setSource: (next: string) => void;
+}
+
+export function useSourceEdits(editor: RefObject<CodeEditorHandle | null>, fallback?: SourceState) {
   const [problem, setProblem] = useState<string | null>(null);
 
   // A reason the last change couldn't be made goes stale once the code changes.
@@ -31,7 +37,8 @@ export function useSourceEdits(editor: RefObject<CodeEditorHandle | null>) {
 
   /**
    * Make a change to the editor's source with `make`, as one undo step, and
-   * return what it said. Null when there's no editor yet.
+   * return what it said. Without an editor it changes `fallback` instead, or
+   * returns null when there's none.
    */
   const run = useCallback(
     <R extends Attempt>(
@@ -40,8 +47,8 @@ export function useSourceEdits(editor: RefObject<CodeEditorHandle | null>) {
     ): R | null => {
       const ed = editor.current?.getEditor();
       const model = ed?.getModel();
-      if (!ed || !model) return null;
-      const before = model.getValue();
+      const before = model ? model.getValue() : fallback?.source;
+      if (before === undefined) return null;
       const r = make(before);
       if (!r.ok) {
         setProblem(r.message);
@@ -49,11 +56,15 @@ export function useSourceEdits(editor: RefObject<CodeEditorHandle | null>) {
       }
       setProblem(null);
       const done = r as Extract<R, { ok: true }>;
+      if (!ed || !model) {
+        fallback?.setSource(done.source);
+        return r;
+      }
       const added = Math.max(0, done.source.length - before.length);
       applySourceChange(ed, done, cursorAfter ? cursorAfter(done) : added, focus);
       return r;
     },
-    [editor],
+    [editor, fallback?.source, fallback?.setSource],
   );
 
   return { problem, run };

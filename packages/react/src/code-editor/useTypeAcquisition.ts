@@ -27,6 +27,18 @@ const ATA_DEBOUNCE_MS = 500;
 
 const DEFAULT_TS_CDN = 'https://cdn.jsdelivr.net/npm/typescript@5/lib/typescript.js';
 
+/**
+ * An import or require of a package, not a relative path: `from 'zod'`,
+ * `import 'x'`, `import('x')`, `require('x')`. Only then is the compiler (several
+ * MB) worth downloading. A false match in a comment just loads it.
+ */
+const PACKAGE_IMPORT = /\b(?:from|import|require)\s*\(?\s*['"][^'"./]/;
+
+/** Whether `source` imports a package, so type acquisition has anything to fetch. */
+export function importsPackage(source: string): boolean {
+  return PACKAGE_IMPORT.test(source);
+}
+
 export interface TypeAcquisitionOptions {
   /**
    * Where to load the TypeScript UMD build from. Point this at a self-hosted
@@ -119,7 +131,7 @@ export function useTypeAcquisition(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!monaco || !enabled) return;
+    if (!monaco || !enabled || !importsPackage(source)) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       getAta(monaco, typescriptCdn)
