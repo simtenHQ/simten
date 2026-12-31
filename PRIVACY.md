@@ -17,12 +17,39 @@ The details are below so you don't have to take that on faith.
 **Product analytics (PostHog, EU Cloud).** On simten.dev and app.simten.dev we record a fixed list of events, so we can see where people stop:
 
 - page views
-- in the game: a level opened (with how many levels you've solved, and whether it opened with code you'd saved), your first change to its code each way you make one, on the canvas, typed or pasted (how long after opening it, never the code), leaving a level without passing it (how long you stayed, whether you'd changed the code, how many times you'd submitted), the notice that the game needs a bigger screen, sending its link on from there (by share sheet or copied, never to whom) and its GitHub link clicked, a submission (whether it passed, failed or hit an error, such as code that doesn't compile, the grader's reason for a fail, such as a wrong output, which attempt it was, how many times you'd flipped a switch, and the time on the level), a level passed (attempts, time taken, gate count), asking for a hint with the Help panel's button, and the hint shown, whether you asked for it or it appeared after failed submissions, a Discord link clicked (on the map, in a level's header, in the Help panel or under the hint), a level reset, a node added from the Add node menu (whether it was picked or dragged onto the canvas, which circuit from the menu, such as `Nand` or `Mux2`, or just that it was one you wrote, never its name, and the time on the level), a wire drawn or deleted, or a node deleted, on the canvas (with the time on the level), and for each of those whether it was inside a circuit you'd opened, the welcome shown and which of its buttons you picked (or that you closed it), each step of a level's guide you reached and closing it early (at which step), a level's circuit opened from the map
-- on simten.dev: an example loaded, a circuit shared, Verilog exported or imported (with how many files were imported), and links clicked to the game, the docs, a blog post, GitHub or Discord, with where on the page the link was, such as the nav, the footer, the end of a blog post, the editor or a section of the homepage
-- on both: a node opened to see inside it, with how deep, where it was opened (in a level, on the map, in the editor or on another page, and which level), whether it was a built-in gate opened to show the gates it's made of, and whether its circuit is from the standard library. The circuit's name is sent only when it's from the standard library, such as `HalfAdder`; a circuit you defined yourself is sent as `custom`.
+- In the game:
+  - **Opening a level:** which level, how many you've solved, and whether you had saved code.
+  - **Your first change to a level:** whether it was on the canvas, typed or pasted, and how long after opening. Sent once for each of those ways. Never the code.
+  - **Leaving without passing:** how long you stayed, whether you'd changed the code, and how many times you'd submitted.
+  - **Submitting:** passed, failed, or an error like code that doesn't compile. For a fail, the grader's reason, like a wrong output. Also which attempt it was, how many times you'd flipped a switch, and your time on the level.
+  - **Passing:** attempts, time taken and gate count.
+  - **Hints:** asking for one with the Help panel's button, and a hint being shown, whether you asked for it or it appeared after failed submissions.
+  - **Resetting a level.**
+  - **Adding a node from the Add node menu:** whether you picked it or dragged it onto the canvas, your time on the level, and whether it was inside a circuit you'd opened. Also which circuit from the menu, like `Nand` or `Mux2`, or just that it was one you wrote. Never its name.
+  - **Editing the canvas:** a wire drawn or deleted, or a node deleted, with your time on the level and whether it was inside a circuit you'd opened.
+  - **Opening a level's circuit from the map.**
+  - **The welcome:** that it was shown, and which of its buttons you picked or that you closed it.
+  - **A level's guide:** each step you reached, and closing it early, with the step.
+  - **The bigger-screen notice:** that the game said it needs a bigger screen, and sending its link on by share sheet or copied. Never to whom.
+  - **Links:** Discord on the map, in a level's header, in the Help panel or under the hint. GitHub on the bigger-screen notice.
+- On simten.dev:
+  - **Loading an example.**
+  - **Sharing a circuit.**
+  - **Exporting Verilog.**
+  - **Importing Verilog:** how many files.
+  - **Links:** to the game, the docs, a blog post, GitHub or Discord, with where on the page the link was, like the nav, the footer, the end of a blog post, the editor or a section of the homepage.
+- On both:
+  - **Opening a node to see inside it:** how deep, and where it was opened: in a level, on the map, in the editor or on another page, and which level.
+  - **What was opened:** whether it was a built-in gate opened to show the gates it's made of, and whether its circuit is from the standard library.
+  - **The circuit's name:** sent only for the standard library, like `HalfAdder`. A circuit you defined yourself is sent as `custom`.
 - crashes in Simten's own code, with the error message and stack trace
 
-Each event also carries the app it came from, whether it was opened from a home screen icon, your country (from Cloudflare, without your IP), and what PostHog's library records about the page by default: browser, operating system, screen and window size, language and timezone. On a page opened from a link with `?ref=`, events also carry that tag: the host of the site you came from, such as `news.ycombinator.com`, or a short name we put in our own links, such as `reddit`. The tag is then taken out of the address bar. Events from our own browsers, marked with `simten:analytics:internal` (below), carry an internal flag so we can leave them out of the numbers. Events never include circuit source, node or wire names, or a share link's hash: URLs are cleaned in your browser before anything is sent, keeping only the page path and `utm_` campaign tags.
+Each event also carries the app it came from, whether it was opened from a home screen icon, your country (from Cloudflare, without your IP), and what PostHog's library records about the page by default: browser, operating system, screen and window size, language and timezone.
+
+- **Referral tag:** on a page opened from a link with `?ref=`, events carry that tag. It's the host of the site you came from, like `news.ycombinator.com`, or a short name we put in our own links, like `reddit`. The tag is then taken out of the address bar.
+- **Internal flag:** events from our own browsers, marked with `simten:analytics:internal` (below), carry a flag so we can leave them out of the numbers.
+
+Events never include circuit source, node or wire names, or a share link's hash: URLs are cleaned in your browser before anything is sent, keeping only the page path and `utm_` campaign tags.
 
 This analytics is cookieless. Nothing is stored on your device, and PostHog doesn't build a profile of you. To count unique visitors it hashes your IP address and browser with a salt that changes every day, then discards the IP, so a visit can't be linked to you or to your visits on other days. Events travel through simten.dev's own servers to PostHog's EU Cloud in Frankfurt. If your browser sends Do Not Track or Global Privacy Control, nothing is sent at all. Nor is anything sent from a browser run by automation software, such as a crawler or a test.
 
