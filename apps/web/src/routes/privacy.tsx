@@ -57,7 +57,7 @@ function PrivacyPage() {
           we record a fixed list of events, so we can see where people stop:
         </p>
         <ul>
-          <li>page views</li>
+          <li>Page views</li>
           <li>
             In the game:
             <ul>
@@ -66,9 +66,8 @@ function PrivacyPage() {
                 whether you had saved code.
               </li>
               <li>
-                <strong>Your first change to a level:</strong> whether it was on the canvas, typed
-                or pasted, and how long after opening. Sent once for each of those ways. Never the
-                code.
+                <strong>Your first change to a level, each way you make one:</strong> on the canvas,
+                typed or pasted, and how long after opening. Never the code.
               </li>
               <li>
                 <strong>Leaving without passing:</strong> how long you stayed, whether you&apos;d
@@ -147,12 +146,10 @@ function PrivacyPage() {
             On both:
             <ul>
               <li>
-                <strong>Opening a node to see inside it:</strong> how deep, and where it was opened:
-                in a level, on the map, in the editor or on another page, and which level.
-              </li>
-              <li>
-                <strong>What was opened:</strong> whether it was a built-in gate opened to show the
-                gates it&apos;s made of, and whether its circuit is from the standard library.
+                <strong>Opening a node to see inside it:</strong> how deep, where it was opened (in
+                a level, on the map, in the editor or on another page, and which level), whether it
+                was a built-in gate opened to show the gates it&apos;s made of, and whether its
+                circuit is from the standard library.
               </li>
               <li>
                 <strong>The circuit&apos;s name:</strong> sent only for the standard library, like{' '}
@@ -161,7 +158,7 @@ function PrivacyPage() {
               </li>
             </ul>
           </li>
-          <li>crashes in Simten&apos;s own code, with the error message and stack trace</li>
+          <li>Crashes in Simten&apos;s own code, with the error message and stack trace</li>
         </ul>
         <p>
           Each event also carries the app it came from, whether it was opened from a home screen

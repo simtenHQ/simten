@@ -16,10 +16,10 @@ The details are below so you don't have to take that on faith.
 
 **Product analytics (PostHog, EU Cloud).** On simten.dev and app.simten.dev we record a fixed list of events, so we can see where people stop:
 
-- page views
+- Page views
 - In the game:
   - **Opening a level:** which level, how many you've solved, and whether you had saved code.
-  - **Your first change to a level:** whether it was on the canvas, typed or pasted, and how long after opening. Sent once for each of those ways. Never the code.
+  - **Your first change to a level, each way you make one:** on the canvas, typed or pasted, and how long after opening. Never the code.
   - **Leaving without passing:** how long you stayed, whether you'd changed the code, and how many times you'd submitted.
   - **Submitting:** passed, failed, or an error like code that doesn't compile. For a fail, the grader's reason, like a wrong output. Also which attempt it was, how many times you'd flipped a switch, and your time on the level.
   - **Passing:** attempts, time taken and gate count.
@@ -39,10 +39,9 @@ The details are below so you don't have to take that on faith.
   - **Importing Verilog:** how many files.
   - **Links:** to the game, the docs, a blog post, GitHub or Discord, with where on the page the link was, like the nav, the footer, the end of a blog post, the editor or a section of the homepage.
 - On both:
-  - **Opening a node to see inside it:** how deep, and where it was opened: in a level, on the map, in the editor or on another page, and which level.
-  - **What was opened:** whether it was a built-in gate opened to show the gates it's made of, and whether its circuit is from the standard library.
+  - **Opening a node to see inside it:** how deep, where it was opened (in a level, on the map, in the editor or on another page, and which level), whether it was a built-in gate opened to show the gates it's made of, and whether its circuit is from the standard library.
   - **The circuit's name:** sent only for the standard library, like `HalfAdder`. A circuit you defined yourself is sent as `custom`.
-- crashes in Simten's own code, with the error message and stack trace
+- Crashes in Simten's own code, with the error message and stack trace
 
 Each event also carries the app it came from, whether it was opened from a home screen icon, your country (from Cloudflare, without your IP), and what PostHog's library records about the page by default: browser, operating system, screen and window size, language and timezone.
 
