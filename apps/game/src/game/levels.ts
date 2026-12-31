@@ -583,6 +583,9 @@ export default circuit('Nand1', {
     outputs: ['result'],
     allowed: ['Nand'],
     stub: `// Let's use the NAND gate from the last level to make a NOT gate.
+//
+// Each wire you draw on the canvas shows up below as a .to()
+// line, like the one already there. Watch it flash.
 
 export default circuit('Not1', {
   nodes: {
@@ -1379,10 +1382,6 @@ ${HALF_ADDER}
 ${FULL_ADDER}
 // #endregion
 
-// Everything on the canvas is also here in the code, and the
-// two stay in step. For repeated parts like these four adders,
-// typing is often quicker than placing and wiring each one.
-//
 // One adder per bit, the same way you add on paper: start at
 // bit 0 and carry into the next column. Nothing carries into
 // bit 0, so it does not need a full adder.
@@ -1922,8 +1921,9 @@ ${REGISTER4}
 // the registers into bits, and aBits and bBits join the picked
 // bits back up for a and b.
 //
-// If you'd rather type, build four Mux2s side by side as their own
-// circuit() and use it once for each way out. Its ports can carry
+// That's a lot of wiring, and typing is quicker here: build four
+// Mux2s side by side as their own circuit() and use it once for
+// each way out. Its ports can carry
 // numbers, like inputs: { a: bus(4), b: bus(4) }.
 
 export default circuit('RegFile2', {
