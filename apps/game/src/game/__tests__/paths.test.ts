@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { redirectFor } from '../paths';
+import { LEVELS as ALL_LEVELS } from '../levels';
+import { RENAMED_LEVELS, redirectFor } from '../paths';
 
 const LEVELS = new Set(['nand', 'full-adder']);
 
@@ -36,9 +37,39 @@ describe('redirectFor', () => {
     ]);
   });
 
+  it('forwards every renamed level to its new id, for good', () => {
+    for (const [old, now] of RENAMED_LEVELS) {
+      const level = `https://app.simten.dev/computer/${now}`;
+      expect(where(`https://app.simten.dev/computer/${old}`)).toEqual([301, level]);
+      expect(where(`https://app.simten.dev/${old}`)).toEqual([301, level]);
+      expect(where(`https://play.simten.dev/${old}`)).toEqual([301, level]);
+    }
+  });
+
+  it('keeps the query string when forwarding a renamed level', () => {
+    expect(where('https://app.simten.dev/first-wire?utm_source=google')).toEqual([
+      301,
+      'https://app.simten.dev/computer/nand?utm_source=google',
+    ]);
+    expect(where('https://play.simten.dev/first-wire?analytics=internal')).toEqual([
+      301,
+      'https://app.simten.dev/computer/nand?analytics=internal',
+    ]);
+  });
+
+  it('renames only to levels that exist, and never shadows one', () => {
+    const ids = new Set(ALL_LEVELS.map((l) => l.id));
+    for (const [old, now] of RENAMED_LEVELS) {
+      expect(ids.has(now), now).toBe(true);
+      expect(ids.has(old), old).toBe(false);
+    }
+  });
+
   it('serves everything else', () => {
     expect(where('https://app.simten.dev/computer')).toBeNull();
     expect(where('https://app.simten.dev/computer/nand')).toBeNull();
     expect(where('https://app.simten.dev/e/country')).toBeNull();
+    expect(where('https://app.simten.dev/computer/no-such-level')).toBeNull();
+    expect(where('https://app.simten.dev/no-such-page')).toBeNull();
   });
 });
