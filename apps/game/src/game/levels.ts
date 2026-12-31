@@ -1045,7 +1045,7 @@ export default circuit('Gates4', {
     par: 6,
     outro: {
       headline: 'Any width you like',
-      body: "Pairing a with b and c with d is faster in a real chip than a chain. You'll need this again for the equality check.",
+      body: 'Keep `all` in mind for the next level.',
     },
   },
 
