@@ -12,6 +12,7 @@
  * level for attention, and the next level is what almost everyone wants.
  */
 
+import { ctaClick } from '@simten/shared/analytics';
 import {
   Dialog,
   DialogContent,
@@ -22,8 +23,11 @@ import {
 } from '@simten/shared/primitives/dialog';
 import { Link } from '@tanstack/react-router';
 import { ALL_GATES, gatesGainedAfter } from '../game/levels';
+import { DISCORD_URL } from '../game/paths';
 import type { Level } from '../game/types';
 import { BoldText } from './BoldText';
+import { DiscordMark } from './DiscordLink';
+import { GitHubMark } from './GitHubLink';
 
 interface LevelCompleteProps {
   open: boolean;
@@ -126,6 +130,8 @@ export function LevelComplete({ open, onOpenChange, level, next }: LevelComplete
           </div>
         )}
 
+        {!next && <StayInTouch />}
+
         {/* One action. Going back to the circuit to beat par is still there,
             the dialog closes on its X, on Escape and on a click outside, but
             it does not need a button competing with the only thing most people
@@ -155,5 +161,46 @@ export function LevelComplete({ open, onOpenChange, level, next }: LevelComplete
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const STAY_LINK =
+  'inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground no-underline transition-colors hover:bg-muted';
+
+/**
+ * The end of the campaign is the one moment a player has run out of levels, so
+ * it is where asking them to keep in touch costs nothing: a star helps the next
+ * player find the game, and Discord is where new levels get announced.
+ */
+function StayInTouch() {
+  return (
+    <div className="mt-5 rounded-md border border-border p-4">
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Simten is open source. A star on GitHub helps other people find it. Join the Discord to hear
+        about new levels and updates.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a
+          href="https://github.com/simtenHQ/simten"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={ctaClick('github', 'campaign-complete')}
+          className={STAY_LINK}
+        >
+          <GitHubMark />
+          Star on GitHub
+        </a>
+        <a
+          href={DISCORD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={ctaClick('discord', 'campaign-complete')}
+          className={STAY_LINK}
+        >
+          <DiscordMark />
+          Join the Discord
+        </a>
+      </div>
+    </div>
   );
 }
