@@ -1722,8 +1722,8 @@ export default circuit('DLatch1', {
     intro: {
       headline: 'Sequential circuits',
       body:
-        'Your latches change the moment their inputs do. A flip-flop waits for a clock: it only reads its input as the clock goes from off to on, a moment called the rising edge, and holds that value until the next one.\n\n' +
-        "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit ticks on the same edge, at the same moment.\n\n" +
+        "Try making a latch flip itself and it never stops: the moment it changes, it sees the change and flips again. A flip-flop waits for a clock. It only reads its input as the clock goes from off to on, so it changes once per tick. That's how a computer takes one step at a time.\n\n" +
+        "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit changes on the same tick, at the same moment.\n\n" +
         'Use the clock controls at the bottom to step one cycle at a time and watch the output change only on the tick.',
       link: {
         label: 'Sequential logic',
