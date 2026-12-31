@@ -890,7 +890,7 @@ export default circuit('Mux2', {
     par: 3,
     outro: {
       headline: 'A switch made of gates',
-      body: "You'll use this whenever a circuit has to choose between values. Par is three, so if you used four, try XOR.",
+      body: "You'll use this whenever a circuit has to choose between values. It can be done in three gates. If you used four, try XOR.",
     },
   },
 
@@ -1658,7 +1658,7 @@ export default circuit('Latch1', {
     id: 'd-latch',
     title: 'D Latch',
     tagline: 'Store one bit, only while you allow it.',
-    brief: 'Make a D latch: `q` follows `d` while `en` is high, and holds when `en` is low',
+    brief: 'Make a D latch: `q` follows `d` while `en` is on, and holds when `en` is off',
     target: 'DLatch1',
     inputs: ['d', 'en'],
     outputs: ['q'],
@@ -1666,9 +1666,9 @@ export default circuit('Latch1', {
     sequential: true,
     stub: `// Keep your latch. Put a gate in front of each input.
 //
-// The pair you built holds when both its inputs are high. So
-// the job of the two new gates is: when \`en\` is low, force
-// both high no matter what \`d\` is, and when \`en\` is high,
+// The pair you built holds when both its inputs are on. So
+// the job of the two new gates is: when \`en\` is off, force
+// both on no matter what \`d\` is, and when \`en\` is on,
 // send \`d\` to one side and its opposite to the other.
 //
 // A NAND already gives you the opposite of something for
@@ -1722,7 +1722,7 @@ export default circuit('DLatch1', {
     intro: {
       headline: 'Sequential circuits',
       body:
-        'Your latches remember, but they change the moment their inputs do. A flip-flop is **sequential** in a stricter way: it watches a clock, a signal ticking steadily on and off, and only looks at its input at the instant the clock goes from off to on. That instant is called a rising edge. In between, it ignores its input and holds the value it captured.\n\n' +
+        'Your latches change the moment their inputs do. A flip-flop waits for a clock: it only reads its input as the clock goes from off to on, a moment called the rising edge, and holds that value until the next one.\n\n' +
         "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit ticks on the same edge, at the same moment.\n\n" +
         'Use the clock controls at the bottom to step one cycle at a time and watch the output change only on the tick.',
       link: {
@@ -1732,13 +1732,13 @@ export default circuit('DLatch1', {
     },
     stub: `// A flip-flop is memory with a clock.
 //
-// Your latch followed \`d\` the whole time \`en\` was high. A D
+// Your latch followed \`d\` the whole time \`en\` was on. A D
 // flip-flop only looks at \`d\` on a clock edge, and holds it
 // steady until the next one, so what it stores this tick is
 // what \`d\` was last tick.
 //
 // Your latch could not do this. Wire its output back to its
-// own input and, while \`en\` was high, the loop would run as
+// own input and, while \`en\` was on, the loop would run as
 // fast as the gates allow. Looking once, on the edge, is what
 // turns that race into a single flip.
 //
