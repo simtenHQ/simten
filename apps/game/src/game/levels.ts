@@ -890,7 +890,7 @@ export default circuit('Mux2', {
     par: 3,
     outro: {
       headline: 'A switch made of gates',
-      body: "You'll use this whenever a circuit has to choose between values. It can be done in three gates. If you used four, try XOR.",
+      body: "You'll use this whenever a circuit has to choose between values. The smallest uses three gates, with XOR.",
     },
   },
 
@@ -1089,7 +1089,7 @@ export default circuit('Decoder2', {
     par: 4,
     outro: {
       headline: 'One line per number',
-      body: 'Memory uses one of these to pick a cell, and a CPU to pick a register. Par is one gate per output: y1 and y2 can each be one gate built from y0 or y3.',
+      body: 'Memory uses one of these to pick a cell. The smallest uses four gates, building y1 and y2 from y0 and y3.',
     },
   },
 
