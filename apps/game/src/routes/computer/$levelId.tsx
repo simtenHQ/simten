@@ -2,6 +2,7 @@
  * A level: brief, code and circuit side by side, laid out like simten.dev/circuit.
  */
 
+import { loader as monacoLoader } from '@monaco-editor/react';
 import { type CircuitDefinitions, type CircuitIR, elaborate } from '@simten/core/internal';
 import {
   type CanvasPoint,
@@ -81,6 +82,17 @@ import { useVictoryRun } from '../../game/useVictoryRun';
 import { useWelcome } from '../../game/useWelcome';
 import { SITE_URL } from '../__root';
 
+// Monaco and the TypeScript compiler come from this site, not a CDN, so the
+// editor works where jsDelivr is blocked. `pnpm vendor` copies them into
+// public/vendor from the pinned packages.
+monacoLoader.config({ paths: { vs: '/vendor/vs' } });
+const TYPE_ACQUISITION = { typescriptCdn: '/vendor/typescript.js' };
+const EDITOR_FAILED = (
+  <p className="p-4 text-sm text-muted-foreground">
+    The code editor couldn't load. You can still build on the canvas.
+  </p>
+);
+
 /** Pause after typing before the draft is saved. Flushed on unmount anyway. */
 const DRAFT_DEBOUNCE_MS = 400;
 
@@ -150,11 +162,6 @@ export const Route = createFileRoute('/computer/$levelId')({
         { name: 'twitter:description', content: level.tagline },
       ],
       // No canonical: it contradicts `noindex`.
-      // Monaco loads from jsDelivr as both classic scripts and modules.
-      links: [
-        { rel: 'preconnect', href: 'https://cdn.jsdelivr.net' },
-        { rel: 'preconnect', href: 'https://cdn.jsdelivr.net', crossOrigin: 'anonymous' },
-      ],
     };
   },
   component: PlayLevelRoute,
@@ -360,7 +367,13 @@ function PlayLevel({ level }: { level: Level }) {
   // file, since given circuits come before the circuit being built.
   const editor = useRef<CodeEditorHandle>(null);
   // Wires drawn or deleted on the canvas, written into the code as `.to(…)`.
-  const wiring = useSourceEdits(editor);
+  // Without an editor (Monaco failed to load), straight into `source`.
+  const noEditor = useMemo(() => ({ source, setSource }), [source]);
+  const wiring = useSourceEdits(editor, noEditor);
+  const [editorFailed, setEditorFailed] = useState(false);
+  useEffect(() => {
+    monacoLoader.init().catch(() => setEditorFailed(true));
+  }, []);
   // The circuit as last compiled, for port widths: a wire too wide for the
   // input it's dropped on is refused before it reaches the code.
   const compiled = useRef<CircuitIR | null>(null);
@@ -714,7 +727,7 @@ function PlayLevel({ level }: { level: Level }) {
     };
   }, [source, compiledCircuits, compiledDefinitions, level.allowed]);
   // A part dragged out of the Add node menu onto the canvas stays where it's let go.
-  const { add: addNode, problem: dropProblem } = useAddNode(editor);
+  const { add: addNode, problem: dropProblem } = useAddNode(editor, { fallback: noEditor });
   const dropPart = useCallback(
     (circuit: string, _point: CanvasPoint, into: EditAt) => {
       const added = addNode(circuit, { into: into.circuit });
@@ -896,6 +909,8 @@ function PlayLevel({ level }: { level: Level }) {
                     }}
                     beforeMount={registerSimtenThemes}
                     theme={SIMTEN_DARK}
+                    typeAcquisition={TYPE_ACQUISITION}
+                    loading={editorFailed ? EDITOR_FAILED : undefined}
                   />
                 </div>
                 {/* Errors go here, not over the canvas, so the diagram survives typos. */}
@@ -929,6 +944,7 @@ function PlayLevel({ level }: { level: Level }) {
                         <div className="flex min-w-0 items-center gap-2">
                           <AddNodeButton
                             editor={editor}
+                            fallback={noEditor}
                             into={at.circuit}
                             sections={menuFor(at.circuit)}
                             definitions={preview.state.definitions}
