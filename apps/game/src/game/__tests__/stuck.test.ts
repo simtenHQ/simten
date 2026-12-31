@@ -43,6 +43,9 @@ describe('stuckHint', () => {
       'subtractor',
       'sr-latch',
       'counter',
+      'register',
+      'register-file',
+      'program-counter',
     ]);
   });
 
