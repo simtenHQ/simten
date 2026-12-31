@@ -1089,7 +1089,7 @@ export default circuit('Decoder2', {
     par: 4,
     outro: {
       headline: 'One line per number',
-      body: 'Memory uses one of these to pick a cell. The smallest uses four gates, building y1 and y2 from y0 and y3.',
+      body: 'Memory uses one of these to pick a cell. The smallest uses four gates: y1 and y2 are each one gate, fed by a switch and y0 or y3.',
     },
   },
 
@@ -1168,6 +1168,8 @@ export default circuit('Mux4', {
     inputs: ['a', 'b'],
     outputs: ['eq'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      'Which of your gates is 1 when its two inputs match? How did you join four results in Wider Gates?',
     stub: `// Two numbers are the same when every bit matches the bit
 // in the same place in the other one.
 
@@ -1307,6 +1309,7 @@ export default circuit('HalfAdder', {
     inputs: ['a', 'b', 'cin'],
     outputs: ['sum', 'cout'],
     allowed: ARITHMETIC_GATES,
+    stuckHint: 'What does h2 add `cin` to? And when should `cout` be on?',
     stub: `// Completed HalfAdder for reuse below
 
 const HalfAdder = circuit('HalfAdder', {
@@ -1366,6 +1369,8 @@ export default circuit('FullAdder', {
     inputs: ['a', 'b'],
     outputs: ['s', 'cout'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      "Each full adder's carry in comes from the bit below. Which adder's `cout` is the answer's?",
     stub: `// Your half adder and full adder, finished, with ports.
 
 // #region Your circuits, finished (click the arrow to read them)
@@ -1489,6 +1494,7 @@ export default circuit('Negate4', {
     inputs: ['a', 'b'],
     outputs: ['d', 'borrow'],
     allowed: ARITHMETIC_GATES,
+    stuckHint: 'Which number goes through the first Invert4, and where does the second one go?',
     stub: `// Your 4-bit adder, finished, and Invert4, your circuit from
 // Buses that flips every bit of a number.
 

@@ -34,9 +34,13 @@ describe('stuckHint', () => {
       'buses',
       'wider-gates',
       'four-way-multiplexer',
+      'equality',
       'parity',
       'half-adder',
+      'full-adder',
+      '4-bit-adder',
       'negative-numbers',
+      'subtractor',
       'sr-latch',
       'counter',
     ]);
