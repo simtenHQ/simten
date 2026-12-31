@@ -1723,7 +1723,7 @@ export default circuit('DLatch1', {
       headline: 'Sequential circuits',
       body:
         "Try making a latch flip itself and it never stops: the moment it changes, it sees the change and flips again. A flip-flop waits for a clock. It only reads its input as the clock goes from off to on, so it changes once per tick. That's how a computer takes one step at a time.\n\n" +
-        "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit changes on the same tick, at the same moment.\n\n" +
+        "Simten runs on a single clock and wires it to every sequential component for you, so there's nothing to connect. The wire is real; it is just handled, the same way it is in real hardware design. Every flip-flop in your circuit changes on the same tick.\n\n" +
         'Use the clock controls at the bottom to step one cycle at a time and watch the output change only on the tick.',
       link: {
         label: 'Sequential logic',
@@ -1733,14 +1733,14 @@ export default circuit('DLatch1', {
     stub: `// A flip-flop is memory with a clock.
 //
 // Your latch followed \`d\` the whole time \`en\` was on. A D
-// flip-flop only looks at \`d\` on a clock edge, and holds it
+// flip-flop only looks at \`d\` once per tick, and holds it
 // steady until the next one, so what it stores this tick is
 // what \`d\` was last tick.
 //
 // Your latch could not do this. Wire its output back to its
 // own input and, while \`en\` was on, the loop would run as
-// fast as the gates allow. Looking once, on the edge, is what
-// turns that race into a single flip.
+// fast as the gates allow. Looking once per tick is what turns
+// that race into a single flip.
 //
 // \`dff.q\` is what it currently holds. \`dff.d\` is what it
 // will hold next. Give it the opposite of what it has and it
