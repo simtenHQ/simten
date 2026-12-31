@@ -27,7 +27,7 @@ function PrivacyPage() {
     <article className="mx-auto max-w-3xl px-4 py-16 text-foreground">
       <header className="mb-10">
         <h1 className="text-3xl font-semibold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Effective: 2026-12-22</p>
+        <p className="mt-2 text-sm text-muted-foreground">Effective: 2026-12-31</p>
       </header>
 
       <Prose>
@@ -57,45 +57,132 @@ function PrivacyPage() {
           we record a fixed list of events, so we can see where people stop:
         </p>
         <ul>
-          <li>page views</li>
+          <li>Page views</li>
           <li>
-            in the game: a level opened (with how many levels you&apos;ve solved), your first change
-            to its code each way you make one, on the canvas, typed or pasted (how long after
-            opening it, never the code), leaving a level without passing it (how long you stayed,
-            whether you&apos;d changed the code, how many times you&apos;d submitted), the notice
-            that the game needs a bigger screen and sending its link on from there (by share sheet
-            or copied, never to whom), a submission (passed or failed, the grader&apos;s reason,
-            such as a wrong output, which attempt it was and the time on the level), a level passed
-            (attempts, time taken, gate count), a hint shown after failed submissions, a Discord
-            link clicked, a level reset, a node added from the Add node menu (whether it was picked
-            or dragged onto the canvas, which circuit from the menu, such as <code>Nand</code> or{' '}
-            <code>Mux2</code>, or just that it was one you wrote, never its name, and the time on
-            the level), a wire drawn or deleted, or a node deleted, on the canvas (with the time on
-            the level), and for each of those whether it was inside a circuit you&apos;d opened, the
-            welcome shown and which of its buttons you picked (or that you closed it), each step of
-            a level&apos;s guide you reached and closing it early (at which step), a level&apos;s
-            circuit opened from the map
+            In the game:
+            <ul>
+              <li>
+                <strong>Opening a level:</strong> which level, how many you&apos;ve solved, and
+                whether you had saved code.
+              </li>
+              <li>
+                <strong>Your first change to a level, each way you make one:</strong> on the canvas,
+                typed or pasted, and how long after opening. Never the code.
+              </li>
+              <li>
+                <strong>Leaving without passing:</strong> how long you stayed, whether you&apos;d
+                changed the code, and how many times you&apos;d submitted.
+              </li>
+              <li>
+                <strong>Submitting:</strong> passed, failed, or an error like code that doesn&apos;t
+                compile. For a fail, the grader&apos;s reason, like a wrong output. Also which
+                attempt it was, how many times you&apos;d flipped a switch, and your time on the
+                level.
+              </li>
+              <li>
+                <strong>Passing:</strong> attempts, time taken and gate count.
+              </li>
+              <li>
+                <strong>Hints:</strong> asking for one with the Help panel&apos;s button, and a hint
+                being shown, whether you asked for it or it appeared after failed submissions.
+              </li>
+              <li>
+                <strong>Resetting a level.</strong>
+              </li>
+              <li>
+                <strong>Adding a node from the Add node menu:</strong> whether you picked it or
+                dragged it onto the canvas, your time on the level, and whether it was inside a
+                circuit you&apos;d opened. Also which circuit from the menu, like <code>Nand</code>{' '}
+                or <code>Mux2</code>, or just that it was one you wrote. Never its name.
+              </li>
+              <li>
+                <strong>Editing the canvas:</strong> a wire drawn or deleted, or a node deleted,
+                with your time on the level and whether it was inside a circuit you&apos;d opened.
+              </li>
+              <li>
+                <strong>Opening a level&apos;s circuit from the map.</strong>
+              </li>
+              <li>
+                <strong>The welcome:</strong> that it was shown, and which of its buttons you picked
+                or that you closed it.
+              </li>
+              <li>
+                <strong>A level&apos;s guide:</strong> each step you reached, and closing it early,
+                with the step.
+              </li>
+              <li>
+                <strong>The bigger-screen notice:</strong> that the game said it needs a bigger
+                screen, and sending its link on by share sheet or copied. Never to whom.
+              </li>
+              <li>
+                <strong>Links:</strong> Discord on the map, in a level&apos;s header, in the Help
+                panel or under the hint. GitHub on the bigger-screen notice.
+              </li>
+            </ul>
           </li>
           <li>
-            on simten.dev: an example loaded, a circuit shared, Verilog exported or imported, and
-            the main links clicked (Start building, GitHub, Discord, and the homepage&apos;s links
-            into the editor and docs)
+            On simten.dev:
+            <ul>
+              <li>
+                <strong>Loading an example.</strong>
+              </li>
+              <li>
+                <strong>Sharing a circuit.</strong>
+              </li>
+              <li>
+                <strong>Exporting Verilog.</strong>
+              </li>
+              <li>
+                <strong>Importing Verilog:</strong> how many files.
+              </li>
+              <li>
+                <strong>Links:</strong> to the game, the docs, a blog post, GitHub or Discord, with
+                where on the page the link was, like the nav, the footer, the end of a blog post,
+                the editor or a section of the homepage.
+              </li>
+            </ul>
           </li>
           <li>
-            on both: a node opened to see inside it, with how deep and whether its circuit is from
-            the standard library. The circuit&apos;s name is sent only when it&apos;s from the
-            standard library, such as <code>HalfAdder</code>; a circuit you defined yourself is sent
-            as <code>custom</code>.
+            On both:
+            <ul>
+              <li>
+                <strong>Opening a node to see inside it:</strong> how deep, where it was opened (in
+                a level, on the map, in the editor or on another page, and which level), whether it
+                was a built-in gate opened to show the gates it&apos;s made of, and whether its
+                circuit is from the standard library.
+              </li>
+              <li>
+                <strong>The circuit&apos;s name:</strong> sent only for the standard library, like{' '}
+                <code>HalfAdder</code>. A circuit you defined yourself is sent as{' '}
+                <code>custom</code>.
+              </li>
+            </ul>
           </li>
-          <li>crashes in Simten&apos;s own code, with the error message and stack trace</li>
+          <li>Crashes in Simten&apos;s own code, with the error message and stack trace</li>
         </ul>
         <p>
           Each event also carries the app it came from, whether it was opened from a home screen
           icon, your country (from Cloudflare, without your IP), and what PostHog&apos;s library
           records about the page by default: browser, operating system, screen and window size,
-          language and timezone. Events never include circuit source, node or wire names, or a share
-          link&apos;s hash: URLs are cleaned in your browser before anything is sent, keeping only
-          the page path and <code>utm_</code> campaign tags.
+          language and timezone.
+        </p>
+        <ul>
+          <li>
+            <strong>Referral tag:</strong> on a page opened from a link with <code>?ref=</code>,
+            events carry that tag. It&apos;s the host of the site you came from, like{' '}
+            <code>news.ycombinator.com</code>, or a short name we put in our own links, like{' '}
+            <code>reddit</code>. The tag is then taken out of the address bar.
+          </li>
+          <li>
+            <strong>Internal flag:</strong> events from our own browsers, marked with{' '}
+            <code>simten:analytics:internal</code> (below), carry a flag so we can leave them out of
+            the numbers.
+          </li>
+        </ul>
+        <p>
+          Events never include circuit source, node or wire names, or a share link&apos;s hash: URLs
+          are cleaned in your browser before anything is sent, keeping only the page path and{' '}
+          <code>utm_</code> campaign tags.
         </p>
         <p>
           This analytics is cookieless. Nothing is stored on your device, and PostHog doesn&apos;t
