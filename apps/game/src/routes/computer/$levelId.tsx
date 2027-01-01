@@ -68,9 +68,9 @@ import {
   markIntroSeen,
   readDrafts,
   readInsideLayouts,
-  readLayout,
   readProgress,
   readSeenIntros,
+  startingLayout,
   writeDraft,
   writeInsideLayout,
   writeLayout,
@@ -256,7 +256,7 @@ function PlayLevel({ level }: { level: Level }) {
   const [source, setSource] = useState(
     () => usableDraft(level, readDrafts()[level.id]) ?? level.stub,
   );
-  const [placements, setPlacements] = useState(() => readLayout(level.id));
+  const [placements, setPlacements] = useState(() => startingLayout(level.id, level.start));
   const place = useCallback(
     (next: Layout) => {
       setPlacements(next);
@@ -707,11 +707,11 @@ function PlayLevel({ level }: { level: Level }) {
     clearLayout(level.id);
     track('level_reset', { level: level.id });
     setSource(level.stub);
-    setPlacements({});
+    setPlacements(level.start ?? {});
     setPlacementsInside({});
     setResult(null);
     victory.reset();
-  }, [level.id, level.stub, victory]);
+  }, [level.id, level.stub, level.start, victory]);
 
   const onNodeOpen = useMemo(() => nodeOpened('level', level.id), [level.id]);
 

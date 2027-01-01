@@ -1274,6 +1274,14 @@ export default circuit('Parity4', {
     outputs: ['sum', 'carry'],
     allowed: ARITHMETIC_GATES,
     stuckHint: 'Look at the sum row in the truth table. Have you built a gate that gives that?',
+    // Where the layout engine puts them with an Xor and an And between: one
+    // gate column of room, filled as soon as the player adds theirs.
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      sum: { x: 371, y: 27 },
+      carry: { x: 371, y: 159 },
+    },
     stub: `// Adding two bits gives 0, 1 or 2, and 2 does not fit in
 // one bit, so the answer needs two leds.
 

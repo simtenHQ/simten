@@ -169,6 +169,14 @@ export function readLayout(levelId: string): Layout {
   return readLayouts()[levelId] ?? {};
 }
 
+/**
+ * Where a level's canvas starts: the player's placements once they have any,
+ * even none at all after Tidy, and until then the level's own `start`.
+ */
+export function startingLayout(levelId: string, start: Layout | undefined): Layout {
+  return readLayouts()[levelId] ?? start ?? {};
+}
+
 /** Store one level's placements, leaving every other level alone. */
 export function writeLayout(levelId: string, layout: Layout): void {
   writeStored(LAYOUTS_KEY, { ...readLayouts(), [levelId]: layout });
