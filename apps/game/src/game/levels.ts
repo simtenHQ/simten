@@ -2913,8 +2913,8 @@ export default circuit('Cpu4', {
     ],
     par: 208,
     outro: {
-      headline: 'It runs on its own',
-      body: "Nothing feeds it now. The program sits in memory and the counter walks through it. It stopped because 13 + 8 is 21, which doesn't fit in four bits.",
+      headline: 'You built a computer',
+      body: "Your CPU just ran a program from its own memory, with nothing feeding it. The loop ended when 13 + 8 came out as 5, because 21 doesn't fit in four bits.",
     },
   },
 ];
