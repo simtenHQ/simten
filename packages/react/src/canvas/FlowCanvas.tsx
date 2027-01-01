@@ -70,26 +70,33 @@ import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
 import type { CircuitLayout, DrawnCircuit, DrawnNode, Positions } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
+import { onScreen, placedElsewhere } from './view-keeping';
 import { type WireEnd, wireOf } from './wiring';
 
 /**
  * Frames the circuit: its nodes and its wires' corners, since a wire looping
  * back runs below or above every node and React Flow's own fit leaves it out.
+ * `keepInView`: leave the view as it is if all of that is on screen already,
+ * so a wire added doesn't zoom the canvas in or out under the pointer.
  */
 function useFrame() {
-  const { setViewport, getNodes, getEdges, getNodesBounds } = useReactFlow();
+  const { setViewport, getViewport, getNodes, getEdges, getNodesBounds } = useReactFlow();
   const store = useStoreApi();
-  return useCallback(() => {
-    const bounds = getNodesBounds(getNodes());
-    const corners = getEdges().flatMap((e) => (e.data as WireData | undefined)?.route ?? []);
-    const xs = [bounds.x, bounds.x + bounds.width, ...corners.map((p) => p.x)];
-    const ys = [bounds.y, bounds.y + bounds.height, ...corners.map((p) => p.y)];
-    const [x, y] = [Math.min(...xs), Math.min(...ys)];
-    const { width, height, minZoom, maxZoom } = store.getState();
-    const framed = { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-    // `fitBounds` takes its padding as a fraction only; the controls need it in pixels.
-    setViewport(getViewportForBounds(framed, width, height, minZoom, maxZoom, FIT_PADDING));
-  }, [setViewport, getNodes, getEdges, getNodesBounds, store]);
+  return useCallback(
+    ({ keepInView = false } = {}) => {
+      const bounds = getNodesBounds(getNodes());
+      const corners = getEdges().flatMap((e) => (e.data as WireData | undefined)?.route ?? []);
+      const xs = [bounds.x, bounds.x + bounds.width, ...corners.map((p) => p.x)];
+      const ys = [bounds.y, bounds.y + bounds.height, ...corners.map((p) => p.y)];
+      const [x, y] = [Math.min(...xs), Math.min(...ys)];
+      const { width, height, minZoom, maxZoom } = store.getState();
+      const framed = { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+      if (keepInView && onScreen(framed, getViewport(), width, height)) return;
+      // `fitBounds` takes its padding as a fraction only; the controls need it in pixels.
+      setViewport(getViewportForBounds(framed, width, height, minZoom, maxZoom, FIT_PADDING));
+    },
+    [setViewport, getViewport, getNodes, getEdges, getNodesBounds, store],
+  );
 }
 
 function CanvasControls({ onReset }: { onReset?: () => void }) {
@@ -121,7 +128,7 @@ function CanvasControls({ onReset }: { onReset?: () => void }) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
         </svg>
       </button>
-      <button onClick={frame} className={btn} title="Fit view" aria-label="Fit view">
+      <button onClick={() => frame()} className={btn} title="Fit view" aria-label="Fit view">
         <svg
           className="w-4 h-4"
           fill="none"
@@ -656,6 +663,8 @@ function FlowCanvasInner({
   const pass = useRef(0);
   /** The pass whose positions were just set, to frame and show once React Flow has them. */
   const laidOut = useRef<number | null>(null);
+  /** Whether the layout pending is for an edit, which keeps the view if it can. */
+  const forEdit = useRef(false);
   const [hidden, setHidden] = useState(laysOut);
   useEffect(() => {
     if (pending.current !== edges) return;
@@ -677,8 +686,15 @@ function FlowCanvasInner({
       ({ positions, routes }) => {
         if (mine !== pass.current) return;
         setNodes((current) => placeAll(current, positions, placedNow.current, getInternalNode));
+        const moved = placedElsewhere(getNodes(), positions, placedNow.current);
         setEdges((current) =>
-          current.map((e) => ({ ...e, data: { ...e.data, route: routes[e.id] } })),
+          current.map((e) => ({
+            ...e,
+            data: {
+              ...e.data,
+              route: moved.has(e.source) || moved.has(e.target) ? undefined : routes[e.id],
+            },
+          })),
         );
         laidOut.current = mine;
       },
@@ -687,14 +703,14 @@ function FlowCanvasInner({
         if (mine === pass.current) setHidden(false);
       },
     );
-  }, [nodes, edges, getInternalNode, drawing]);
+  }, [nodes, edges, getInternalNode, getNodes, drawing]);
 
   // React Flow's store takes new nodes in an effect of its own, which runs
   // before this one, so the view frames where the nodes are now.
   useEffect(() => {
     if (laidOut.current === null || laidOut.current !== pass.current || nodes.length === 0) return;
     laidOut.current = null;
-    frame();
+    frame({ keepInView: forEdit.current });
     setHidden(false);
   }, [nodes, frame]);
 
@@ -743,6 +759,7 @@ function FlowCanvasInner({
     if (laysOut && relayout) {
       pending.current = next;
       pass.current++;
+      forEdit.current = change.kind === 'edited';
       if (change.kind === 'first') setHidden(true);
     }
     if (change.kind !== 'edited') return;
