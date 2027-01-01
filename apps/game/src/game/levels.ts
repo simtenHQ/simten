@@ -1221,7 +1221,7 @@ export default circuit('Rom4', {
     par: 6,
     outro: {
       headline: 'Memory that never changes',
-      body: "That's a ROM: the numbers are in the wiring, so they never change. You can also do it in four gates without the decoder.",
+      body: "That's a ROM. You can also do it in four gates without the decoder.",
     },
   },
 
