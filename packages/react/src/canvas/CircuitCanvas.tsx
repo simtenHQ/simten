@@ -60,6 +60,11 @@ export interface CircuitCanvasProps {
    * They win over the layout engine, so only the nodes nobody moved are
    * laid out again. Keep them with `onPlacementsChange`
    * to let drags survive an edit or a reload.
+   *
+   * Given them, a page also keeps every node where it is through an edit to
+   * the code, as a wire drawn on the canvas does: nothing is laid out again
+   * until the layout is reset (Tidy), and a new node goes in the middle of
+   * the view. Without them, an edit lays out the nodes nobody moved.
    */
   placements?: Record<string, { x: number; y: number }>;
   /**

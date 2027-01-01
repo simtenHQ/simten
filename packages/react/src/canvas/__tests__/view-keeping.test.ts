@@ -6,7 +6,7 @@
 
 import type { Node } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import { onScreen, placedElsewhere } from '../view-keeping';
+import { onScreen, placedElsewhere, planFor } from '../view-keeping';
 
 describe('onScreen', () => {
   const view = { x: 0, y: 0, zoom: 2 };
@@ -48,5 +48,27 @@ describe('placedElsewhere', () => {
   it('leaves out nodes that are not placed, since the layout moves them', () => {
     const nodes = [node('g', 212, 100)];
     expect(placedElsewhere(nodes, { g: { x: 53, y: 318 } }, new Set())).toEqual(new Set());
+  });
+});
+
+describe('planFor', () => {
+  const edit = (relayout: boolean) => ({ kind: 'edited' as const, relayout, handlesChanged: [] });
+
+  it('lays out a first or replaced drawing, held or not', () => {
+    expect(planFor({ kind: 'first' }, true)).toEqual({ relayout: true, pin: false });
+    expect(planFor({ kind: 'replaced' }, true)).toEqual({ relayout: true, pin: false });
+  });
+
+  it('lays out an edit to the structure when nothing holds the nodes', () => {
+    expect(planFor(edit(true), false)).toEqual({ relayout: true, pin: false });
+  });
+
+  it('pins the nodes instead when they are held, so a typed wire moves nothing', () => {
+    expect(planFor(edit(true), true)).toEqual({ relayout: false, pin: true });
+  });
+
+  it('does nothing for an edit that changes no structure', () => {
+    expect(planFor(edit(false), true)).toEqual({ relayout: false, pin: false });
+    expect(planFor(edit(false), false)).toEqual({ relayout: false, pin: false });
   });
 });

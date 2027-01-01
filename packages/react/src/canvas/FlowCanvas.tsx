@@ -70,7 +70,7 @@ import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
 import type { CircuitLayout, DrawnCircuit, DrawnNode, Positions } from './types';
 import { type CanvasActions, CanvasContext, type ValueStore } from './values';
-import { onScreen, placedElsewhere } from './view-keeping';
+import { onScreen, placedElsewhere, planFor } from './view-keeping';
 import { type WireEnd, wireOf } from './wiring';
 
 /**
@@ -195,7 +195,8 @@ interface FlowCanvasProps {
   /**
    * Where people dragged nodes to, by label (or id). These win over the
    * layout, even one laid out again on a change, so only the nodes nobody
-   * moved are laid out afresh.
+   * moved are laid out afresh. Given them, an edit lays nothing out again:
+   * every node stays where it is until they're reset (see `CircuitCanvas`).
    */
   placements?: Placements;
   /** Called with every placement when a drag ends, and with none to reset the layout. */
@@ -365,12 +366,18 @@ const NEW_NODE = { width: 80, height: 70 };
  * have one. Laid out, such a node would go below the rest, out of the way,
  * since nothing connects it to them.
  */
-function newcomers(before: readonly Node[], drawing: Drawing): Node[] {
-  if (drawing.placed.size === 0) return [];
+function newcomers(before: readonly Node[], drawing: Drawing, held: boolean): Node[] {
+  if (!held && drawing.placed.size === 0) return [];
   const had = new Set(before.map((n) => n.id));
   const wired = new Set(drawing.edges.flatMap((e) => [e.source, e.target]));
   return drawing.nodes.filter(
-    (n) => !had.has(n.id) && !drawing.placed.has(n.id) && !isSideNode(n) && !wired.has(n.id),
+    (n) =>
+      !had.has(n.id) &&
+      !drawing.placed.has(n.id) &&
+      !isSideNode(n) &&
+      // Held, a new node goes in the view whether or not it came with wires,
+      // since nothing is laid out around it.
+      (held || !wired.has(n.id)),
   );
 }
 
@@ -522,7 +529,9 @@ export const FlowCanvas = memo(function FlowCanvas({
     change: Change;
     generation: number;
     placements?: Placements;
-  }>(() => ({ drawing, change: { kind: 'first' }, generation: 0, placements }));
+    /** An edit that keeps every node where it is, rather than laying them out again. */
+    held: boolean;
+  }>(() => ({ drawing, change: { kind: 'first' }, generation: 0, placements, held: false }));
   /** The placements this canvas last reported, which are already where React Flow drew them. */
   const reported = useRef(placements);
   if (shown.drawing !== drawing) {
@@ -530,7 +539,11 @@ export const FlowCanvas = memo(function FlowCanvas({
     const reset = placements !== shown.placements && placements !== reported.current;
     const change = classifyChange(shown.drawing.shape, drawing.shape, reset);
     const generation = shown.generation + (change.kind === 'replaced' ? 1 : 0);
-    setShown({ drawing, change, generation, placements });
+    // A page that keeps placements has said where nodes are matters, so an
+    // edit to the code leaves them there too, as a wire drawn on the canvas
+    // does. Only Tidy or a reset lays them out again.
+    const held = given !== undefined && change.kind === 'edited' && !reset;
+    setShown({ drawing, change, generation, placements, held });
     // A different circuit starts without the last one's drags.
     if (change.kind === 'replaced' && !given && Object.keys(own).length > 0) setOwn({});
   }
@@ -570,6 +583,7 @@ export const FlowCanvas = memo(function FlowCanvas({
           laysOut={!layout}
           drawing={shown.drawing}
           change={shown.change}
+          held={shown.held}
           focusLabels={focusLabels}
           empty={!circuit}
           onPlace={place}
@@ -600,6 +614,8 @@ interface FlowCanvasInnerProps
   > {
   drawing: Drawing;
   change: Change;
+  /** Keep every node where it is through this edit, placing new ones in view. */
+  held: boolean;
   focusLabels: ReadonlySet<string> | null;
   empty: boolean;
   /** Lay the nodes out with ELK once they're measured. Off for a caller's fixed `layout`. */
@@ -615,6 +631,7 @@ interface FlowCanvasInnerProps
 function FlowCanvasInner({
   drawing,
   change,
+  held,
   focusLabels,
   empty,
   laysOut,
@@ -722,7 +739,7 @@ function FlowCanvasInner({
 
   const newSpots = useCallback(
     (before: Node[]) => {
-      const added = newcomers(before, drawing);
+      const added = newcomers(before, drawing, held);
       const rect = box.current?.getBoundingClientRect();
       if (added.length === 0 || !rect) return NO_SPOTS;
       const centre = screenToFlowPosition({
@@ -731,7 +748,7 @@ function FlowCanvasInner({
       });
       return spotsFor(added, before, centre);
     },
-    [drawing, screenToFlowPosition],
+    [drawing, held, screenToFlowPosition],
   );
 
   // A new drawing on the same React Flow: an edit, or the first circuit after none.
@@ -745,14 +762,15 @@ function FlowCanvasInner({
     // jumping to the quick layout for a frame first. A fixed `layout` moves them now.
     // A node added on its own, from the Add node menu say, goes in the middle
     // of the view and is pinned there, as if it had been dropped there.
-    const spots = change.kind === 'edited' ? newSpots(getNodes()) : NO_SPOTS;
+    const before = getNodes();
+    const spots = change.kind === 'edited' ? newSpots(before) : NO_SPOTS;
+    const { relayout, pin } = planFor(change, held);
     setNodes((current) =>
       change.kind === 'edited'
-        ? moveTo(keepPositions(current, drawing.nodes, change.relayout && !laysOut), spots)
+        ? moveTo(keepPositions(current, drawing.nodes, relayout && !laysOut), spots)
         : drawing.nodes,
     );
-    if (spots.size > 0) onPlace?.([], byKey(spots, drawing.keys));
-    const relayout = change.kind !== 'edited' || change.relayout;
+    if (pin || spots.size > 0) onPlace?.(pin ? before : [], byKey(spots, drawing.keys));
     // Kept in place, a wire keeps its route; WireEdge drops one whose ends moved.
     const next = relayout ? drawing.edges : keepRoutes(edges, drawing.edges);
     setEdges(next);
@@ -770,10 +788,21 @@ function FlowCanvasInner({
     // Laid out again: the diagram's extent changed, so the old viewport no
     // longer frames it (adding an input grew the switch column off the bottom).
     // ELK frames its own layout once it lands.
-    if (change.relayout && !laysOut && drawing.nodes.length > 0) {
+    if (relayout && !laysOut && drawing.nodes.length > 0) {
       requestAnimationFrame(() => fitView({ padding: FIT_PADDING }));
     }
-  }, [drawing, change, fitView, updateNodeInternals, laysOut, edges, getNodes, newSpots, onPlace]);
+  }, [
+    drawing,
+    change,
+    held,
+    fitView,
+    updateNodeInternals,
+    laysOut,
+    edges,
+    getNodes,
+    newSpots,
+    onPlace,
+  ]);
 
   const onNodesChange: OnNodesChange = useCallback((changes) => {
     setNodes((nds) => applyNodeChanges(changes, nds));
