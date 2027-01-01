@@ -37,14 +37,15 @@ export const MAP_ROWS: string[][] = [
   ['majority-vote', 'half-adder', 'sr-latch'],
   ['wider-gates', 'full-adder', 'd-latch'],
   ['decoder', '4-bit-adder', 'toggle'],
-  ['four-way-multiplexer', 'negative-numbers', 'counter'],
-  ['equality', 'subtractor', 'register'],
-  ['parity', 'less-than', 'register-file'],
-  ['program-counter'],
+  ['rom', 'negative-numbers', 'counter'],
+  ['four-way-multiplexer', 'subtractor', 'register'],
+  ['equality', 'less-than', 'register-file'],
+  ['parity', 'program-counter'],
   ['arithmetic-logic-unit'],
   ['load'],
   ['compute'],
   ['jump'],
+  ['fetch'],
 ];
 
 /**
@@ -68,6 +69,7 @@ export const MAP_COLUMNS: Record<string, number> = {
   'majority-vote': -1.5,
   'wider-gates': -1.5,
   decoder: -1.5,
+  rom: -1.5,
   'four-way-multiplexer': -1.5,
   equality: -1.5,
   parity: -1.5,
@@ -93,6 +95,7 @@ export const MAP_COLUMNS: Record<string, number> = {
   load: 0,
   compute: 0,
   jump: 0,
+  fetch: 0,
 };
 
 /**
@@ -129,10 +132,13 @@ export const MAP_REQUIRES: Record<string, string[]> = {
   'half-adder': ['buses'],
   'sr-latch': ['buses'],
   'wider-gates': ['majority-vote'],
-  // Single switches first, then numbers on buses. The decoder and the
-  // four-way multiplexer sit together: both pick one of four with two bits.
+  // Single switches first, then numbers on buses. The decoder, the ROM made
+  // from it and the four-way multiplexer sit together: each picks one of four
+  // with two bits.
   decoder: ['wider-gates'],
-  'four-way-multiplexer': ['decoder'],
+  // A ROM is a decoder and some ORs: memory that never changes is logic.
+  rom: ['decoder'],
+  'four-way-multiplexer': ['rom'],
   // Equality is XNORs and the four-input AND from wider gates, no
   // arithmetic, so it belongs here rather than with the adders.
   equality: ['four-way-multiplexer'],
@@ -164,6 +170,8 @@ export const MAP_REQUIRES: Record<string, string[]> = {
   load: ['arithmetic-logic-unit', 'program-counter'],
   compute: ['load'],
   jump: ['compute'],
+  // The program goes into a ROM, the kind the player built after the decoder.
+  fetch: ['jump', 'rom'],
 };
 
 interface MapSection {

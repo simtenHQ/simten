@@ -80,6 +80,20 @@ const MUX2 = `const Mux2 = circuit('Mux2', {
   ],
 });`;
 
+const DECODER2 = `const Decoder2 = circuit('Decoder2', {
+  inputs: { a1: bit, a0: bit },
+  outputs: { y0: bit, y1: bit, y2: bit, y3: bit },
+  nodes: { g0: Nor, g1: Nor, g2: Nor, g3: And },
+  connect: ({ inputs, outputs, nodes: { g0, g1, g2, g3 } }) => [
+    inputs.a1.to(g0.a, g1.a, g3.a),
+    inputs.a0.to(g0.b, g2.a, g3.b),
+    g0.out.to(g1.b, g2.b, outputs.y0),
+    g1.out.to(outputs.y1),
+    g2.out.to(outputs.y2),
+    g3.out.to(outputs.y3),
+  ],
+});`;
+
 const MUX4 = `const Mux4 = circuit('Mux4', {
   inputs: { d0: bit, d1: bit, d2: bit, d3: bit, s1: bit, s0: bit },
   outputs: { out: bit },
@@ -988,7 +1002,7 @@ export default circuit('Invert4', {
     par: 4,
     outro: {
       headline: 'Numbers on wires',
-      body: 'A bus carries a whole number on one wire. From here on, numbers travel as buses, and single wires carry on-off signals like carry and enable.',
+      body: 'A bus carries a whole number on one wire. From here on, numbers go on buses.',
     },
   },
 
@@ -1151,6 +1165,63 @@ export default circuit('Decoder2', {
     outro: {
       headline: 'One line per number',
       body: 'Memory uses one of these to pick a cell. The smallest uses four gates: y1 and y2 are each one gate, fed by a switch and y0 or y3.',
+    },
+  },
+
+  {
+    id: 'rom',
+    title: 'ROM',
+    tagline: 'Four numbers, kept in gates.',
+    brief:
+      'Make a memory that holds four numbers. `a1 a0` is the address: 0 gives 2, 1 gives 3, 2 gives 5 and 3 gives 8, on `d3 d2 d1 d0`',
+    target: 'Rom4',
+    inputs: ['a1', 'a0'],
+    outputs: ['d3', 'd2', 'd1', 'd0'],
+    allowed: ARITHMETIC_GATES,
+    numbers: { a: 'unsigned', d: 'unsigned' },
+    start: {
+      a1: { x: 20, y: 20 },
+      a0: { x: 20, y: 148 },
+      d3: { x: 513, y: 20 },
+      d2: { x: 513, y: 152 },
+      d1: { x: 513, y: 284 },
+      d0: { x: 513, y: 416 },
+    },
+    stub: `// Your decoder from the last level, finished, with ports so it
+// works as a node in another circuit.
+
+// #region Your circuits, finished (click the arrow to read them)
+${DECODER2}
+// #endregion
+
+// The decoder turns the address into one line per number.
+// Write the four numbers in binary: each d is on for the
+// lines whose number has that bit set.
+
+export default circuit('Rom4', {
+  nodes: {
+    a1: Switch,
+    a0: Switch,
+    d3: Led,
+    d2: Led,
+    d1: Led,
+    d0: Led,
+  },
+  connect: ({ nodes: { a1, a0, d3, d2, d1, d0 } }) => [
+    //
+  ],
+});
+`,
+    vectors: [
+      { inputs: { a1: 0, a0: 0 }, expect: { d3: 0, d2: 0, d1: 1, d0: 0 } },
+      { inputs: { a1: 0, a0: 1 }, expect: { d3: 0, d2: 0, d1: 1, d0: 1 } },
+      { inputs: { a1: 1, a0: 0 }, expect: { d3: 0, d2: 1, d1: 0, d0: 1 } },
+      { inputs: { a1: 1, a0: 1 }, expect: { d3: 1, d2: 0, d1: 0, d0: 0 } },
+    ],
+    par: 6,
+    outro: {
+      headline: 'Memory that never changes',
+      body: "That's a ROM. You can also do it in four gates without the decoder.",
     },
   },
 
@@ -1968,7 +2039,7 @@ export default circuit('Register4', {
     par: 16,
     outro: {
       headline: 'Memory you control',
-      body: 'Four flip-flops that only change when you say so. Every register in a CPU works like this, just wider.',
+      body: "A register holds a number until you write a new one. CPUs keep the numbers they're working on in registers.",
     },
   },
 
@@ -2042,7 +2113,7 @@ export default circuit('RegFile2', {
     par: 58,
     outro: {
       headline: 'Write one, read two',
-      body: "Real CPUs read two registers at once and write one, the same as this, just with more of them: the 6502 has three and a RISC-V core has 32. With four, you'd pick which to write with your decoder and which to read with your four-way multiplexer.",
+      body: 'Every CPU has one of these. An instruction like ADD reads two registers and writes the answer into one, all in the same step.',
     },
   },
 
@@ -2314,7 +2385,7 @@ export default circuit('Cpu4', {
     par: 59,
     outro: {
       headline: 'It loads',
-      body: 'Instructions are just bits, and Control turns those bits into the wire that says what to do. Next it calculates.',
+      body: 'The instruction is just a number, and Control reads its bits to decide when to write a register. Next, your CPU does maths.',
     },
   },
 
@@ -2468,7 +2539,7 @@ export default circuit('Cpu4', {
     par: 157,
     outro: {
       headline: 'It calculates',
-      body: 'Load numbers, then do maths on them. One thing missing: every program runs straight through once. Next, jumps.',
+      body: 'It can add, subtract, AND and OR now. Next, jumps, so it can run the same instructions more than once.',
     },
   },
 
@@ -2646,7 +2717,204 @@ export default circuit('Cpu4', {
     par: 207,
     outro: {
       headline: 'It runs',
-      body: 'Every part of that was built from the NAND gate you started with, and it just ran a loop. Real CPUs are the same idea, with wider numbers and more instructions.',
+      body: 'Your CPU just ran a loop. So far the test has been feeding it the program one instruction at a time. Next, it reads the program itself.',
+    },
+  },
+
+  {
+    id: 'fetch',
+    title: 'Fetch',
+    tagline: 'Give your CPU its program, and let it run.',
+    brief:
+      'The test has been handing your CPU each instruction. Give it the program to read itself: wire the program counter into Program, and Program into Instruction, in place of `i`. Then delete `i`, and it runs with nothing feeding it. This is the program it holds:',
+    target: 'Cpu4',
+    inputs: [],
+    outputs: ['pc', 'r0', 'r1'],
+    allowed: [...MEMORY_GATES, 'ROM'],
+    sequential: true,
+    program: [
+      'LOAD r0, 1',
+      'LOAD r1, 1',
+      'ADD r0, r1',
+      'ADD r1, r0',
+      'JUMP IF LESS r0, r1, 2',
+      'JUMP 5',
+    ],
+    labels: [
+      'LOAD r0, 1',
+      'LOAD r1, 1',
+      'ADD r0, r1',
+      'ADD r1, r0',
+      'JUMP IF LESS r0, r1, 2',
+      'ADD r0, r1',
+      'ADD r1, r0',
+      'JUMP IF LESS r0, r1, 2',
+      'ADD r0, r1',
+      'ADD r1, r0',
+      'JUMP IF LESS r0, r1, 2',
+      'JUMP 5',
+      'JUMP 5',
+      'JUMP 5',
+      'JUMP 5',
+      'JUMP 5',
+    ],
+    stub: `// Your CPU, finished, with the circuits folded away below.
+
+// #region Your circuits, finished (click the arrow to read them)
+${MUX2}
+
+${MUX4}
+
+${HALF_ADDER}
+
+${FULL_ADDER}
+
+${INVERT4}
+
+${ADDER4}
+
+${SUBTRACT4}
+
+${LESS_THAN4}
+
+${BITWISE_AND}
+
+${BITWISE_OR}
+
+${BUS_MUX4}
+
+${ALU4}
+
+${REGISTER_BIT}
+
+${REGISTER4}
+
+${BUS_MUX2}
+
+${REGFILE2}
+
+${COUNTER_BIT}
+
+${PC4}
+
+${CPU_INSTRUCTION}
+
+const Control = circuit('Control', {
+  inputs: { op1: bit, op0: bit, less: bit },
+  outputs: { write: bit, useAlu: bit, jump: bit },
+  nodes: { notOp1: Not, notOp0: Not, either: Or, both: And },
+  connect: ({ inputs, outputs, nodes: { notOp1, notOp0, either, both } }) => [
+    inputs.op1.to(notOp1.in, both.a),
+    notOp1.out.to(outputs.write),
+    inputs.op0.to(outputs.useAlu, notOp0.in),
+    notOp0.out.to(either.a),
+    inputs.less.to(either.b),
+    either.out.to(both.b),
+    both.out.to(outputs.jump),
+  ],
+});
+// #endregion
+
+// Until now the test played memory: each step it read pc and
+// handed your CPU the instruction at that address, on i.
+//
+// Program is a ROM like yours, with 16 slots of 8 bits. addr
+// picks the slot, and i is the instruction in it. This is the
+// program it holds:
+//
+//   0  LOAD r0, 1
+//   1  LOAD r1, 1
+//   2  ADD r0, r1
+//   3  ADD r1, r0
+//   4  JUMP IF LESS r0, r1, 2
+//   5  JUMP 5
+const Program = circuit('Program', {
+  inputs: { addr: bus(4) },
+  outputs: { i: bus(8) },
+  nodes: {
+    wide: ZeroExtend({ inWidth: 4, outWidth: 16 }),
+    rom: ROM({ memory: { 0: 1, 1: 33, 2: 80, 3: 96, 4: 210, 5: 133 } }),
+  },
+  connect: ({ inputs, outputs, nodes: { wide, rom } }) => [
+    inputs.addr.to(wide.in),
+    wide.out.to(rom.addr),
+    rom.data_out.to(outputs.i),
+  ],
+});
+
+export default circuit('Cpu4', {
+  nodes: {
+    i: Input({ width: 8 }),
+    program: Program,
+    fields: Instruction,
+    control: Control,
+    regs: RegFile2,
+    alu: Alu4,
+    choose: BusMux2,
+    less: LessThan4,
+    counter: ProgramCounter4,
+    pc: HexDisplay({ width: 4 }),
+    r0: HexDisplay({ width: 4 }),
+    r1: HexDisplay({ width: 4 }),
+  },
+  connect: ({ nodes: { i, program, fields, control, regs, alu, choose, less, counter, pc, r0, r1 } }) => [
+    i.out.to(fields.i),
+    counter.pc.to(pc.in),
+    regs.r0.to(r0.in),
+    regs.r1.to(r1.in),
+
+    fields.ra.to(regs.wsel),
+    fields.op1.to(control.op1),
+    fields.op0.to(control.op0),
+    control.write.to(regs.write),
+    fields.ra.to(regs.asel),
+    fields.rb.to(regs.bsel),
+    regs.a.to(alu.a),
+    regs.b.to(alu.b),
+    fields.aluOp1.to(alu.op1),
+    fields.aluOp0.to(alu.op0),
+    control.useAlu.to(choose.sel),
+    fields.n.to(choose.a),
+    alu.r.to(choose.b),
+    choose.out.to(regs.d),
+    regs.a.to(less.a),
+    regs.b.to(less.b),
+    less.lt.to(control.less),
+    control.jump.to(counter.jump),
+    fields.n.to(counter.a),
+
+    // New this level:
+    //   the counter's pc goes into program.addr
+    //   program.i goes into fields.i, in place of the test's i
+    //   then delete i, which nothing feeds any more
+    //
+  ],
+});
+`,
+    // Ordered steps, with nothing driven: the CPU reads its own program. 21
+    // is 5 in four bits, so r1 wraps, the loop ends, and JUMP 5 holds it.
+    vectors: [
+      { inputs: {}, expect: { pc: 1, r0: 1, r1: 0 } },
+      { inputs: {}, expect: { pc: 2, r0: 1, r1: 1 } },
+      { inputs: {}, expect: { pc: 3, r0: 2, r1: 1 } },
+      { inputs: {}, expect: { pc: 4, r0: 2, r1: 3 } },
+      { inputs: {}, expect: { pc: 2, r0: 2, r1: 3 } },
+      { inputs: {}, expect: { pc: 3, r0: 5, r1: 3 } },
+      { inputs: {}, expect: { pc: 4, r0: 5, r1: 8 } },
+      { inputs: {}, expect: { pc: 2, r0: 5, r1: 8 } },
+      { inputs: {}, expect: { pc: 3, r0: 13, r1: 8 } },
+      { inputs: {}, expect: { pc: 4, r0: 13, r1: 5 } },
+      { inputs: {}, expect: { pc: 5, r0: 13, r1: 5 } },
+      { inputs: {}, expect: { pc: 5, r0: 13, r1: 5 } },
+      { inputs: {}, expect: { pc: 5, r0: 13, r1: 5 } },
+      { inputs: {}, expect: { pc: 5, r0: 13, r1: 5 } },
+      { inputs: {}, expect: { pc: 5, r0: 13, r1: 5 } },
+      { inputs: {}, expect: { pc: 5, r0: 13, r1: 5 } },
+    ],
+    par: 208,
+    outro: {
+      headline: 'It runs on its own',
+      body: "Nothing feeds it now. The program sits in memory and the counter walks through it. It stopped because 13 + 8 is 21, which doesn't fit in four bits.",
     },
   },
 ];

@@ -25,9 +25,27 @@ describe('LevelComplete', () => {
     expect(screen.getByRole('link', { name: /Join the Discord/ })).toBeTruthy();
   });
 
+  it('says what the game added up to, and opens the CPU', () => {
+    const closed = vi.fn();
+    render(
+      createElement(LevelComplete, {
+        open: true,
+        onOpenChange: closed,
+        level: LEVELS[LEVELS.length - 1],
+        next: undefined,
+      }),
+    );
+    expect(screen.getByText('Game complete')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^${LEVELS.length} levels`))).toBeTruthy();
+    screen.getByRole('button', { name: 'Look inside your CPU' }).click();
+    expect(closed).toHaveBeenCalledWith(false);
+  });
+
   it('does not ask on any other level', () => {
     card(LEVELS[0], LEVELS[1]);
     expect(screen.queryByRole('link', { name: /Star on GitHub/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Join the Discord/ })).toBeNull();
+    expect(screen.getByText('Level complete')).toBeTruthy();
+    expect(screen.queryByText(/from one NAND gate to this/)).toBeNull();
   });
 });

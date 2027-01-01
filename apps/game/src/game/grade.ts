@@ -78,6 +78,9 @@ export const STRUCTURAL = new Set([
   // primitive (`Splitter_4w`), so the netlist name is matched by its base.
   'Splitter',
   'Combiner',
+  // Pads a bus with 0s to a wider one: Fetch's ROM takes a wider address than
+  // the program counter gives.
+  'ZeroExtend',
 ]);
 
 /**
