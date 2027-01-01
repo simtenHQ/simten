@@ -178,24 +178,15 @@ export function LevelComplete({ open, onOpenChange, level, next }: LevelComplete
 }
 
 /**
- * The end of the game says what it added up to: every level, from the first
- * gate to a computer running its own program, and that all of it can still be
- * opened, down to the gates it was made from.
+ * The end of the game says what it added up to, and that all of it can still
+ * be opened, down to the gates it was made from.
  */
 function WhatYouBuilt() {
   return (
-    <div className="mt-5 rounded-md border border-emerald-600/40 bg-emerald-500/10 p-4">
-      <p className="text-[11px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-        What you built
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-foreground">
-        {LEVELS.length} levels, from one NAND gate to a computer that runs its own program.
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Close this and double-click any part of your CPU to open it. The ALU, the registers, the
-        counter: each one opens all the way down to the gates you wired at the start.
-      </p>
-    </div>
+    <p className="mt-4 text-sm leading-relaxed text-foreground">
+      {LEVELS.length} levels, from one NAND gate to this. Double-click any part to open it, all the
+      way down.
+    </p>
   );
 }
 
@@ -209,11 +200,10 @@ const STAY_LINK =
  */
 function StayInTouch() {
   return (
-    <div className="mt-5 rounded-md border border-border p-4">
+    <div className="mt-5 border-t border-border pt-4">
       <p className="text-sm leading-relaxed text-muted-foreground">
-        That's the whole game for now. Next come levels where you program this computer, then give
-        it more memory and a screen. New levels are announced on the Discord first, and a star on
-        GitHub helps other people find Simten.
+        More levels are coming: programming this computer, then more memory and a screen. They're
+        announced on the Discord first.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <a

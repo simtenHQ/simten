@@ -46,6 +46,6 @@ describe('LevelComplete', () => {
     expect(screen.queryByRole('link', { name: /Star on GitHub/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Join the Discord/ })).toBeNull();
     expect(screen.getByText('Level complete')).toBeTruthy();
-    expect(screen.queryByText('What you built')).toBeNull();
+    expect(screen.queryByText(/from one NAND gate to this/)).toBeNull();
   });
 });

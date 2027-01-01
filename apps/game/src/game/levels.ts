@@ -1221,7 +1221,7 @@ export default circuit('Rom4', {
     par: 6,
     outro: {
       headline: 'Memory that never changes',
-      body: "That's a ROM, read-only memory: the decoder picks a slot, and each bit is an OR of the slots it's on in. Early ROMs were built as a grid just like that. Four gates will do for these four numbers, but the decoder way works for any. Your CPU gets a bigger one later.",
+      body: "The decoder picks a slot and the ORs spell out the number in it. That's a ROM, and early ones were wired up just like this. If you work out each bit on its own, four gates is enough.",
     },
   },
 
@@ -2914,7 +2914,7 @@ export default circuit('Cpu4', {
     par: 208,
     outro: {
       headline: 'It runs on its own',
-      body: "Nothing feeds it now. The program sits in memory, the counter walks through it, and every part is built from the NAND gate you started with. It stopped because 13 + 8 is 21, which doesn't fit in four bits: it came out as 5, so r0 wasn't less than r1 any more. Microcontrollers keep their program in a ROM like this one. Bigger computers keep it in RAM, next to their data.",
+      body: "Nothing feeds it now. The program sits in memory and the counter walks through it. It stopped because 13 + 8 is 21, which doesn't fit in four bits.",
     },
   },
 ];
