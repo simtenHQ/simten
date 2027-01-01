@@ -2539,7 +2539,7 @@ export default circuit('Cpu4', {
     par: 157,
     outro: {
       headline: 'It calculates',
-      body: 'Load numbers, then do maths on them. One thing missing: every program runs straight through once. Next, jumps.',
+      body: 'It can add, subtract, AND and OR now. Next, jumps, so it can run the same instructions more than once.',
     },
   },
 
