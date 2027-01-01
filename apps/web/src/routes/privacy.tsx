@@ -75,9 +75,9 @@ function PrivacyPage() {
               </li>
               <li>
                 <strong>Submitting:</strong> passed, failed, or an error like code that doesn&apos;t
-                compile. For a fail, the grader&apos;s reason, like a wrong output. Also which
-                attempt it was, how many times you&apos;d flipped a switch, and your time on the
-                level.
+                compile. For a fail, the grader&apos;s reason, like a wrong output, and for a wrong
+                output which row or step it was and the value your circuit gave. Also which attempt
+                it was, how many times you&apos;d flipped a switch, and your time on the level.
               </li>
               <li>
                 <strong>Passing:</strong> attempts, time taken and gate count.

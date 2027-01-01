@@ -56,6 +56,10 @@ export interface Events {
     result: 'pass' | 'fail' | 'error';
     /** Why it failed: the grader's kind, never the circuit. */
     failure?: string;
+    /** For a wrong output: the row or step it was on, counting from 1. */
+    step?: number;
+    /** For a wrong output: what the level's outputs read at that step. */
+    got?: Record<string, number>;
     /** Which submission this is, this visit. */
     attempt: number;
     seconds: number;

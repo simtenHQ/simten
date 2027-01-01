@@ -1973,7 +1973,7 @@ export default circuit('RegFile2', {
     outputs: ['pc'],
     allowed: MEMORY_GATES,
     stuckHint:
-      'Each bit needs a flip-flop and a Mux2 to choose between counting and `a`. Where does each half adder get its carry from?',
+      "Bit 0 needs no adder: its flip-flop's q_bar is already q plus one. Bit 1's carry is bit 0's q, and each bit above takes the carry from the half adder below it.",
     sequential: true,
     stub: `// Your multiplexer and half adder, finished, below.
 
@@ -1988,8 +1988,8 @@ ${HALF_ADDER}
 // and jump picks.
 //
 // Adding 1 flips bit 0 every tick (its flip-flop's q_bar is the
-// flipped bit). Each bit above adds the carry from the bit below,
-// which is what a half adder does. Bits 1 to 3 all work the same
+// flipped bit). Bit 1 adds bit 0's q, and each bit above that adds
+// the carry from the half adder below it. Bits 1 to 3 all work the same
 // way: place them on the canvas, or if you'd rather type, make one
 // a circuit() of its own and use it three times.
 
