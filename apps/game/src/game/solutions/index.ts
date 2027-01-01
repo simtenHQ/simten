@@ -37,6 +37,7 @@ import counter from './counter.ts?raw';
 import dLatch from './d-latch.ts?raw';
 import decoder from './decoder.ts?raw';
 import equality from './equality.ts?raw';
+import fetchLevel from './fetch.ts?raw';
 import fourWayMultiplexer from './four-way-multiplexer.ts?raw';
 import fullAdder from './full-adder.ts?raw';
 import halfAdder from './half-adder.ts?raw';
@@ -55,6 +56,7 @@ import parity from './parity.ts?raw';
 import programCounter from './program-counter.ts?raw';
 import register from './register.ts?raw';
 import registerFile from './register-file.ts?raw';
+import rom from './rom.ts?raw';
 import srLatch from './sr-latch.ts?raw';
 import subtractor from './subtractor.ts?raw';
 import toggle from './toggle.ts?raw';
@@ -82,6 +84,7 @@ export const SOLUTIONS: Record<string, string> = {
   'majority-vote': majorityVote,
   'wider-gates': widerGates,
   decoder,
+  rom,
   'four-way-multiplexer': fourWayMultiplexer,
   parity,
   '4-bit-adder': fourBitAdder,
@@ -96,4 +99,5 @@ export const SOLUTIONS: Record<string, string> = {
   load: load,
   compute: compute,
   jump: jump,
+  fetch: fetchLevel,
 };

@@ -16,6 +16,7 @@ describe('given-preamble detection', () => {
       (l) => givenPreambleEnd(l.stub.split('\n'), l.target) !== null,
     ).map((l) => l.id);
     expect(skipped).toEqual([
+      'rom',
       'four-way-multiplexer',
       'full-adder',
       '4-bit-adder',
@@ -28,6 +29,7 @@ describe('given-preamble detection', () => {
       'load',
       'compute',
       'jump',
+      'fetch',
     ]);
   });
 
