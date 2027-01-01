@@ -100,6 +100,12 @@ function PrivacyPage() {
                 with your time on the level and whether it was inside a circuit you&apos;d opened.
               </li>
               <li>
+                <strong>The clock controls:</strong> pressing play, pause, step or reset, or moving
+                back and forward through the history, with the cycle it was on. Quick presses in a
+                row count as one, with how many there were. For play and pause, the speed, and how
+                long it ran.
+              </li>
+              <li>
                 <strong>Opening a level&apos;s circuit from the map.</strong>
               </li>
               <li>

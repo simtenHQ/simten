@@ -78,6 +78,7 @@ import {
 } from '../../game/storage';
 import { stuckHint } from '../../game/stuck';
 import type { GradeResult, Level } from '../../game/types';
+import { useTrackedClock } from '../../game/useTrackedClock';
 import { useVictoryRun } from '../../game/useVictoryRun';
 import { useWelcome } from '../../game/useWelcome';
 import { SITE_URL } from '../__root';
@@ -538,6 +539,8 @@ function PlayLevel({ level }: { level: Level }) {
   compiled.current = preview.state.circuit;
   definitionsRef.current = preview.state.definitions;
   const { state, actions } = preview;
+  // The clock controls' presses, recorded; the victory run keeps `actions`.
+  const clock = useTrackedClock(preview, level.id);
   // A compile error, or the session failing to open.
   const rawError = state.compileError?.message ?? state.error;
   const previewError = rawError ? plainError(rawError) : rawError;
@@ -1019,7 +1022,7 @@ function PlayLevel({ level }: { level: Level }) {
           className="flex shrink-0 items-center border-t border-border bg-card/95 px-3"
           style={{ height: CLOCK_BAR_PX }}
         >
-          <ClockControls simulation={preview} showSpeed showScrubber chromeless />
+          <ClockControls simulation={clock} showSpeed showScrubber chromeless />
         </div>
       )}
       <LevelIntro level={level} open={introOpen} onDismiss={dismissIntro} />
