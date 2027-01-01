@@ -582,6 +582,11 @@ export default circuit('Nand1', {
     inputs: ['a'],
     outputs: ['result'],
     allowed: ['Nand'],
+    start: {
+      a: { x: 20, y: 20 },
+      n1: { x: 229, y: 30 },
+      result: { x: 371, y: 27 },
+    },
     stub: `// Let's use the NAND gate from the last level to make a NOT gate.
 //
 // Each wire you draw on the canvas shows up below as a .to() line.
@@ -618,6 +623,12 @@ export default circuit('Not1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not'],
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      n1: { x: 229, y: 30 },
+      result: { x: 513, y: 36 },
+    },
     stub: `// You built NOT last level, so it's yours to use now.
 // Press + Add node on the canvas and pick Not.  →
 
@@ -658,6 +669,11 @@ export default circuit('And2', {
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And'],
     stuckHint: "Try negating a gate's inputs.",
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      result: { x: 513, y: 36 },
+    },
     stub: `// From here on, you add the gates yourself. Press + Add node on the
 // canvas, or type each gate into nodes and add its name to connect.
 
@@ -700,6 +716,11 @@ export default circuit('Or1', {
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or'],
     stuckHint: 'How would you flip the output of an `Or`?',
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      result: { x: 513, y: 27 },
+    },
     stub: `// NOR = NOT OR
 
 export default circuit('Nor1', {
@@ -736,6 +757,11 @@ export default circuit('Nor1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor'],
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      result: { x: 513, y: 36 },
+    },
     stub: `export default circuit('Xor1', {
   nodes: {
     a: Switch,
@@ -769,6 +795,11 @@ export default circuit('Nor1', {
     inputs: ['a', 'b'],
     outputs: ['result'],
     allowed: ['Nand', 'Not', 'And', 'Or', 'Nor', 'Xor'],
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      result: { x: 513, y: 27 },
+    },
     stub: `export default circuit('Xnor1', {
   nodes: {
     a: Switch,
@@ -864,6 +895,12 @@ export default circuit('TestBench', {
     inputs: ['a', 'b', 'sel'],
     outputs: ['out'],
     allowed: ARITHMETIC_GATES,
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      sel: { x: 20, y: 276 },
+      out: { x: 655, y: 27 },
+    },
     stub: `// sel decides which input reaches out: a when sel is 0,
 // b when sel is 1.
 
@@ -964,6 +1001,12 @@ export default circuit('Invert4', {
     inputs: ['a', 'b', 'c'],
     outputs: ['result'],
     allowed: ARITHMETIC_GATES,
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      c: { x: 20, y: 276 },
+      result: { x: 655, y: 36 },
+    },
     stub: `// Nothing new here, just gates you already have. Work out
 // which switches can set result to 1 between them.
 
@@ -1006,6 +1049,14 @@ export default circuit('Majority3', {
     outputs: ['all', 'any'],
     allowed: ARITHMETIC_GATES,
     stuckHint: 'Get `all` right for just `a`, `b` and `c` first. What does one more gate add?',
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      c: { x: 20, y: 276 },
+      d: { x: 20, y: 404 },
+      all: { x: 513, y: 36 },
+      any: { x: 513, y: 168 },
+    },
     stub: `// Every gate you have takes two inputs. A gate's output can
 // be another gate's input, though, so two-input gates can
 // add up to wider ones.
@@ -1062,6 +1113,14 @@ export default circuit('Gates4', {
     outputs: ['y0', 'y1', 'y2', 'y3'],
     allowed: ARITHMETIC_GATES,
     numbers: { a: 'unsigned' },
+    start: {
+      a1: { x: 20, y: 149 },
+      a0: { x: 20, y: 277 },
+      y0: { x: 513, y: 20 },
+      y1: { x: 513, y: 152 },
+      y2: { x: 513, y: 284 },
+      y3: { x: 513, y: 416 },
+    },
     stub: `// That's counting. Read a1 a0 as a binary number, 00 to 11,
 // and the output that lights is that number.
 //
@@ -1108,6 +1167,15 @@ export default circuit('Decoder2', {
     stuckHint:
       'Which select bit tells `d0` from `d1`? Which tells `d0` and `d1` from `d2` and `d3`?',
     numbers: { s: 'unsigned' },
+    start: {
+      d0: { x: 20, y: 20 },
+      d1: { x: 20, y: 148 },
+      d2: { x: 20, y: 276 },
+      d3: { x: 20, y: 404 },
+      s1: { x: 20, y: 532 },
+      s0: { x: 20, y: 660 },
+      out: { x: 750, y: 340 },
+    },
     stub: `// Your multiplexer from earlier, finished, with ports so it
 // works as a node in another circuit.
 
@@ -1224,6 +1292,13 @@ export default circuit('Equal4', {
     allowed: ARITHMETIC_GATES,
     stuckHint:
       'Which of your gates is 1 when an odd number of its two inputs are on? What if one input was itself that gate?',
+    start: {
+      a: { x: 20, y: 20 },
+      b: { x: 20, y: 148 },
+      c: { x: 20, y: 276 },
+      d: { x: 20, y: 404 },
+      odd: { x: 513, y: 146 },
+    },
     stub: `// There's a three-gate answer.
 
 export default circuit('Parity4', {
