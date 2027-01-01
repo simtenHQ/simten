@@ -7,7 +7,7 @@ import { bit, circuit } from '@simten/core';
 import { internalsOf } from '@simten/core/internal';
 import { And, Not } from '@simten/core/std';
 import { describe, expect, it } from 'vitest';
-import { positionsFromLayout, updatePlacements } from '../placements';
+import { freeSpot, positionsFromLayout, updatePlacements } from '../placements';
 
 const Pair = circuit('Pair', {
   inputs: { a: bit },
@@ -41,5 +41,31 @@ describe('updatePlacements', () => {
       { n: { x: 50, y: 60 } },
     );
     expect(next).toEqual({ g: { x: 0, y: 0 }, n: { x: 50, y: 60 } });
+  });
+});
+
+describe('freeSpot', () => {
+  const size = { width: 80, height: 70 };
+
+  it('centres the node on the point when nothing is there', () => {
+    expect(freeSpot({ x: 200, y: 100 }, size, [])).toEqual({ x: 160, y: 65 });
+  });
+
+  it('moves off a node in the way, below it first', () => {
+    const inTheWay = { x: 160, y: 65, width: 80, height: 70 };
+    expect(freeSpot({ x: 200, y: 100 }, size, [inTheWay])).toEqual({ x: 160, y: 65 + 90 });
+  });
+
+  it('goes above when below is taken too', () => {
+    const taken = [
+      { x: 160, y: 65, width: 80, height: 70 },
+      { x: 160, y: 155, width: 80, height: 70 },
+    ];
+    expect(freeSpot({ x: 200, y: 100 }, size, taken)).toEqual({ x: 160, y: 65 - 90 });
+  });
+
+  it('falls back to the centre when every spot is taken', () => {
+    const wall = [{ x: -1000, y: -5000, width: 3000, height: 10000 }];
+    expect(freeSpot({ x: 200, y: 100 }, size, wall)).toEqual({ x: 160, y: 65 });
   });
 });

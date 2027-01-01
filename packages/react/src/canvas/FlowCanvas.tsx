@@ -59,7 +59,13 @@ import { useIsMobile } from './hooks/useIsMobile';
 import { cleanCircuitLabels } from './label-utils';
 import { EDGE_TYPES, NODE_TYPES } from './node-types';
 import { type CanvasPoint, PartDrop } from './PartDrop';
-import { type Placements, positionsFromLayout, updatePlacements } from './placements';
+import {
+  type Box,
+  freeSpot,
+  type Placements,
+  positionsFromLayout,
+  updatePlacements,
+} from './placements';
 import type { SideNode } from './side-nodes';
 import { useTrace, useTraceStore } from './trace';
 import type { CircuitLayout, DrawnCircuit, DrawnNode, Positions } from './types';
@@ -344,6 +350,67 @@ function keepRoutes(current: Edge[], next: Edge[]): Edge[] {
 /** A console, UART or display drawn beside the circuit (`sideNodes`), not laid out with it. */
 const isSideNode = (node: Node) => node.id.startsWith(SIDE_NODE_PREFIX);
 
+/** About the size of a gate, for a node not measured yet. */
+const NEW_NODE = { width: 80, height: 70 };
+
+/**
+ * Nodes this drawing adds with no wires and no placement, among nodes that
+ * have one. Laid out, such a node would go below the rest, out of the way,
+ * since nothing connects it to them.
+ */
+function newcomers(before: readonly Node[], drawing: Drawing): Node[] {
+  if (drawing.placed.size === 0) return [];
+  const had = new Set(before.map((n) => n.id));
+  const wired = new Set(drawing.edges.flatMap((e) => [e.source, e.target]));
+  return drawing.nodes.filter(
+    (n) => !had.has(n.id) && !drawing.placed.has(n.id) && !isSideNode(n) && !wired.has(n.id),
+  );
+}
+
+type Spots = ReadonlyMap<string, { x: number; y: number }>;
+const NO_SPOTS: Spots = new Map();
+
+/** `nodes` with those in `spots` moved there. */
+const moveTo = (nodes: Node[], spots: Spots) =>
+  spots.size === 0
+    ? nodes
+    : nodes.map((n) => {
+        const spot = spots.get(n.id);
+        return spot ? { ...n, position: spot } : n;
+      });
+
+/** `spots` as placements, by each node's key. */
+function byKey(spots: Spots, keys: ReadonlyMap<string, string>): Placements {
+  const placements: Placements = {};
+  for (const [id, spot] of spots) {
+    const key = keys.get(id);
+    if (key) placements[key] = spot;
+  }
+  return placements;
+}
+
+/** Where each newcomer goes: the middle of the view, clear of the nodes there. */
+function spotsFor(
+  added: readonly Node[],
+  before: readonly Node[],
+  centre: { x: number; y: number },
+) {
+  const taken: Box[] = before
+    .filter((n) => !isSideNode(n))
+    .map((n) => ({
+      ...n.position,
+      width: n.measured?.width ?? NEW_NODE.width,
+      height: n.measured?.height ?? NEW_NODE.height,
+    }));
+  const spots = new Map<string, { x: number; y: number }>();
+  for (const node of added) {
+    const spot = freeSpot(centre, NEW_NODE, taken);
+    taken.push({ ...spot, ...NEW_NODE });
+    spots.set(node.id, spot);
+  }
+  return spots;
+}
+
 type GetInternalNode = ReturnType<typeof useReactFlow>['getInternalNode'];
 
 /** A node as React Flow measured it, with each pin where React Flow ends its wires. */
@@ -572,8 +639,11 @@ function FlowCanvasInner({
   // React Flow's own copy, which it moves nodes in as they're dragged.
   const [nodes, setNodes] = useState<Node[]>(drawing.nodes);
   const [edges, setEdges] = useState<Edge[]>(drawing.edges);
-  const { fitView, getInternalNode, getNodes } = useReactFlow();
+  const { fitView, getInternalNode, getNodes, screenToFlowPosition } = useReactFlow();
   const frame = useFrame();
+  // The placed nodes now, for a layout that lands after a node was placed.
+  const placedNow = useRef(drawing.placed);
+  placedNow.current = drawing.placed;
   const updateNodeInternals = useUpdateNodeInternals();
 
   // Once the nodes have rendered and their pins are measured, ELK lays them
@@ -606,7 +676,7 @@ function FlowCanvasInner({
     elkLayout(measured, wires).then(
       ({ positions, routes }) => {
         if (mine !== pass.current) return;
-        setNodes((current) => placeAll(current, positions, drawing.placed, getInternalNode));
+        setNodes((current) => placeAll(current, positions, placedNow.current, getInternalNode));
         setEdges((current) =>
           current.map((e) => ({ ...e, data: { ...e.data, route: routes[e.id] } })),
         );
@@ -634,6 +704,20 @@ function FlowCanvasInner({
     return () => clearTimeout(timer);
   }, [hidden, drawing]);
 
+  const newSpots = useCallback(
+    (before: Node[]) => {
+      const added = newcomers(before, drawing);
+      const rect = box.current?.getBoundingClientRect();
+      if (added.length === 0 || !rect) return NO_SPOTS;
+      const centre = screenToFlowPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      });
+      return spotsFor(added, before, centre);
+    },
+    [drawing, screenToFlowPosition],
+  );
+
   // A new drawing on the same React Flow: an edit, or the first circuit after none.
   const applied = useRef(drawing);
   useLayoutEffect(() => {
@@ -643,11 +727,15 @@ function FlowCanvasInner({
     // wires against the old nodes.
     // Laid out again by ELK, the nodes wait where they are for it rather than
     // jumping to the quick layout for a frame first. A fixed `layout` moves them now.
+    // A node added on its own, from the Add node menu say, goes in the middle
+    // of the view and is pinned there, as if it had been dropped there.
+    const spots = change.kind === 'edited' ? newSpots(getNodes()) : NO_SPOTS;
     setNodes((current) =>
       change.kind === 'edited'
-        ? keepPositions(current, drawing.nodes, change.relayout && !laysOut)
+        ? moveTo(keepPositions(current, drawing.nodes, change.relayout && !laysOut), spots)
         : drawing.nodes,
     );
+    if (spots.size > 0) onPlace?.([], byKey(spots, drawing.keys));
     const relayout = change.kind !== 'edited' || change.relayout;
     // Kept in place, a wire keeps its route; WireEdge drops one whose ends moved.
     const next = relayout ? drawing.edges : keepRoutes(edges, drawing.edges);
@@ -668,7 +756,7 @@ function FlowCanvasInner({
     if (change.relayout && !laysOut && drawing.nodes.length > 0) {
       requestAnimationFrame(() => fitView({ padding: FIT_PADDING }));
     }
-  }, [drawing, change, fitView, updateNodeInternals, laysOut, edges]);
+  }, [drawing, change, fitView, updateNodeInternals, laysOut, edges, getNodes, newSpots, onPlace]);
 
   const onNodesChange: OnNodesChange = useCallback((changes) => {
     setNodes((nds) => applyNodeChanges(changes, nds));

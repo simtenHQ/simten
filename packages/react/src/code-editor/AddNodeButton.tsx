@@ -102,6 +102,24 @@ export function useAddNode(
   return { problem, add };
 }
 
+/**
+ * The item Enter adds: the one named exactly what was typed, then one whose
+ * name starts with it, then the first shown. "And" adds an And, not the Nand
+ * listed before it.
+ */
+export function bestMatch(
+  shown: readonly (readonly string[])[],
+  query: string,
+): string | undefined {
+  const q = query.trim().toLowerCase();
+  const all = shown.flat();
+  return (
+    all.find((c) => c.toLowerCase() === q) ??
+    all.find((c) => c.toLowerCase().startsWith(q)) ??
+    all[0]
+  );
+}
+
 export function AddNodeButton({
   editor,
   sections,
@@ -133,7 +151,7 @@ export function AddNodeButton({
       .map((s) => (q ? s.filter((c) => c.toLowerCase().includes(q)) : s))
       .filter((s) => s.length > 0);
   }, [sections, query]);
-  const first = shown[0]?.[0];
+  const first = bestMatch(shown, query);
 
   const add = (circuit: string) => {
     setOpen(false);
