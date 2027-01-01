@@ -5,6 +5,7 @@
  */
 
 import type { Node } from '@xyflow/react';
+import type { Change } from './classify-change';
 import type { Positions } from './types';
 
 /**
@@ -55,4 +56,14 @@ export function placedElsewhere(
       })
       .map((n) => n.id),
   );
+}
+
+/**
+ * What a new drawing does to the nodes already drawn: lay them out again, and
+ * whether to pin every one where it is. Held, an edit that would lay them out
+ * pins them instead, so nothing moves.
+ */
+export function planFor(change: Change, held: boolean): { relayout: boolean; pin: boolean } {
+  if (change.kind !== 'edited') return { relayout: true, pin: false };
+  return { relayout: change.relayout && !held, pin: change.relayout && held };
 }
