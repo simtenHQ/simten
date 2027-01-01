@@ -1221,7 +1221,7 @@ export default circuit('Rom4', {
     par: 6,
     outro: {
       headline: 'Memory that never changes',
-      body: "A decoder picks the slot, and each bit that's on in more than one slot needs an OR. Work out each bit on its own and it fits in four gates.",
+      body: "That's a ROM: the numbers are in the wiring, so they never change. You can also do it in four gates, without the decoder.",
     },
   },
 
