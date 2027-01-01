@@ -74,7 +74,7 @@ function Actions({ location }: { location: string }) {
         onClick={ctaClick('game', location)}
         className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
       >
-        Learn by building a computer →
+        Start building →
       </a>
       <Link
         to="/docs/$"
@@ -141,7 +141,7 @@ function LandingPage() {
             </div>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            The same half adder, in code and drawn. Flip a switch.
+            The code is the circuit. Flip a switch.
           </p>
         </Section>
 
