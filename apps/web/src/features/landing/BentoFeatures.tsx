@@ -3,9 +3,11 @@
  * npm packages inside a circuit, embeds, and an MCP server. On the home page,
  * after the tutorial, for the developers the reveal hooked.
  */
+
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Container } from '@/components/Container';
+import { Section } from '@/components/SectionHeading';
 import { CodeWithHovers } from '@/features/splash/CodeWithHovers';
 
 // ============================================================================
@@ -21,7 +23,7 @@ import { CodeWithHovers } from '@/features/splash/CodeWithHovers';
 // ============================================================================
 export function BentoFeatures() {
   return (
-    <section className="py-12 md:py-20 lg:py-28">
+    <Section>
       <Container>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border rounded-lg overflow-hidden border border-border">
           <BentoCell
@@ -50,7 +52,7 @@ export function BentoFeatures() {
           />
         </div>
       </Container>
-    </section>
+    </Section>
   );
 }
 

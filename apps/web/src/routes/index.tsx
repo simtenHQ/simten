@@ -209,12 +209,11 @@ function LandingPage() {
 
         {/* The page ends on the ask, not on a list. */}
         <Section>
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
-            What will you build?
-          </h2>
-          <div className="mt-6">
-            <Actions location="home-end" />
-          </div>
+          <SectionHeading
+            title="What will you build?"
+            cta={<Actions location="home-end" />}
+            className="mb-0 lg:mb-0"
+          />
         </Section>
       </Container>
     </div>
