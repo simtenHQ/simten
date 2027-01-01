@@ -96,6 +96,19 @@ export interface Events {
   wire_removed: { level: string; seconds: number; inside: boolean };
   /** A node deleted on the canvas. */
   node_deleted: { level: string; seconds: number; inside: boolean };
+  /**
+   * Play pressed in the clock controls under a level's canvas, at what speed,
+   * and the cycle it was on (apps/game/src/game/clock-tracking.ts).
+   */
+  clock_played: { level: string; speed: number; cycle: number };
+  /** Pause pressed: the speed it ended at, and how many seconds it ran. */
+  clock_paused: { level: string; speed: number; cycle: number; seconds: number };
+  /** A run of Step presses, sent once they stop: how many, and the cycle it reached. */
+  clock_stepped: { level: string; count: number; cycle: number };
+  /** A run of moves back or forward through the history, sent once they stop. */
+  clock_rewound: { level: string; count: number; cycle: number };
+  /** The clock's Reset pressed, and the cycle it was on. */
+  clock_reset: { level: string; cycle: number };
   /** The onboarding card shown over a newcomer's first level page, once per browser. */
   onboarding_shown: { level: string };
   /** What the newcomer picked on the card; `closed` is the ×, Escape or a click outside it. */
