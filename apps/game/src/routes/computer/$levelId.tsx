@@ -658,6 +658,16 @@ function PlayLevel({ level }: { level: Level }) {
         level: level.id,
         result: verdict.status,
         failure: verdict.status === 'fail' ? verdict.failure.kind : undefined,
+        // Which step of the sequence or row of the table was wrong, and what
+        // the circuit gave there: enough to see where players get stuck.
+        step:
+          verdict.status === 'fail' && verdict.failure.kind === 'vector'
+            ? verdict.failure.index + 1
+            : undefined,
+        got:
+          verdict.status === 'fail' && verdict.failure.kind === 'vector'
+            ? verdict.failure.actual
+            : undefined,
         attempt,
         seconds: secondsSince(visit.current.opened),
         flips: visit.current.flips,
