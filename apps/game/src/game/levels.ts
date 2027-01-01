@@ -1002,7 +1002,7 @@ export default circuit('Invert4', {
     par: 4,
     outro: {
       headline: 'Numbers on wires',
-      body: 'A bus carries a whole number on one wire. From here on, numbers travel as buses, and single wires carry on-off signals like carry and enable.',
+      body: 'A bus carries a whole number on one wire. From here on, numbers go on buses.',
     },
   },
 
@@ -2039,7 +2039,7 @@ export default circuit('Register4', {
     par: 16,
     outro: {
       headline: 'Memory you control',
-      body: 'Four flip-flops that only change when you say so. Every register in a CPU works like this, just wider.',
+      body: "A register holds a number until you write a new one. CPUs keep the numbers they're working on in registers.",
     },
   },
 
@@ -2113,7 +2113,7 @@ export default circuit('RegFile2', {
     par: 58,
     outro: {
       headline: 'Write one, read two',
-      body: "Real CPUs read two registers at once and write one, the same as this, just with more of them: the 6502 has three and a RISC-V core has 32. With four, you'd pick which to write with your decoder and which to read with your four-way multiplexer.",
+      body: 'Every CPU has one of these. An instruction like ADD reads two registers and writes the answer into one, all in the same step.',
     },
   },
 
@@ -2385,7 +2385,7 @@ export default circuit('Cpu4', {
     par: 59,
     outro: {
       headline: 'It loads',
-      body: 'Instructions are just bits, and Control turns those bits into the wire that says what to do. Next it calculates.',
+      body: 'The instruction is just a number, and Control reads its bits to decide when to write a register. Next, your CPU does maths.',
     },
   },
 
@@ -2717,7 +2717,7 @@ export default circuit('Cpu4', {
     par: 207,
     outro: {
       headline: 'It runs',
-      body: 'Every part of that was built from the NAND gate you started with, and it just ran a loop. One thing is still done for it: the test hands it each instruction. Next, it reads them itself.',
+      body: 'Your CPU just ran a loop. So far the test has been feeding it the program one instruction at a time. Next, it reads the program itself.',
     },
   },
 
