@@ -9,7 +9,7 @@ import type { CircuitDefinitions } from '@simten/core/internal';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AddNodeButton } from '../AddNodeButton';
+import { AddNodeButton, bestMatch } from '../AddNodeButton';
 import type { CodeEditorHandle } from '../CodeEditor';
 
 interface Range {
@@ -246,5 +246,24 @@ describe('AddNodeButton', () => {
     const { ref } = fakeEditor(STUB);
     render(<AddNodeButton editor={ref} sections={[[]]} />);
     expect(screen.getByRole('button', { name: /add node/i }).hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('bestMatch', () => {
+  const shown = [['Nand', 'And', 'Or', 'Xor'], ['HalfAdder']];
+
+  it('picks the exact name over one listed before it that contains it', () => {
+    expect(bestMatch(shown, 'And')).toBe('And');
+    expect(bestMatch(shown, ' and ')).toBe('And');
+  });
+
+  it('picks a name starting with the query next', () => {
+    expect(bestMatch([['Xor', 'HalfAdder']], 'ha')).toBe('HalfAdder');
+  });
+
+  it('picks the first shown otherwise, and nothing when none are', () => {
+    expect(bestMatch(shown, 'a')).toBe('And');
+    expect(bestMatch(shown, '')).toBe('Nand');
+    expect(bestMatch([], 'x')).toBeUndefined();
   });
 });

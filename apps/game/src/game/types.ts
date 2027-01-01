@@ -103,6 +103,14 @@ export interface Level {
   /** Starting source in the editor. */
   stub: string;
   /**
+   * Where the starting code's nodes sit on the canvas, by label, before the
+   * player has a layout of their own: with room between the inputs and
+   * outputs for the gates this level needs, which the layout engine can't
+   * know from an empty circuit. Dragging or wiring replaces it, Tidy hands
+   * the canvas back to the layout engine for good, and Reset brings it back.
+   */
+  start?: Record<string, { x: number; y: number }>;
+  /**
    * The truth table. Exhaustive up to 16 combinations. Past that it is a chosen
    * set of at most 16, picked to cover the edge cases, because 16 columns is
    * about as wide as the spec panel reads comfortably.
