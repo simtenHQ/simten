@@ -1,5 +1,30 @@
 # @simten/sandbox
 
+## 0.3.0
+
+### Minor Changes
+
+- 31580de: `open` takes `engine: 'interpreter'` to run a session on the interpreter, and a part's `view` is sent with its behavior.
+- 8d9b2c3: `stream(port, sink)` ticks a session as fast as a consumer on the other end of a `MessagePort` asks, and sends the port's value after each tick, for audio worklets and other consumers that set their own pace.
+
+### Patch Changes
+
+- 3da76ed: Inside an opened circuit, its inputs are switches showing what comes in from outside. Flipping one runs that circuit on its own, in a second session started from the values its inputs had, and later flips go to it; the page's simulation doesn't change. Leaving the circuit puts it back on the live values. Registers in a circuit running on its own start from reset. A primitive's gate-level reference build runs the same way, following the primitive's inputs until one is flipped. `SimulationState` has `compiled`, the compile the session runs.
+
+  The sandbox opens a circuit by name that the code only uses, such as one from the standard library, as well as the ones it defines.
+
+- e322b21: Reading a value every tick is much faster. `get()` and `read()` used to build a map of every port in the circuit to return one number; now they read just that port. On the compiled engine, a loop of `tick()` and `get()` runs 6× to 46× faster depending on the circuit, and the sandbox's `sample` and `scan` get the same speedup. Values are unchanged: a test checks every port of every bundled example, on both engines, after every tick.
+- Updated dependencies [31580de]
+- Updated dependencies [b1e4159]
+- Updated dependencies [1ba2f43]
+- Updated dependencies [21e0f35]
+- Updated dependencies [67a0509]
+- Updated dependencies [3e288e5]
+- Updated dependencies [393208c]
+- Updated dependencies [e322b21]
+- Updated dependencies [5deeb53]
+  - @simten/core@0.27.0
+
 ## 0.2.2
 
 ### Patch Changes
