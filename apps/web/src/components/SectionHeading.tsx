@@ -22,8 +22,8 @@ import { cn } from '@/lib/utils';
 const sectionHeadingVariants = cva('', {
   variants: {
     layout: {
-      stacked: 'max-w-2xl mb-10 lg:mb-12',
-      split: 'flex flex-col md:flex-row md:gap-12 lg:gap-16 mb-8 md:mb-12',
+      stacked: 'max-w-2xl mb-6 lg:mb-8',
+      split: 'flex flex-col md:flex-row md:gap-12 lg:gap-16 mb-6 md:mb-8',
     },
   },
   defaultVariants: { layout: 'stacked' },

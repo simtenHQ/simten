@@ -74,7 +74,7 @@ function Actions({ location }: { location: string }) {
         onClick={ctaClick('game', location)}
         className="inline-flex items-center rounded-full bg-foreground text-background hover:bg-foreground/90 transition-colors px-5 py-3 text-sm font-medium"
       >
-        Learn by building a computer →
+        Start building →
       </a>
       <Link
         to="/docs/$"
@@ -141,7 +141,7 @@ function LandingPage() {
             </div>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            The same half adder, in code and drawn. Flip a switch.
+            The code is the circuit. Flip a switch.
           </p>
         </Section>
 
@@ -209,12 +209,11 @@ function LandingPage() {
 
         {/* The page ends on the ask, not on a list. */}
         <Section>
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
-            What will you build?
-          </h2>
-          <div className="mt-6">
-            <Actions location="home-end" />
-          </div>
+          <SectionHeading
+            title="What will you build?"
+            cta={<Actions location="home-end" />}
+            className="mb-0 lg:mb-0"
+          />
         </Section>
       </Container>
     </div>
