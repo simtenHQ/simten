@@ -46,6 +46,10 @@ describe('stuckHint', () => {
       'register',
       'register-file',
       'program-counter',
+      'arithmetic-logic-unit',
+      'load',
+      'compute',
+      'jump',
     ]);
   });
 
