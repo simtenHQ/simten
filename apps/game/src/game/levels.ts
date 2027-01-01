@@ -2045,6 +2045,8 @@ export default circuit('ProgramCounter4', {
     inputs: ['op1', 'op0', 'a', 'b'],
     outputs: ['r'],
     allowed: ARITHMETIC_GATES,
+    stuckHint:
+      'Set op to each of its four values and try a couple of numbers. If 01 gives the AND answer, `op1` and `op0` are the wrong way round on the picker: `op1` goes to s1.',
     stub: `// Your multiplexers, adder and subtractor, finished, below.
 
 // #region Your circuits, finished (click the arrow to read them)
@@ -2134,6 +2136,8 @@ export default circuit('Alu4', {
     inputs: ['i'],
     outputs: ['r0', 'r1'],
     allowed: MEMORY_GATES,
+    stuckHint:
+      "Control's write should be on only when op1 and op0 are both 0. Which gate gives 1 only when both its inputs are 0? Then regs needs three things: which register (wsel), what to write (d) and when (write).",
     sequential: true,
     program: [
       'LOAD r0, 5',
@@ -2241,6 +2245,8 @@ export default circuit('Cpu4', {
     inputs: ['i'],
     outputs: ['r0', 'r1'],
     allowed: MEMORY_GATES,
+    stuckHint:
+      "LOAD is 00 and the ALU instructions are 01, so both write whenever op1 is 0, and useAlu is just op0. If a register doesn't change on an ADD, check that regs.d now comes from choose, not straight from n.",
     sequential: true,
     program: [
       'LOAD r0, 12',
@@ -2393,6 +2399,8 @@ export default circuit('Cpu4', {
     inputs: ['i'],
     outputs: ['pc', 'r0', 'r1'],
     allowed: MEMORY_GATES,
+    stuckHint:
+      "Control's jump is on for 10 always, and for 11 only when less is on. So it needs op1, and then either op0 off or less on. If the loop never stops, check that less gets regs.a and regs.b the right way round.",
     sequential: true,
     program: [
       'LOAD r0, 1',
